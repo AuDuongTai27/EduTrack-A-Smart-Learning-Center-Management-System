@@ -5,6 +5,10 @@ using EduTrack.API.Models.DTOs.Management;
 using EduTrack.API.Models.Entities;
 using EduTrack.API.Repositories.Interfaces;
 using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Models.EF;
+using EduTrack.API.Repositories;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace EduTrack.API.Services.Management.Implementation
 {
@@ -13,17 +17,21 @@ namespace EduTrack.API.Services.Management.Implementation
         private readonly IClassRepository _repository;
         private readonly ISubjectRepository _subjects;
         private readonly IGenericRepository<Grade> _grades;
+        private readonly EduTrackDbContext _db;
 
-        public ManagementClassService(IClassRepository repository, ISubjectRepository subjects, IGenericRepository<Grade> grades)
+        public ManagementClassService(IClassRepository repository, ISubjectRepository subjects, IGenericRepository<Grade> grades, EduTrackDbContext db)
         {
             _repository = repository;
             _subjects = subjects;
             _grades = grades;
+            _db = db;
         }
 
         public async Task<ClassDto> CreateClassAsync(CreateClassDto dto)
         {
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await EnsureGradeAsync(dto.GradeId);
+            await EnsureActiveReferences(dto.SubjectId, dto.GradeId);
             ClassValidation.EnsureValid(dto.ClassName, dto.SubjectId, dto.Room, dto.TuitionFee, dto.StartDate, dto.EndDate, dto.Status, creating: true);
             if (await _subjects.GetByIdAsync(dto.SubjectId) == null)
                 throw new ArgumentException("Môn học đã chọn không tồn tại. Vui lòng tải lại danh sách môn học.");
@@ -41,13 +49,20 @@ namespace EduTrack.API.Services.Management.Implementation
 
             var added = await _repository.AddAsync(newClass);
             var loaded = await _repository.GetByIdAsync(added.ClassId);
+            await transaction.CommitAsync();
             return MapToDto(loaded ?? added);
         }
 
         public async Task<ClassDto?> UpdateClassAsync(int id, UpdateClassDto dto)
         {
-            var existing = await _repository.GetByIdAsync(id);
-            if (existing == null) return null;
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (!await _db.Classes.AnyAsync(c => c.ClassId == id)) return null;
+            var existing = await ClassOperationsService.LockClass(_db, id);
+            ClassManagementPolicy.EnsureMetadataStatus(existing.Status, dto.Status);
+            var changing = existing.SubjectId != dto.SubjectId || existing.GradeId != dto.GradeId;
+            if (changing && await _db.Classes.Where(c => c.ClassId == id).AnyAsync(ClassDeletionPolicy.HasRetainedData))
+                throw new ClassRuleException("reclassification_locked", ClassManagementPolicy.HistoryMessage);
+            await EnsureActiveReferences(dto.SubjectId, dto.GradeId, existing);
 
             // Legacy classes may stay unclassified; a classified class cannot lose its grade.
             await EnsureGradeAsync(dto.GradeId, allowUnclassified: existing.GradeId == null);
@@ -63,10 +78,11 @@ namespace EduTrack.API.Services.Management.Implementation
             existing.TuitionFee = dto.TuitionFee;
             existing.StartDate = dto.StartDate;
             existing.EndDate = dto.EndDate;
-            existing.Status = string.IsNullOrWhiteSpace(dto.Status) ? "active" : dto.Status.Trim().ToLowerInvariant();
+            // Metadata edits never alter lifecycle state, including unknown legacy values.
 
             await _repository.UpdateAsync(existing);
             var updated = await _repository.GetByIdAsync(id);
+            await transaction.CommitAsync();
             return MapToDto(updated ?? existing);
         }
 
@@ -89,6 +105,16 @@ namespace EduTrack.API.Services.Management.Implementation
             {
                 return (false, $"Lỗi khi xóa lớp học: {ex.Message}");
             }
+        }
+
+        private async Task EnsureActiveReferences(int subjectId, int? gradeId, Class? current = null)
+        {
+            if (current == null || current.SubjectId != subjectId)
+                if (!await _db.Subjects.AnyAsync(s => s.SubjectId == subjectId && s.Status == "active"))
+                    throw new ClassRuleException("subject_inactive", "Select an existing active subject.", 400);
+            if ((current == null || current.GradeId != gradeId) && gradeId.HasValue)
+                if (!await _db.Grades.AnyAsync(g => g.GradeId == gradeId && g.Status == "active"))
+                    throw new ClassRuleException("grade_inactive", "Select an existing active grade.", 400);
         }
 
         private async Task EnsureGradeAsync(int? gradeId, bool allowUnclassified = false)

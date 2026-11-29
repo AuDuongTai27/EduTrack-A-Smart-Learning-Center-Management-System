@@ -180,7 +180,7 @@ try {
     if(expected==='optional'){assert.equal(m.large,0);assert.ok(m.compact>=1);assert.match(m.text,/API Class 41/);}
   }
   for(const width of [1440,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
-    for(const [role,route,paths,label,expected]of cases){await setActor(role,1001);failures=new Set([...paths,...(label==='cm-dashboard'?['/api/centersettings']:[])]);await visit('/'+role+'/'+route,'data');if(label==='staff-assignment-reference')await button('Subjects');await inspect(label+' '+width,expected);await shot(label+'-'+width);results.push(label+' '+width);}
+    for(const [role,route,paths,label,expected]of cases){await setActor(role,1001);failures=new Set([...paths,...(label==='cm-dashboard'?['/api/centersettings']:[])]);await visit('/'+role+'/'+route,'data');if(label==='staff-assignment-reference')await button('People');await inspect(label+' '+width,expected);await shot(label+'-'+width);results.push(label+' '+width);}
     if(scriptId)await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:scriptId});({identifier:scriptId}=await send('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear()'}));failures.clear();await visit('/missing-public-page');await shot('public-404-'+width);
   }
   if(!before){

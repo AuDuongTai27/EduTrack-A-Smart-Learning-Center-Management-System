@@ -1,0 +1,2 @@
+.initials-avatar { display:inline-flex; align-items:center; justify-content:center; flex:0 0 38px; width:38px; height:38px; border-radius:50%; background:#eaf8f1; color:#05643c; font-size:12px; font-weight:600; line-height:1; }
+.initials-avatar-compact { flex-basis:30px; width:30px; height:30px; font-size:10px; }

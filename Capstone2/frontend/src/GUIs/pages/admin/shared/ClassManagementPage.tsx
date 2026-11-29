@@ -160,7 +160,7 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
         </>}
         </div>
       </div>
-      {editor !== null && <ClassFormModal key={editor} classId={editor === "new" ? undefined : editor} subjects={subjects} grades={grades} onRetrySubjects={refresh}
+      {editor !== null && <ClassFormModal key={editor} classId={editor === "new" ? undefined : editor}
         onClose={() => setEditor(null)} onSaved={item => {setSuccess(`Saved class “${item.className}” (#CLS${item.classId}).`); setEditor(null); refresh();}} />}
       {deleting && <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="class-delete-title" style={{backgroundColor: "rgba(0,0,0,0.5)"}}>
         <div className="modal-dialog modal-dialog-centered modal-sm"><ModalSurface className="modal-content border-0 shadow-lg">

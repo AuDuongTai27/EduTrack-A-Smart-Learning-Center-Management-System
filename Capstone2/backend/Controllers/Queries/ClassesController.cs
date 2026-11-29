@@ -11,6 +11,7 @@ using EduTrack.API.Models.DTOs;
 using EduTrack.API.Models.DTOs.Management;
 using EduTrack.API.Services.Interfaces;
 using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Services.Management;
 
 namespace EduTrack.API.Controllers.Queries
 {
@@ -91,6 +92,7 @@ namespace EduTrack.API.Controllers.Queries
                 var created = await _managementService!.CreateClassAsync(dto);
                 return Created($"/api/classes/{created.ClassId}", created);
             }
+            catch (ClassRuleException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message }); }
             catch (Exception ex)
             {
                 return BadRequest(new { message = ex.Message });
@@ -120,6 +122,7 @@ namespace EduTrack.API.Controllers.Queries
 
                 return Ok(updated);
             }
+            catch (ClassRuleException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message }); }
             catch (Exception ex)
             {
                 return BadRequest(new { message = ex.Message });

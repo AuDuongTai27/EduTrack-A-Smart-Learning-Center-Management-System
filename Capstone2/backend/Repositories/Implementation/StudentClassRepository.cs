@@ -48,6 +48,8 @@ namespace EduTrack.API.Repositories.Implementation
                 throw new ArgumentException("Vui lòng chọn học sinh, khối và ít nhất một lớp hợp lệ.");
             var ids = classIds.Distinct().OrderBy(id => id).ToArray();
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            foreach (var classId in ids)
+                await EduTrack.API.Services.Management.Implementation.ClassOperationsService.LockClass(_context, classId);
             var student = await RequireStudent(studentId);
             if (student.GradeId != gradeId)
                 throw new InvalidOperationException("Khối hồ sơ đã thay đổi hoặc chưa được lưu. Lưu khối và mở lại hồ sơ trước khi đăng ký lớp.");
@@ -57,6 +59,7 @@ namespace EduTrack.API.Repositories.Implementation
             // Active duplicates are idempotent, including retries after a lost response.
             // Only NEW rows are validated/inserted; existing enrollment is never rewritten.
             var newIds = ids.Except(existing.Select(sc => sc.ClassId)).ToArray();
+            if (newIds.Length > 0) ClassManagementPolicy.EnsureStudent(student);
             var classes = await _context.Classes.Where(c => newIds.Contains(c.ClassId)).ToListAsync();
             StudentEnrollmentPolicy.EnsureEligible(gradeId, newIds, classes);
             foreach (var id in newIds)

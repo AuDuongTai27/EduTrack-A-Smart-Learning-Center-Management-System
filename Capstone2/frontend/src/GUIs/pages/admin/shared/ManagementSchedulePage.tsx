@@ -1,6 +1,7 @@
 import { useReadQuery } from '../../../hooks/useReadQuery';
 import { DataState } from '../../../components/Common/DataState';
 import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/Common/PageHeader';
 import { ScheduleWorkspace } from '../../../components/shared/schedule/ScheduleWorkspace';
 import { scheduleManagementDAL } from '../../../../DAL/scheduleManagementDAL';
@@ -11,7 +12,11 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
   const { user } = useSelectedUser();
   const query = useReadQuery<ScheduleCapabilities>(() => scheduleManagementDAL.capabilities(), String(user?.userId ?? 'none'));
   const {data: capabilities, loading, error} = query;
-  const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const requestedId = params.get('classId');
+  const parsedId = requestedId && /^[1-9]\d*$/.test(requestedId) ? Number(requestedId) : null;
+  const selectedClassId = parsedId && Number.isSafeInteger(parsedId) && parsedId <= 2147483647 ? parsedId : null;
+  const setSelectedClassId = (id: number | null) => setParams(id ? {classId: String(id)} : {});
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'upcoming'>('all');
 
@@ -52,7 +57,7 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
         ]}
         action={
           selectedClass ? (
-            <div className="d-flex flex-wrap align-items-center gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-2"><Link className="btn btn-sm btn-outline-primary" to={`/${role}/classes/${selectedClass.classId}`}>Back to Class Details</Link>
               <button
                 type="button"
                 className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1 shadow-xs"
@@ -61,7 +66,7 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                 <i className="bi bi-arrow-left" />
                 Back to Class List
               </button>
-              <div className="d-flex align-items-center gap-2 bg-white px-2 py-1 rounded-3 border shadow-xs">
+              <div className="d-flex flex-wrap align-items-center gap-2 bg-white px-2 py-1 rounded-3 border shadow-xs" style={{maxWidth: '100%'}}>
                 <label className="small text-muted text-nowrap mb-0 fw-semibold" htmlFor="quickClassSwitch">
                   <i className="bi bi-arrow-left-right text-primary me-1" />
                   Quick switch class:
@@ -69,7 +74,7 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                 <select
                   id="quickClassSwitch"
                   className="form-select form-select-sm border-0 bg-transparent fw-semibold"
-                  style={{ width: 'auto', minWidth: 210 }}
+                  style={{ width: 'auto', minWidth: 0, maxWidth: '100%' }}
                   value={selectedClass.classId}
                   onChange={(e) => setSelectedClassId(Number(e.target.value))}
                 >
@@ -92,6 +97,8 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
         </div>
       ) : error ? (
         <DataState context="schedule" size="page" error message={error} onRetry={query.reload} retrying={loading} />
+      ) : requestedId !== null && !selectedClass ? (
+        <DataState size="page" variant="error" title="Class schedule unavailable" description="The requested class ID is invalid, unavailable or ineligible for schedule management. Choose an authorized class to continue." action={{label: 'Choose Class', onClick: () => setSelectedClassId(null)}} />
       ) : !selectedClass ? (
         /* STEP 1: CLASS NOT SELECTED -> SHOW CLASS LIST TO SELECT, DO NOT SHOW SCHEDULE */
         <section className="bg-white rounded-4 border shadow-sm p-4 mb-4" aria-label="Select class to view schedule">

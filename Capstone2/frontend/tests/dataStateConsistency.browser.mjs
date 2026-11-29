@@ -198,7 +198,7 @@ try {
   // Existing modal read flows; no create/confirm commands are invoked.
   await setActor('center-manager',1001);failures.clear();await visit('/center-manager/schedule','data');await button('View & Edit Schedule');await delay(200);failures=new Set(['/api/schedule/management/capabilities']);await button('Manage Recurring Schedule & Generate Monthly Schedule');await delay(350);await geometry('schedule configuration modal','compact');await shot('schedule-configuration-modal-1440');await button('Close');
   failures=new Set(['/api/schedule/management/templates']);await button('Manage Recurring Schedule & Generate Monthly Schedule');await delay(350);await geometry('recurring session modal','compact');await shot('schedule-template-modal-1440');await button('Close');
-  failures.clear();await visit('/center-manager/classes/41','data');await button('Subjects');failures=new Set(['/api/users']);await button('Assign teacher');await delay(350);await geometry('staff account lookup modal','compact');await shot('staff-candidate-modal-1440');
+  failures.clear();await visit('/center-manager/classes/41','data');await button('People');failures=new Set(['/api/users']);await button('Assign Teacher');await delay(350);await geometry('staff account lookup modal','compact');await shot('staff-candidate-modal-1440');
   failures.clear();await visit('/center-manager/subjects','data');failures=new Set(['/api/subjects/1']);await evaluate("document.querySelector('button[title=\"View subject details\"]').click()");await delay(350);await geometry('subject detail read disclosure','compact');await shot('subject-detail-1440');if(!before){assert.match(await text(),/Showing the loaded list record/);assert.equal(await evaluate("document.querySelector('.modal').innerText.includes('\\u2014 classes')"),true,'unknown subject count is not zero');failures.clear();await button('Retry');await until("!document.querySelector('.modal [data-state=error]')",'latest detail retry');}
   if(!before){
     for(const role of ['center-manager','admin-staff']){await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await setActor(role,1001);failures.clear();await visit('/'+role+'/schedule','data');failures=new Set(scheduleFailures);await button('View & Edit Schedule');await geometry(role+' selected-class schedule failure','section');assert.match(await text(),/Back to Class List/);assert.equal(await evaluate("!!document.querySelector('#quickClassSwitch:not(:disabled)')"),true);await shot(role+'-selected-schedule-partial-1440');}
@@ -226,7 +226,7 @@ try {
           if(p==='tuition')optional=['/api/payments','/api/classes'];
           if(p==='reports')optional=['/api/payments'];
           if(p==='dashboard')optional=['/api/notifications/inbox/snapshot'];
-          if(p==='classes/:id'){optional=['/api/teacherclasses','/api/taclasses'];tabName='Subjects';}
+          if(p==='classes/:id'){optional=['/api/teacherclasses','/api/taclasses'];tabName='People';}
         }else{
           if(p==='schedule')optional=['/api/schedule/classes'];
           if(['teacher','teaching-assistant'].includes(role)&&p==='classes/:id')optional=['/api/teaching/classes/41/students','/api/teaching/assignments'];
