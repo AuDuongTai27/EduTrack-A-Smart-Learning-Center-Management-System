@@ -1,11 +1,10 @@
-import { announceTopbarPanel, useTopbarDismiss } from '../../hooks/useTopbarDismiss';
 import { LearnerNotificationBell } from './notifications/LearnerNotificationBell';
 import '../../../assets/css/unified-topbar.css';
-import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useSyncExternalStore } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { authApi, getAuthUser, subscribeAuth } from '../../../api/authApi';
 import { BrandIcon } from '../Common/BrandIcon';
-import CenterManagerTopbarAvatar from '../admin/CenterManager/CenterManagerTopbarAvatar';
+import { TopbarAccountMenu } from './TopbarAccountMenu';
 import '../../../assets/css/learner-topbar.css';
 
 /** One responsive account presentation for the Student and Parent shells. */
@@ -22,16 +21,7 @@ export function LearnerTopbar({ role, onOpenMenu, accountDetail, selectedChildId
   const roleLabel = role === 'student' ? 'Student' : 'Parent';
   const subtitle = user?.userCode?.trim() || roleLabel;
   const detail = role === 'student' && user?.gradeName ? `Student · ${user.gradeName}` : accountDetail || roleLabel;
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-  const location = useLocation();
   const navigate = useNavigate();
-  const accountKey = `${location.key}:${user?.userId ?? ''}`;
-  const open = openKey === accountKey;
-
-  useTopbarDismiss(open, () => setOpenKey(null), containerRef, triggerRef);
 
   return (
     <header className="learner-topbar et-unified-topbar">
@@ -46,45 +36,20 @@ export function LearnerTopbar({ role, onOpenMenu, accountDetail, selectedChildId
       </div>
       <div className="learner-topbar-actions">
         <LearnerNotificationBell role={role} selectedChildId={selectedChildId} parentLoading={parentLoading} />
-      <div className="learner-account" ref={containerRef}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenKey(null); }}
-        onKeyDown={event => {
-          if (event.key === 'Escape' && open) {
-            event.preventDefault();
-            setOpenKey(null);
-            triggerRef.current?.focus();
-          }
-        }}>
-        <button type="button" className="learner-account-trigger" ref={triggerRef}
-          onClick={() => { if (!open) announceTopbarPanel(containerRef); setOpenKey(open ? null : accountKey); }} aria-expanded={open} aria-controls={open ? panelId : undefined}
-          aria-label={`${roleLabel} account: ${displayName}`}>
-          <span className="learner-account-avatar" aria-hidden="true">
-            <CenterManagerTopbarAvatar name={user?.fullName} url={user?.avatarUrl} />
-          </span>
-          <span className="learner-account-label">
-            <strong title={displayName}>{displayName}</strong>
-          </span>
-          <i className="bi bi-chevron-down learner-account-chevron" aria-hidden="true" />
-        </button>
-        {open && (
-          <div className="learner-account-panel" id={panelId} role="region" aria-label={`${roleLabel} account options`}>
-            <div className="learner-account-summary">
-              <strong>{displayName}</strong>
-              {user?.email && <span>{user.email}</span>}
-              <span>{subtitle}</span>
-              {detail !== subtitle && <span>{detail}</span>}
-            </div>
-            <Link to={`/${role}/profile`} onClick={() => setOpenKey(null)}>
-              <i className="bi bi-person" aria-hidden="true" /> Profile
-            </Link>
-            <button type="button" className="learner-account-logout" onClick={() => {
-              setOpenKey(null);
-              authApi.logout();
-              navigate('/');
-            }}><i className="bi bi-box-arrow-right" aria-hidden="true" /> Logout</button>
-          </div>
-        )}
-      </div>
+        <TopbarAccountMenu
+          roleLabel={roleLabel}
+          displayName={displayName}
+          avatarUrl={user?.avatarUrl}
+          email={user?.email}
+          subtitle={subtitle}
+          detail={detail}
+          profilePath={`/${role}/profile`}
+          accountIdentity={user?.userId}
+          onLogout={() => {
+            authApi.logout();
+            navigate('/');
+          }}
+        />
       </div>
     </header>
   );
