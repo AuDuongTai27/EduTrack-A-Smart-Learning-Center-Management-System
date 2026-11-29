@@ -45,7 +45,7 @@ export function StudentClassesPage() {
   const activeClasses = useMemo(() => classes.filter((c) => !c.isCompleted), [classes]);
   const pastClasses = useMemo(() => classes.filter((c) => c.isCompleted), [classes]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content et-student-academy"><div className="content-container"><StudentPageHeader title="My Classes" breadcrumbs={[{ label: 'Home', href: '/student/dashboard' }, { label: 'My Classes' }]} /><DataState context="classes" size="page" title={loadError === 'Unable to load this information. Please try again.' ? "Couldn't load your classes" : undefined} error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading) {
     return (

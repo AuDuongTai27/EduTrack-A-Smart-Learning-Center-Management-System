@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import React from 'react';
 import type { EnrolledClassItem } from './classesData';
 import { ClassItem } from '../common/ClassItem';
@@ -35,10 +36,7 @@ export function ClassesGridSection({
             <ClassItem key={cls.classId} classItem={cls} />
           ))
         ) : (
-          <div className="p-4 text-center text-muted w-100 border rounded-3 bg-white">
-            <i className="bi bi-inbox fs-2 text-secondary opacity-50 d-block mb-1" />
-            <p className="mb-0">No active classes enrolled for this semester.</p>
-          </div>
+          <DataState context="classes" size="section" message="No active classes enrolled for this semester." />
         )}
       </div>
 
@@ -61,11 +59,7 @@ export function ClassesGridSection({
           ))}
         </div>
       ) : (
-        <div className="p-4 text-center text-muted w-100 border rounded-3 bg-white mb-4">
-          <i className="bi bi-archive fs-2 text-secondary opacity-50 d-block mb-1" />
-          <p className="mb-0 fw-medium text-dark">No past classes</p>
-          <small className="text-muted">You have no completed classes from previous semesters yet.</small>
-        </div>
+        <DataState context="classes" size="section" message="No past classes" description="You have no completed classes from previous semesters yet." />
       )}
     </>
   );

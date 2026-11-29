@@ -88,7 +88,7 @@ export default function TeachingAssistantClassesPage() {
     return filteredAndSortedClasses.slice(start, start + rowsPerPage);
   }, [filteredAndSortedClasses, currentPage, rowsPerPage]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="My Classes" breadcrumbItems={[{ label: 'Dashboard', path: '/teaching-assistant/dashboard' }, { label: 'My Classes' }]} /><DataState context="classes" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }}  title={loadError === 'Unable to load this information. Please try again.' ? "Couldn't load your classes" : undefined} /></>;
 
   return (
     <>

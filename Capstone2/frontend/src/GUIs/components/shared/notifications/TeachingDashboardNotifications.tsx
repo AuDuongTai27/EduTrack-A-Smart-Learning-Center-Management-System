@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useNotificationInbox } from '../../../hooks/useNotificationInbox';
@@ -27,7 +28,7 @@ export default function TeachingDashboardNotifications() {
       <Link to={basePath} className="dashboard-view-all academy-dashboard-link">View All <i className="bi bi-arrow-right" aria-hidden="true" /></Link>
     </div>
     <div className="card-body dashboard-card-body">
-      {error ? <div role="alert" className="text-danger">{error} <button type="button" className="btn btn-sm btn-outline-secondary" onClick={store.refresh}>Retry</button></div>
+      {error ? <DataState context="notifications" size="section" error message={error} onRetry={store.refresh} />
         : loading && !data ? <p role="status">Loading notifications...</p>
         : !data ? <p role="status">Select an account to view notifications.</p>
         : !unreadQuick.length ? <NotificationEmptyState />

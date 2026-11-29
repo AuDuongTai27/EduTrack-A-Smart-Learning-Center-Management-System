@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState } from "react";
@@ -96,9 +97,7 @@ export default function ClassFormModal({classId, subjects, grades, onRetrySubjec
           <form onSubmit={submit} noValidate className="d-flex flex-column overflow-hidden">
             <div className="modal-body p-4">
               {loading && <div className="text-muted py-4" role="status"><span className="spinner-border spinner-border-sm me-2" />Loading latest class data...</div>}
-              {error && <div className="alert alert-danger" role="alert">{error}
-                {!form && <button type="button" className="btn btn-sm btn-outline-danger ms-2" onClick={() => setRetry(value => value + 1)}>Retry</button>}
-              </div>}
+              {error && <DataState size="compact" error message={error} />}
               {form && <fieldset disabled={saving}>
                 <h6 className="fw-bold mb-3">A. Class Information</h6>
                 <div className="row g-3">
@@ -116,14 +115,14 @@ export default function ClassFormModal({classId, subjects, grades, onRetrySubjec
                     </select>
                     {errors.gradeId && <div id="error-gradeId" className="invalid-feedback">{errors.gradeId}</div>}
                     {grades.loading ? <div className="small text-muted" role="status">Loading grades...</div>
-                      : grades.error ? <div className="alert alert-warning mt-2" role="alert">{grades.error} <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetrySubjects}>Reload grades</button></div>
-                        : grades.data?.length === 0 && <div className="alert alert-warning mt-2">No grade list available. Please reload later.</div>}
+                      : grades.error ? <DataState size="compact" error message={grades.error} onRetry={onRetrySubjects} />
+                        : grades.data?.length === 0 && <DataState size="compact" message="No grade list available. Please reload later." />}
                   </div>
                 </div>
                 <h6 className="fw-bold mt-4 mb-3">B. Subject and Tuition</h6>
                 {subjects.loading ? <div className="text-muted small" role="status">Loading subjects...</div>
-                  : subjects.error ? <div className="alert alert-warning" role="alert">{subjects.error} <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetrySubjects}>Reload subjects</button></div>
-                    : subjects.data?.length === 0 && <div className="alert alert-warning">No subjects available. Please add subjects before opening a class.</div>}
+                  : subjects.error ? <DataState size="compact" error message={subjects.error} onRetry={onRetrySubjects} />
+                    : subjects.data?.length === 0 && <DataState size="compact" message="No subjects available. Please add subjects before opening a class." />}
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label fw-semibold" htmlFor="class-subjectId">Subject <span className="text-danger">*</span></label>

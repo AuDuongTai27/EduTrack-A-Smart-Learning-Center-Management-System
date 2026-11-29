@@ -91,7 +91,9 @@ export default function TeacherDashboardPage() {
       };
     });
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader
+        title="Teacher Dashboard"
+      /><DataState context="dashboard" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <div className="teaching-dashboard">

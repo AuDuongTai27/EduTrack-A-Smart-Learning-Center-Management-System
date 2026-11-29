@@ -53,7 +53,7 @@ export function StudentDashboardPage() {
     };
   }, [retryVersion]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content et-student-academy"><div className="content-container"><StudentPageHeader title="Dashboard" /><DataState context="dashboard" size="page" title={loadError === 'Unable to load this information. Please try again.' ? "Couldn't load your dashboard" : undefined} error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading) {
     return (

@@ -1,8 +1,13 @@
+import { dashboardUnavailable, dashboardFailureMessage, countFailureImpacts } from '../../../components/Common/dataStateModel';
+import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
+import { useNotificationInbox } from '../../../hooks/useNotificationInbox';
+import type { DashboardSections } from '../../../../DAL/adminStaffDashboardDAL';
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import '../../../../assets/css/management-dashboard-kpis.css';
 import { DashboardNotificationsCard } from '../../../components/shared/notifications/NotificationQuickViews';
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import staffWelcome from "../../../../assets/illustrations/staff-welcome.svg";
 import PageHeader from "../../../components/Common/PageHeader";
@@ -39,6 +44,9 @@ function formatDateTime(value: string | null | undefined) {
 export default function AdminStaffDashboardPage() {
   const { user, permission, loading: selectionLoading } = useSelectedUser();
   const staffUserId = getStaffUserId(user, permission);
+  const inbox = useNotificationInbox();
+  const pendingRetry = useRef<Promise<void> | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [data, setData] = useState<AdminStaffDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [now, setNow] = useState(() => new Date());
@@ -51,7 +59,7 @@ export default function AdminStaffDashboardPage() {
   const recentRequests = requests.slice(0, 4);
   const pendingRequests = requests.filter((request) => request.status.trim().toLowerCase() === "pending");
   const sectionText = (section: DashboardSection<unknown> | undefined, empty: string) =>
-    section?.error || (section?.data == null ? "Loading data..." : empty);
+    section?.data == null ? "Loading data..." : empty;
 
   // Detail Modal state
   const [selectedRequest, setSelectedRequest] = useState<ApprovalRequestDto | null>(null);
@@ -83,6 +91,28 @@ export default function AdminStaffDashboardPage() {
     };
   }, [staffUserId, selectionLoading, today]);
 
+  const currentScope = useRef(''); currentScope.current = `${staffUserId}:${today}`;
+  const keys: (keyof DashboardSections)[] = ['students','tuition','schedule','staff','requests','incomingPending'];
+  const failures = [...keys.map(key => ({ key, error: dashboard?.[key].error })), {key:'notifications',error:inbox.error}];
+  const widespreadFailure = countFailureImpacts(failures.map(item => ({...item,impact:item.key==='incomingPending'?'requests':item.key}))) > 1;
+  const retryFailed = (only?: string[]) => {
+    if (pendingRetry.current) return pendingRetry.current;
+    if (!dashboard) return Promise.resolve();
+    setRetrying(true);
+    const scope = currentScope.current;
+    const publish = (next: AdminStaffDashboardData) => { if (currentScope.current === scope) setData(next); };
+    const task = (async () => {
+      try { await Promise.all([
+        ...(keys.some(key => dashboard[key].error && (!only || only.includes(key))) ? [adminStaffDashboardDAL.getDashboard(staffUserId, today, publish, dashboard, only?.filter(key => keys.includes(key as keyof DashboardSections)) as (keyof DashboardSections)[] | undefined).then(publish)] : []),
+        ...(inbox.error && (!only || only.includes('notifications')) ? [inbox.store.refresh()] : []),
+      ]); } finally { pendingRetry.current = null; setRetrying(false); }
+    })();
+    pendingRetry.current = task; return task;
+  };
+  // Account reference success is not a successful business module.
+  const primaryResources = (['students', 'tuition', 'schedule', 'requests', 'incomingPending'] as const)
+    .map(key => ({ available: dashboard?.[key].data != null && !dashboard[key].error, error: dashboard?.[key].error }));
+  const blocked = dashboardUnavailable(primaryResources);
   const totalOutstanding = dashboard?.tuition.data?.outstanding;
   const todayStr = now.toLocaleDateString("en-US", {
     timeZone: CENTER_TIME_ZONE,
@@ -91,6 +121,14 @@ export default function AdminStaffDashboardPage() {
     month: "long",
     day: "numeric",
   });
+
+  if (blocked) return <>
+    <PageHeader title="Admin Staff Dashboard" breadcrumbItems={[
+      { label: 'Admin Staff', path: '/admin-staff' }, { label: 'Dashboard' },
+    ]} />
+    <DataState context="dashboard" size="page" error message={dashboardFailureMessage(primaryResources.map(resource => resource.error))}
+      onRetry={() => retryFailed()} retrying={retrying} />
+  </>;
 
   return (
     <div className="staff-dashboard">
@@ -109,16 +147,6 @@ export default function AdminStaffDashboardPage() {
           <span>Loading center statistics...</span>
         </div>
       )}
-      {dashboard && [dashboard.students, dashboard.tuition, dashboard.schedule, dashboard.staff,
-        dashboard.requests, dashboard.incomingPending].some((section) => section.error) && (
-        <div className="alert alert-warning py-2 px-3 mb-3" role="alert">
-          Some data could not be loaded. Please check each section and try refreshing.
-          {dashboard.students.error && <div>Students: {dashboard.students.error}</div>}
-          {dashboard.tuition.error && <div>Tuition: {dashboard.tuition.error}</div>}
-          {dashboard.incomingPending.error && <div>Pending Feedback &amp; Requests: {dashboard.incomingPending.error}</div>}
-        </div>
-      )}
-
       {/* Welcome */}
       <div className="card dashboard-welcome mb-4 border-0">
         <div className="card-body">
@@ -141,6 +169,8 @@ export default function AdminStaffDashboardPage() {
       </div>
 
       {/* Display-only Dashboard KPIs */}
+      <section aria-label="Dashboard statistics">
+      <div data-dashboard-notice><ReadFailureNotice failures={widespreadFailure ? failures : failures.filter(item => ['students','tuition','staff','incomingPending'].includes(item.key) && (item.key !== 'incomingPending' || !dashboard?.requests.error))} size={widespreadFailure ? 'compact' : 'section'} title={widespreadFailure ? "Dashboard data is temporarily unavailable" : "Some dashboard statistics are unavailable"} description="Some information couldn't be loaded. Please try again." onRetry={retryFailed} retrying={retrying} /></div>
       <div className="staff-dashboard-kpis mb-4">
         <KpiCard decorativeWatermark kind="student" title="Active Students" value={dashboard?.students.data ?? '—'} />
         <KpiCard decorativeWatermark kind="outstanding" title="Outstanding Tuition" currency="VND" value={totalOutstanding ?? null} />
@@ -148,6 +178,7 @@ export default function AdminStaffDashboardPage() {
         <KpiCard decorativeWatermark kind="feedback" title="Pending Feedback &amp; Requests" value={dashboard?.incomingPending.data ?? '—'} />
       </div>
 
+      </section>
       {/* Today's Schedule and Latest Notifications */}
       <div className="staff-dashboard-panels mb-4">
         {/* Today's Schedule */}
@@ -165,7 +196,7 @@ export default function AdminStaffDashboardPage() {
             </div>
             <div className="dashboard-card-body p-0">
               <div className="schedule-list">
-                {schedules.length > 0 ? (
+                {dashboard?.schedule.error ? <DataState size={widespreadFailure ? 'compact' : 'section'} error context="schedule" message={dashboard.schedule.error} onRetry={() => retryFailed(['schedule'])} retrying={retrying} /> : schedules.length > 0 ? (
                   schedules.slice(0, 4).map((s) => (
                     <div key={s.sessionId} className="schedule-item">
                       <div className="schedule-time">
@@ -201,7 +232,7 @@ export default function AdminStaffDashboardPage() {
           </div>
         </div>
 
-        <div className="staff-notifications-panel"><DashboardNotificationsCard viewAllInHeader /></div>
+        <div className="staff-notifications-panel"><DashboardNotificationsCard viewAllInHeader compactErrors={widespreadFailure} /></div>
       </div>
 
       {/* Recent Approval Requests */}
@@ -230,7 +261,7 @@ export default function AdminStaffDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {recentRequests.length > 0 ? (
+              {dashboard?.requests.error ? <tr><td colSpan={7}><DataState size={widespreadFailure ? 'compact' : 'section'} error context="approvals" message={dashboard.requests.error} onRetry={() => retryFailed(['requests','incomingPending'])} retrying={retrying} /></td></tr> : recentRequests.length > 0 ? (
                 recentRequests.map((req, idx) => {
                   const reqDate = formatDate(req.createdAt);
                   const displayType = formatRequestType(req.requestType);

@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import { Link } from 'react-router-dom';
 import type { NotificationDto } from '../../../../BLL/models/NotificationDto';
 import { notificationTime } from '../../../../BLL/services/notificationInbox';
@@ -13,9 +14,7 @@ export function TopbarNotificationContent({ items, loading, error, retry, basePa
   close: () => void;
 }) {
   return <>
-    {error ? <div className="ntf-preview-status text-danger" role="alert">{error}
-      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={retry}>Retry</button>
-    </div> : items === null ? <p className="ntf-preview-status" role="status">{loading ? 'Loading notifications...' : 'Notifications are waiting for your account context.'}</p>
+    {error ? <DataState context="notifications" size="compact" error message={error} onRetry={retry} /> : items === null ? <p className="ntf-preview-status" role="status">{loading ? 'Loading notifications...' : 'Notifications are waiting for your account context.'}</p>
       : items.length ? <ul className="ntf-quick-list">{items.map(item => <li key={item.notificationId}>
         <Link className="ntf-item ntf-unread" to={`${basePath}?notificationId=${item.notificationId}`} onClick={close}>
           <span className="ntf-preview-icon" aria-hidden="true">

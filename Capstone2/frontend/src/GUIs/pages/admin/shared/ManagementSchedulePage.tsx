@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useReadQuery } from '../../../hooks/useReadQuery';
+import { DataState } from '../../../components/Common/DataState';
+import { useMemo, useState } from 'react';
 import PageHeader from '../../../components/Common/PageHeader';
 import { ScheduleWorkspace } from '../../../components/shared/schedule/ScheduleWorkspace';
 import { scheduleManagementDAL } from '../../../../DAL/scheduleManagementDAL';
@@ -7,34 +9,12 @@ import { useSelectedUser } from '../../../hooks/useSelectedUser';
 
 export default function ManagementSchedulePage({role}: {role: 'center-manager' | 'admin-staff'}) {
   const { user } = useSelectedUser();
-  const [capabilities, setCapabilities] = useState<ScheduleCapabilities | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reload, setReload] = useState(0);
+  const query = useReadQuery<ScheduleCapabilities>(() => scheduleManagementDAL.capabilities(), String(user?.userId ?? 'none'));
+  const {data: capabilities, loading, error} = query;
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'upcoming'>('all');
 
-  useEffect(() => {
-    const abort = new AbortController();
-    setLoading(true);
-    setError('');
-    scheduleManagementDAL
-      .capabilities(abort.signal)
-      .then((data) => {
-        if (!abort.signal.aborted) {
-          setCapabilities(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!abort.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Failed to load class list.');
-          setLoading(false);
-        }
-      });
-    return () => abort.abort();
-  }, [user?.userId, reload]);
 
   const classes = useMemo(() => capabilities?.classes ?? [], [capabilities]);
 
@@ -105,18 +85,13 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
         }
       />
 
-      {loading && !capabilities ? (
+      {loading && !capabilities && !error ? (
         <div className="p-5 text-center bg-white rounded-4 border shadow-sm my-3">
           <div className="spinner-border text-primary mb-2" role="status" />
           <p className="text-muted mb-0">Loading center class list…</p>
         </div>
       ) : error ? (
-        <div className="alert alert-danger d-flex align-items-center justify-content-between rounded-4 my-3" role="alert">
-          <span>{error}</span>
-          <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setReload((r) => r + 1)}>
-            Retry
-          </button>
-        </div>
+        <DataState context="schedule" size="page" error message={error} onRetry={query.reload} retrying={loading} />
       ) : !selectedClass ? (
         /* STEP 1: CLASS NOT SELECTED -> SHOW CLASS LIST TO SELECT, DO NOT SHOW SCHEDULE */
         <section className="bg-white rounded-4 border shadow-sm p-4 mb-4" aria-label="Select class to view schedule">
@@ -244,7 +219,7 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                                   : 'bg-light text-secondary border')
                               }
                             >
-                              {c.totalSessions ?? 0} sessions
+                              {c.totalSessions ?? '\u2014'} sessions
                             </span>
                           </div>
                           <button
@@ -267,11 +242,12 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
       ) : (
         /* STEP 2: CLASS SELECTED -> SHOW SCHEDULE DIRECTLY */
         <ScheduleWorkspace
+          failureSize="section"
           key={`${role}:${selectedClass.classId}`}
           role={role}
           lockedClassId={selectedClass.classId}
           defaultRoom={selectedClass.room}
-          onSessionMutated={() => setReload((r) => r + 1)}
+          onSessionMutated={() => { void query.reload(); }}
         />
       )}
     </>

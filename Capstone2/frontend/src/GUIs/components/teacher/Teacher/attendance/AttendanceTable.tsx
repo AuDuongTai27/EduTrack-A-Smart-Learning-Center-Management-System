@@ -1,3 +1,4 @@
+import { DataState } from '../../../Common/DataState';
 import React from "react";
 import type { TeachingStudentAttendanceItemDto } from "../../../../../BLL/models/teaching/TeachingAttendanceDto";
 
@@ -38,8 +39,8 @@ export function AttendanceTable({
   if (students.length === 0) {
     return (
       <div className="p-5 text-center text-muted">
-        <i className="bi bi-inbox fs-2 d-block mb-2 text-secondary" />
-        <p className="mb-0">No students found in the class list.</p>
+
+        <DataState context="attendance" size="section" message="No students found in the class list." />
       </div>
     );
   }

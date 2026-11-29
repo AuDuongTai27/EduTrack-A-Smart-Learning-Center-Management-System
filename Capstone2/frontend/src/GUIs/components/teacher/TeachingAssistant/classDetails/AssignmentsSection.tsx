@@ -170,7 +170,7 @@ export default function AssignmentsSection({ classId = "1", assignments = [] }: 
 
       {/* 3. Stream List (Gom chung mới nhất lên đầu) */}
       <div className="p-4 bg-white d-flex flex-column gap-3">
-        {filterType === "materials" ? <DataState message="Study materials are currently unavailable." /> : filteredStream.length > 0 ? (
+        {filterType === "materials" ? <DataState context="assignments" size="section" variant="unavailable" message="Study materials are currently unavailable." /> : filteredStream.length > 0 ? (
           filteredStream.map((item) => {
             if (item.kind === "assignment" && item.rawAssignment) {
               const asg = item.rawAssignment;

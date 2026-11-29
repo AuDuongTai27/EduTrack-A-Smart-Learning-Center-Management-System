@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { DataState } from '../../../components/Common/DataState';
+import { useEffect, useState, useRef } from "react";
 import PageHeader from "../../../components/Common/PageHeader";
 import centerSettingDAL from "../../../../DAL/centerSettingDAL";
 import type { CenterSettingChange } from "../../../../api/centerSettingApi";
@@ -117,12 +118,18 @@ export default function CenterManagerSettingPage() {
     setSaveSuccess(null);
   };
 
-  const refresh = async () => {
+  const pendingRead = useRef<Promise<void> | null>(null);
+  const refresh = () => {
+    if (pendingRead.current) return pendingRead.current;
+    const task = loadSettings().finally(() => {pendingRead.current = null;});
+    pendingRead.current = task; return task;
+  };
+  const loadSettings = async () => {
     setLoading(true);
-    setLoadError(null);
     try {
       const response = await centerSettingDAL.getAllSettings();
       setForm(loadForm(response.data));
+      setLoadError(null);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Failed to load settings from Backend.");
     } finally {
@@ -194,13 +201,15 @@ export default function CenterManagerSettingPage() {
     </div>
   );
 
-  return (
-    <>
-      <PageHeader title="Settings & System Configurations"
+  const header = (<PageHeader title="Settings & System Configurations"
         breadcrumbItems={[
           { label: "Center Manager", path: "/center-manager" },
           { label: "Settings" },
-        ]} />
+        ]} />);
+  if (loadError) return <>{header}<DataState context="settings" size="page" error message={loadError} onRetry={refresh} retrying={loading} /></>;
+  return (
+    <>
+      {header}
 
       {saveSuccess && (
         <div className="alert alert-success d-flex justify-content-between align-items-center" role="status">
@@ -209,14 +218,6 @@ export default function CenterManagerSettingPage() {
         </div>
       )}
       {saveError && <div className="alert alert-danger" role="alert">{saveError}</div>}
-      {loadError && (
-        <div className="alert alert-danger" role="alert">
-          Failed to load real data from Backend: {loadError}
-          <button type="button" className="btn btn-sm btn-outline-danger ms-3" onClick={() => void refresh()}>
-            Retry
-          </button>
-        </div>
-      )}
 
       <div className="card settings-card border-0 shadow-sm">
         <div className="settings-tabs border-bottom px-3 pt-3 bg-white">
@@ -244,10 +245,6 @@ export default function CenterManagerSettingPage() {
             <div className="text-center py-5 text-muted">
               <div className="spinner-border text-primary mb-3" role="status" />
               <p>Loading settings from database...</p>
-            </div>
-          ) : loadError ? (
-            <div className="text-center py-4 text-muted">
-              Sample data is not displayed when Backend encounters an error.
             </div>
           ) : (
             <div className="tab-content">

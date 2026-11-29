@@ -38,7 +38,7 @@ export default function SessionsSection({ classId = "1", baseRolePath = "/teachi
     };
   }, [retryVersion, classId]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <section className="card class-list-card border-0 mb-4"><div className="class-list-header py-3 px-4"><h4 className="class-list-title mb-0">Class Sessions Schedule</h4></div><DataState context="schedule" size="section" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></section>;
 
   return (
     <details className="card class-list-card border-0 mb-4">
@@ -71,7 +71,7 @@ export default function SessionsSection({ classId = "1", baseRolePath = "/teachi
               </tr>
             </thead>
             <tbody>
-              {sessions.length === 0 && <tr><td colSpan={6} className="text-center text-muted p-4">No sessions available.</td></tr>}
+              {sessions.length === 0 && <tr><td colSpan={6} className="text-center text-muted p-4"><DataState context="schedule" size="section" message="No sessions available." /></td></tr>}
               {sessions.map((s, idx) => {
                 const isCompleted = s.status === "completed" || s.isRecorded;
                 const hasStarted = s.hasStarted !== undefined ? s.hasStarted : (isCompleted || isSessionStarted(s));

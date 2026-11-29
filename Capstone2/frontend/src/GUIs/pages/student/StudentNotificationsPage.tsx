@@ -1,3 +1,4 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { useRef } from 'react';
 import { DataState, dataError } from '../../components/Common/DataState';
 import { useEffect, useMemo, useState } from "react";
@@ -223,7 +224,7 @@ export function StudentNotificationsPage() {
     ? getCategoryStyle(selectedNotification.category)
     : null;
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Notifications" /><DataState context="notifications" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading && notifications.length === 0) {
     return (
@@ -386,10 +387,8 @@ export function StudentNotificationsPage() {
                   </div>
                 ) : paginatedNotifications.length === 0 ? (
                   <div className="text-center text-muted py-5 px-3">
-                    <i className="bi bi-bell-slash fs-2 d-block mb-2 text-secondary" />
-                    <p className="mb-0 fw-semibold">
-                      No matching notifications found
-                    </p>
+
+                    <DataState context="notifications" size="section" message="No matching notifications found" />
                     <small>
                       Try changing filters or search keywords.
                     </small>

@@ -172,7 +172,13 @@ export function FeedbackView({
     });
   }, [filteredRequests, sortOrder]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader
+          title="Feedback & Support"
+          breadcrumbs={[
+            { label: 'Home', href: userRole === 'parent' ? '/parent/dashboard' : '/student/dashboard' },
+            { label: 'Feedback & Support' },
+          ]}
+        /><DataState context="feedback" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading) {
     return (

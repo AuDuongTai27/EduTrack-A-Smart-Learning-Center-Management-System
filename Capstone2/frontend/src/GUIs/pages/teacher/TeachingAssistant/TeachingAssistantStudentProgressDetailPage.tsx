@@ -79,7 +79,7 @@ export default function TeachingAssistantStudentProgressDetailPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="Progress Details" breadcrumbItems={[{ label: 'Dashboard', path: '/teaching-assistant/dashboard' }, { label: 'My Classes', path: '/teaching-assistant/classes' }, { label: "Progress Details" }]} /><DataState size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   if (loading) {
     return (

@@ -78,7 +78,7 @@ export default function TeacherAssignmentPage() {
     }
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="Assignment Details" breadcrumbItems={[{ label: 'Dashboard', path: '/teacher/dashboard' }, { label: 'My Classes', path: '/teacher/classes' }, { label: "Assignment Details" }]} /><DataState context="assignments" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

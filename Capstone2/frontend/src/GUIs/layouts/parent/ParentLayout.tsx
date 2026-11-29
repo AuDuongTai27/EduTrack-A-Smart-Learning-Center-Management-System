@@ -1,4 +1,5 @@
 import { DataState } from '../../components/Common/DataState';
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { getAuthUser, subscribeAuth } from '../../../api/authApi';
 import { LearnerTopbar } from '../../components/shared/LearnerTopbar';
 import { BrandIcon } from "../../components/Common/BrandIcon";
@@ -24,6 +25,9 @@ function ParentLayoutContent() {
   const showEmptyState = !loading && childrenList.length === 0 && !isFeedbackOrProfile;
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const pageTitle = location.pathname.startsWith('/parent/classes') ? "Child's Classes"
+    : location.pathname.startsWith('/parent/schedule') ? 'Schedule'
+    : location.pathname.startsWith('/parent/tuition') ? "Child's Tuition" : 'Dashboard';
 
   return (
     <div className="student-scope et-parent-portal">
@@ -81,7 +85,10 @@ function ParentLayoutContent() {
           <LearnerTopbar selectedChildId={selectedChild?.id} parentLoading={loading} role="parent" onOpenMenu={() => setMobileMenuOpen(true)} accountDetail={selectedChild ? `Parent of ${selectedChild.name}` : undefined} />
 
           {/* Main Content Area */}
-          {error && !isFeedbackOrProfile ? <DataState error message={error} onRetry={retryChildren} /> : loading && !isFeedbackOrProfile ? (
+          {error && !isFeedbackOrProfile ? <main className="main-content"><div className="content-container">
+            <StudentPageHeader title={pageTitle} />
+            <DataState context={pageTitle === 'Dashboard' ? 'dashboard' : undefined} size="page" error message={error} title={error === 'Unable to load this information. Please try again.' ? `Couldn't load your ${pageTitle === 'Dashboard' ? 'dashboard' : 'linked student information'}` : undefined} onRetry={retryChildren} retrying={loading} />
+          </div></main> : loading && !isFeedbackOrProfile ? (
             <LearnerPageLoader
               title="Loading student profile..."
               message="The system is syncing the children list and latest learning data."

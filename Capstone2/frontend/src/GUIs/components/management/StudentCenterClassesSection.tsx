@@ -1,3 +1,4 @@
+import { DataState } from '../Common/DataState';
 import { useEffect, useId, useState } from "react";
 import { classApi } from "../../../api/classApi";
 import { studentEnrollmentApi, type StudentCenterEnrollment } from "../../../api/studentEnrollmentApi";
@@ -57,8 +58,8 @@ export default function StudentCenterClassesSection({ studentId, gradeId, savedG
       </div>
       <p className="small text-muted">Adding/dropping classes is saved using separate buttons below. The Update Profile button only saves student info. Changing grade does not transfer classes or delete history.</p>
       {loading && <div className="small text-muted mb-2" role="status">Loading enrolled classes...</div>}
-      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
-      {catalogueError && <div className="alert alert-warning py-2" role="alert">{catalogueError} Loaded history is still retained below.</div>}
+      {error && <DataState context="classes" size="section" error message={error} />}
+      {catalogueError && <DataState size="compact" error title="Available classes unavailable" message={catalogueError} description="Loaded enrollment history is retained. Reopen this form to reload available classes." />}
       {message && <div className="alert alert-success py-2" role="status">{message}</div>}
       {!loading && !error && rows.length === 0 && <p className="small text-muted">Student has not enrolled in any center classes.</p>}
       <ul className="list-group mb-3" style={{ maxHeight: 280, overflowY: "auto" }} aria-label="Enrolled classes and history">
@@ -92,7 +93,7 @@ export default function StudentCenterClassesSection({ studentId, gradeId, savedG
       <h6 className="small fw-bold">Enroll in Additional Classes for Saved Grade</h6>
       {gradeDirty && <p className="small text-warning-emphasis" role="status">Grade has changed on the form. Save profile and reopen to enroll in classes for the new grade; current classes remain unchanged.</p>}
       {gradeId == null && <p className="small text-muted">Select and save Grade to view class recommendations to enroll. History above will not be hidden.</p>}
-      {!loading && !catalogueError && gradeId != null && choices.length === 0 && <p className="small text-muted">No new eligible classes for this grade. Classes with existing history cannot be re-enrolled.</p>}
+      {!loading && !catalogueError && gradeId != null && choices.length === 0 && <DataState context="classes" size="section" message="No new eligible classes for this grade. Classes with existing history cannot be re-enrolled." />}
       <div className="list-group mb-2" style={{ maxHeight: 200, overflowY: "auto" }} aria-label="Available classes to enroll">
         {choices.map(item => <label className="list-group-item d-flex gap-2 align-items-start" key={item.classId}>
           <input type="checkbox" className="form-check-input flex-shrink-0" disabled={!canAdd} checked={selected.includes(item.classId)}

@@ -1,3 +1,6 @@
+import { failureResourceKeys } from '../../../components/Common/dataStateModel';
+import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useMemo, useRef, useState } from "react";
@@ -18,7 +21,7 @@ import managementDAL from "../../../../DAL/managementDAL";
 import { formatVND } from "../../../utils/formatCurrency";
 
 export default function ClassManagementPage({role}: {role: ManagementRole}) {
-  const {classes, subjects, grades, refresh} = useClassManagement();
+  const {classes, subjects, grades, refresh, retryFailed} = useClassManagement();
   const [view, setView] = useState<"grade" | "all">("grade");
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedGrade = searchParams.get("gradeId") ?? "All";
@@ -77,14 +80,13 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
     } catch (cause) {setDeleteError(classError(cause));}
     finally {deleteInFlight.current = false; setDeletingBusy(false);}
   };
+  if (classes.error) return <><PageHeader title="Class Management" breadcrumbItems={[{label: roleName, path: `/${role}`}, {label: 'Classes'}]} /><DataState size="page" error context="classes" message={classes.error} onRetry={() => retryFailed(failureResourceKeys([{key:'classes',error:classes.error},{key:'subjects',error:subjects.error},{key:'grades',error:grades.error}], 'classes'))} retrying={classes.loading} /></>;
   return (
     <>
       <PageHeader title="Class Management" breadcrumbItems={[{label: roleName, path: `/${role}`}, {label: "Classes"}]}
-        action={<button type="button" className="btn btn-primary d-flex align-items-center shadow-sm" onClick={() => {setSuccess(null); setEditor("new");}}><i className="bi bi-plus-square me-2" />Add Class</button>} />
+        action={<button type="button" className="btn btn-primary d-flex align-items-center shadow-sm" disabled={!!subjects.error || !!grades.error || subjects.loading || grades.loading} onClick={() => {setSuccess(null); setEditor("new");}}><i className="bi bi-plus-square me-2" />Add Class</button>} />
       {success && <div className="alert alert-success alert-dismissible" role="status">{success}<button type="button" className="btn-close" aria-label="Close notification" onClick={() => setSuccess(null)} /></div>}
-      {classes.error && <div className="alert alert-danger" role="alert">{classes.error} <button type="button" className="btn btn-sm btn-outline-danger" onClick={refresh}>Retry</button></div>}
-      {subjects.error && <div className="alert alert-warning" role="alert">Subject list: {subjects.error} Loaded classes are still displayed.</div>}
-      {grades.error && <div className="alert alert-warning" role="alert">Grade list: {grades.error} <button type="button" className="btn btn-sm btn-outline-secondary" onClick={refresh}>Reload grades</button></div>}
+      <ReadFailureNotice failures={[{key:'subjects',error:subjects.error},{key:'grades',error:grades.error}]} title="Class reference information unavailable" description="Some class filters and lookups couldn't be loaded." onRetry={retryFailed} retrying={subjects.loading || grades.loading} />
       <div className="d-flex flex-wrap mb-3">
         <div className="nav nav-pills bg-white p-1 rounded-3 shadow-sm border" role="tablist" aria-label="Class view mode">
           {([ ["grade", "By Grade", "bi-collection"], ["all", "All Classes", "bi-list-ul"] ] as const).map(([value, label, icon]) =>
@@ -100,12 +102,12 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
               <i className="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted" />
               <input className="form-control ps-5" aria-label="Search by class name" placeholder="Search by class name..." value={search} onChange={event => {setSearch(event.target.value); setCurrentPage(1);}} />
             </div></div>
-            <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by grade" value={grade} onChange={event => {setGrade(event.target.value); setCurrentPage(1);}}>
-              <option value="All">All Grades</option>{gradeOptions.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
+            <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by grade" disabled={!!grades.error || grades.loading} value={grade} onChange={event => {setGrade(event.target.value); setCurrentPage(1);}}>
+              <option value="All">{grades.error ? 'Grade information unavailable' : 'All Grades'}</option>{gradeOptions.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
               <option value="unclassified">Unclassified</option>
             </select></div>
-            <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by subject" value={subject} onChange={event => {setSubject(event.target.value); setCurrentPage(1);}}>
-              <option value="All">All Subjects</option>{subjectOptions.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
+            <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by subject" disabled={!!subjects.error || subjects.loading} value={subject} onChange={event => {setSubject(event.target.value); setCurrentPage(1);}}>
+              <option value="All">{subjects.error ? 'Subject information unavailable' : 'All Subjects'}</option>{subjectOptions.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
             </select></div>
             <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by status" value={status} onChange={event => {setStatus(event.target.value); setCurrentPage(1);}}>
               <option value="All">All Statuses</option>{statuses.map(item => <option key={item} value={item}>{item}</option>)}
@@ -117,7 +119,6 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
         </div>
         <div id="class-list-panel" role="tabpanel" aria-labelledby={`class-view-${view}`}>
         {view === "grade" ? classes.loading ? <div className="p-5 text-center text-muted" role="status">Loading class list...</div>
-          : classes.error ? <div className="p-5 text-center text-danger">Failed to load class list. Please try again.</div>
             : !filtered.length ? <div className="p-5 text-center text-muted">{classes.data?.length ? "No classes match the filter." : "No classes available."}</div>
               : <><div className="px-3 pt-3 small text-muted">Total: {filtered.length} classes</div><GradeClassGroups items={filtered} role={role}
                 onEdit={item => {setSuccess(null); setEditor(item.classId);}}
@@ -129,7 +130,6 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
             <thead className="table-light"><tr><th>No.</th><th>Class Name</th><th>Subject</th><th>Room</th><th>Monthly Tuition</th><th>Duration</th><th>Status</th><th>Grade</th><th className="text-center">Action</th></tr></thead>
             <tbody>
               {classes.loading ? <tr><td colSpan={9} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm me-2" />Loading class list...</td></tr>
-                : classes.error ? <tr><td colSpan={9} className="text-center py-5 text-danger">Failed to load class list. Please try again.</td></tr>
                   : !visible.length ? <tr><td colSpan={9} className="text-center py-5 text-muted">{classes.data?.length ? "No classes match the filter." : "No classes available."}</td></tr>
                     : visible.map((item, index) => <tr key={item.classId}>
                       <td>{(page - 1) * entries + index + 1}</td>

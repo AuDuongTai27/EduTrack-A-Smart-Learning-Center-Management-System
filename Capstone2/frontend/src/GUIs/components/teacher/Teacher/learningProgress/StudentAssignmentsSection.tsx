@@ -1,3 +1,4 @@
+import { DataState } from '../../../Common/DataState';
 import React from "react";
 import type { TeachingStudentAssignmentDetailItemDto } from "../../../../../BLL/models/teaching";
 
@@ -131,9 +132,7 @@ export default function StudentAssignmentsSection({
               })
             ) : (
               <tr>
-                <td colSpan={5} className="text-center py-4 text-muted">
-                  No assignments have been assigned to this class yet.
-                </td>
+                <td colSpan={5} className="text-center py-4 text-muted"><DataState context="assignments" size="section" message="No assignments have been assigned to this class yet." /></td>
               </tr>
             )}
           </tbody>

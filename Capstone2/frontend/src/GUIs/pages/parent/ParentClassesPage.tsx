@@ -1,3 +1,4 @@
+import { DataState } from '../../components/Common/DataState';
 import React, { useEffect } from 'react';
 import { useParent } from '../../../contexts/ParentContext';
 import { LearnerPageLoader } from '../../components/student/common/LearnerPageLoader';
@@ -44,9 +45,7 @@ export function ParentClassesPage() {
 
         <div className="classes-grid mb-5">
           {activeClasses.length === 0 ? (
-            <div className="col-12 py-4 text-center text-muted">
-              No active classes enrolled for this child.
-            </div>
+            <DataState context="classes" size="section" message="No active classes enrolled for this child." />
           ) : (
             activeClasses.map((cls) => (
               <ParentClassItem key={cls.id} classItem={cls} />

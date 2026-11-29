@@ -73,7 +73,13 @@ export default function TeacherProfilePage() {
     }
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader
+        title="Teacher Profile"
+        breadcrumbItems={[
+          { label: "Dashboard", path: "/teacher/dashboard" },
+          { label: "Profile" },
+        ]}
+      /><DataState context="profile" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

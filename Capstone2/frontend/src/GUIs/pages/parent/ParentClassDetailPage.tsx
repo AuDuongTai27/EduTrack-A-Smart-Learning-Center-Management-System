@@ -1,3 +1,4 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -103,7 +104,7 @@ export function ParentClassDetailPage() {
     return [];
   }, [feedbacks, cls?.notes, cls?.name, cls?.teacher]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Class Details" /><DataState context="classes" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (parentLoading || loading) {
     return (
@@ -118,7 +119,7 @@ export function ParentClassDetailPage() {
     return (
       <main className="main-content">
         <div className="content-container py-5 text-center">
-          <p className="text-muted">No student class information found.</p>
+          <DataState context="classes" size="section" message="No student class information found." />
           <Link to="/parent/classes" className="btn btn-primary btn-sm rounded-pill">
             Back to Class List
           </Link>
@@ -390,7 +391,7 @@ export function ParentClassDetailPage() {
         </details>
 
         {/* SECTION 2: TEACHER EVALUATIONS & FEEDBACK (Y chang của Student, mặc định đóng) */}
-        {feedbacksError ? <DataState error message={feedbacksError} onRetry={() => setRetryVersion(v => v + 1)} /> : <ClassEvaluationsSection feedbacks={displayFeedbacks} classNameTitle={cls.name} />}
+        {feedbacksError ? <section className="card class-list-card border-0 mb-4"><div className="class-list-header py-3 px-4"><h4 className="class-list-title mb-0">Teacher Evaluations & Feedback</h4></div><DataState context="feedback" size="section" error message={feedbacksError} onRetry={() => setRetryVersion(v => v + 1)} /></section> : <ClassEvaluationsSection feedbacks={displayFeedbacks} classNameTitle={cls.name} />}
       </div>
     </main>
   );

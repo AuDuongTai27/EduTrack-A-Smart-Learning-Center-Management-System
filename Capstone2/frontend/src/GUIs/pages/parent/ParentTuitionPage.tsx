@@ -1,3 +1,5 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
+import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useParent } from '../../../contexts/ParentContext';
@@ -25,6 +27,8 @@ export function ParentTuitionPage() {
   const [unpaidInvoices, setUnpaidInvoices] = useState<TuitionInvoiceItemApiDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [verifyingVnPay, setVerifyingVnPay] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -104,6 +108,7 @@ export function ParentTuitionPage() {
 
     async function loadTuition() {
       setLoading(true);
+      setLoadError(null);
       setErrorMsg(null);
       try {
         const vm = await learningDAL.getStudentTuition(studentId);
@@ -117,7 +122,7 @@ export function ParentTuitionPage() {
       } catch (err) {
         console.warn('Lỗi khi tải thông tin học phí phụ huynh:', err);
         if (isMounted) {
-          setErrorMsg(err instanceof Error ? err.message : 'Failed to load tuition data from the system.');
+          setLoadError(dataError(err));
         }
       } finally {
         if (isMounted) {
@@ -131,7 +136,7 @@ export function ParentTuitionPage() {
     return () => {
       isMounted = false;
     };
-  }, [studentId]);
+  }, [studentId, loadRevision]);
 
   const handlePayWithVnPay = async (selectedInvoiceIds?: number[]) => {
     setErrorMsg(null);
@@ -166,6 +171,8 @@ export function ParentTuitionPage() {
       />
     );
   }
+
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Child's Tuition" /><DataState context="tuition" size="page" error message={loadError} onRetry={() => { setLoadError(null); setLoadRevision(v => v + 1); }} /></div></main>;
 
   return (
     <main className="main-content">

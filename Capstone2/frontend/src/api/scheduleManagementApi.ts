@@ -64,7 +64,8 @@ export function createScheduleManagementApi(baseUrl: string, selectedUserId?: nu
     }
     if (!response.ok) {
       const data = await response.json().catch(() => null);
-      throw new Error(data?.message || `Failed to process request (HTTP ${response.status}).`);
+      throw new Error(method === 'GET' ? `${data?.message || 'Failed to process request.'} (HTTP ${response.status})`
+        : data?.message || `Failed to process request (HTTP ${response.status}).`);
     }
     return response.json();
   }

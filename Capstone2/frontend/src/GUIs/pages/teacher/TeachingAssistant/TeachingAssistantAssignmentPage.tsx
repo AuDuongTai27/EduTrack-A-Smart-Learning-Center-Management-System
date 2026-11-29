@@ -70,7 +70,7 @@ export default function TeachingAssistantAssignmentPage() {
     );
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="Assignment Details" breadcrumbItems={[{ label: 'Dashboard', path: '/teaching-assistant/dashboard' }, { label: 'My Classes', path: '/teaching-assistant/classes' }, { label: "Assignment Details" }]} /><DataState context="assignments" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

@@ -1,3 +1,4 @@
+import { DataState } from '../../components/Common/DataState';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useParent } from '../../../contexts/ParentContext';
@@ -217,31 +218,7 @@ export function ParentProfilePage() {
               { label: 'Parent Profile' },
             ]}
           />
-          <div className="card rounded-4 p-4 bg-white text-center" style={CARD_SURFACE_STYLE} role="alert">
-            <div
-              className="rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3"
-              style={{
-                width: '48px',
-                height: '48px',
-                background: '#fef2f2',
-                color: '#dc2626',
-              }}
-            >
-              <i className="bi bi-exclamation-triangle-fill fs-5" />
-            </div>
-            <h2 className="h6 fw-bold text-dark mb-1">Unable to load parent profile</h2>
-            <p className="small text-muted mb-3">{loadError || 'An unexpected error occurred while loading your profile.'}</p>
-            <div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm rounded-3 px-3 fw-semibold"
-                onClick={loadParentProfile}
-              >
-                <i className="bi bi-arrow-clockwise me-1" />
-                Retry
-              </button>
-            </div>
-          </div>
+          <DataState context="profile" size="page" error message={loadError || 'Unable to load your profile. Please try again.'} onRetry={loadParentProfile} />
         </div>
       </main>
     );
@@ -550,7 +527,7 @@ export function ParentProfilePage() {
                   >
                     <i className="bi bi-people fs-5" />
                   </div>
-                  <p className="fw-semibold text-dark mb-1">No students linked yet</p>
+                  <DataState context="profile" size="section" message="No students linked yet" />
                   <p className="small text-muted mb-3">
                     Send a linking request in Feedback so Admin Staff can connect your child&apos;s account.
                   </p>

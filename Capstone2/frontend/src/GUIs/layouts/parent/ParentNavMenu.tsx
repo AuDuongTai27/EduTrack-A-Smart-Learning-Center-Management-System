@@ -8,9 +8,10 @@ import { getAuthUser, subscribeAuth } from '../../../api/authApi';
 
 interface ParentNavMenuProps {
   onLinkClick?: () => void;
+  collapsed?: boolean;
 }
 
-export function ParentNavMenu({ onLinkClick }: ParentNavMenuProps) {
+export function ParentNavMenu({ onLinkClick, collapsed = false }: ParentNavMenuProps) {
   const { selectedChild } = useParent();
   const targetStudentId = selectedChild?.id;
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
@@ -77,7 +78,7 @@ export function ParentNavMenu({ onLinkClick }: ParentNavMenuProps) {
   return (
     <>
       {/* BỘ CHỌN LỌC HỌC SINH ĐẶT TẠI SIDEBAR */}
-      <ChildSwitcher onChildSelected={onLinkClick} />
+      <ChildSwitcher collapsed={collapsed} onChildSelected={onLinkClick} />
 
       {/* MENU ĐIỀU HƯỚNG */}
       <nav className="sidebar-nav">

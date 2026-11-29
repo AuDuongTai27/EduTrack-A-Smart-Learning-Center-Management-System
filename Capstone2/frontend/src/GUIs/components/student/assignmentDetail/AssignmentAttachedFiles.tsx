@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import React from 'react';
 
 interface AssignmentAttachedFilesProps {
@@ -51,7 +52,7 @@ export function AssignmentAttachedFiles({
             </button>
           </div>
         ) : (
-          <p className="text-muted small mb-0 p-2">No attached materials for this assignment.</p>
+          <DataState context="assignments" size="compact" message="No attached materials for this assignment." />
         )}
       </div>
     </section>

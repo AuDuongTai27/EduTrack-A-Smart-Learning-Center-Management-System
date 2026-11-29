@@ -54,12 +54,6 @@ export default function TeachingAssistantAttendancePage() {
       } catch (err: any) {
         if (isMounted) setLoadError(dataError(err));
         console.error("Lỗi khi tải bảng điểm danh cho Trợ giảng:", err);
-        if (isMounted) {
-          setToast({
-            message: err?.message || "Failed to load attendance data from the server.",
-            type: "danger",
-          });
-        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -191,7 +185,7 @@ export default function TeachingAssistantAttendancePage() {
 
   const className = sheet?.className || `Class #${targetClassId}`;
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="Attendance" breadcrumbItems={[{ label: 'Dashboard', path: '/teaching-assistant/dashboard' }, { label: 'My Classes', path: '/teaching-assistant/classes' }, { label: "Attendance" }]} /><DataState context="attendance" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

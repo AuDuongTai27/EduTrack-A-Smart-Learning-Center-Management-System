@@ -1,3 +1,4 @@
+import { DataState } from '../../../Common/DataState';
 import React from "react";
 import { Link } from "react-router-dom";
 import type { ClassDto } from "../../../../../BLL/models/ClassDto";
@@ -94,8 +95,8 @@ export function ClassListTable({
           ) : (
             <tr>
               <td colSpan={6} className="text-center py-4 text-muted">
-                <i className="bi bi-search fs-3 d-block mb-1 text-secondary" />
-                No classes found matching the search keyword or filter.
+
+                <DataState context="classes" size="section" message="No classes assigned yet" description="Assigned classes matching your search and filters will appear here." />
               </td>
             </tr>
           )}

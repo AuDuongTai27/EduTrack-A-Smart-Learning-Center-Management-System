@@ -1,3 +1,4 @@
+import { DataState } from '../../components/Common/DataState';
 import { announceTopbarPanel, useTopbarDismiss } from '../../hooks/useTopbarDismiss';
 import { toggleMobileSidebar } from '../../hooks/useSidebarToggle';
 import '../../../assets/css/simplified-topbar.css';
@@ -13,7 +14,7 @@ export function TeacherTopBar() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
-  const {user: teacher} = useSelectedUser();
+  const {user: teacher, loading: accountLoading, error: accountError, reload: retryAccount} = useSelectedUser();
 
   useTopbarDismiss(isDropdownOpen, () => setIsDropdownOpen(false), dropdownRef, triggerRef);
 
@@ -25,7 +26,7 @@ export function TeacherTopBar() {
   };
 
   const userCode = teacher?.userCode || '--';
-  const displayName = teacher?.fullName || 'No account selected';
+  const displayName = teacher?.fullName || getAuthUser()?.fullName || (accountLoading ? 'Loading account?' : accountError ? 'Account information unavailable' : 'No account selected');
 
   return (
     <header className="topbar et-simplified-topbar et-unified-topbar">
@@ -81,6 +82,7 @@ export function TeacherTopBar() {
             >
               {/* Header Dropdown: Thông tin người dùng */}
               <div className="px-3 py-2 border-bottom">
+                {accountError && <DataState size="compact" error message={accountError} title="Account information unavailable" onRetry={retryAccount} />}
                 <div className="fw-bold text-dark topbar-profile-full-name" style={{ fontSize: "14px" }}>
                   {displayName}
                 </div>

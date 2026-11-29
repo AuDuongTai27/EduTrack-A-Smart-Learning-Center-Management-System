@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ScheduleRole, ScheduleSession } from '../../../../BLL/models/ScheduleSession';
@@ -105,7 +106,7 @@ export function ScheduleSessionDetail({
             </div>
           ) : (
             <>
-              {error && <div className="alert alert-danger py-2 small mb-2" role="alert">{error}</div>}
+              {error && <DataState context="schedule" size="section" error message={error} />}
               <form onSubmit={handleReschedule}>
                 <div className="row g-2">
                   <div className="col-12 col-sm-6">

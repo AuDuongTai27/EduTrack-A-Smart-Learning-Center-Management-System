@@ -1,3 +1,4 @@
+import { useReadRecovery } from '../../../hooks/useReadQuery';
 import { DataState, dataError } from '../../../components/Common/DataState';
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -18,6 +19,7 @@ export default function TeachingAssistantClassDetailsPage() {
   const { id, classId } = useParams<{ id?: string; classId?: string }>();
   const numClassId = Number(classId || id || "0");
   const targetClassId = String(numClassId);
+  const recover = useReadRecovery(targetClassId);
 
   const [classInfo, setClassInfo] = useState<TeachingClassItemDto | null>(null);
   const [studentsError, setStudentsError] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export default function TeachingAssistantClassDetailsPage() {
     };
   }, [retryVersion, numClassId]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader title="Class Details" breadcrumbItems={[{ label: 'Dashboard', path: '/teaching-assistant/dashboard' }, { label: 'My Classes', path: '/teaching-assistant/classes' }, { label: "Class Details" }]} /><DataState context="classes" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>
@@ -112,7 +114,7 @@ export default function TeachingAssistantClassDetailsPage() {
             taName={classInfo?.taName || classInfo?.partnerName || "Not provided"}
           />
           {/* Participant List */}
-          {studentsError ? <DataState error message={studentsError} onRetry={() => setRetryVersion(v => v + 1)} /> : <ParticipantsSection
+          {studentsError ? <section className="card class-list-card border-0 mb-4"><div className="class-list-header py-3 px-4"><h4 className="class-list-title mb-0">Class Participants</h4></div><DataState context="students" size={assignmentsError ? 'compact' : 'section'} error message={studentsError} onRetry={() => recover('students', () => teachingDAL.getClassStudents(numClassId), value => { setStudents(value); setStudentsError(null); }, error => setStudentsError(dataError(error)))} /></section> : <ParticipantsSection
             classId={targetClassId}
             participants={students}
             baseRolePath="/teaching-assistant"
@@ -120,7 +122,7 @@ export default function TeachingAssistantClassDetailsPage() {
           {/* Sessions List */}
           <SessionsSection classId={targetClassId} />
           {/* Assignment list*/}
-          {assignmentsError ? <DataState error message={assignmentsError} onRetry={() => setRetryVersion(v => v + 1)} /> : <AssignmentsSection
+          {assignmentsError ? <section className="card class-list-card border-0 mb-4"><div className="class-list-header py-3 px-4"><h4 className="class-list-title mb-0">Assignments</h4></div><DataState context="assignments" size={studentsError ? 'compact' : 'section'} error message={assignmentsError} onRetry={() => recover('assignments', () => teachingDAL.getClassAssignments(numClassId), value => { setAssignments(value); setAssignmentsError(null); }, error => setAssignmentsError(dataError(error)))} /></section> : <AssignmentsSection
             classId={targetClassId}
             assignments={assignments}
           />}

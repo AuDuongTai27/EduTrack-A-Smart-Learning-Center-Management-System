@@ -1,3 +1,5 @@
+import { classifyDataError } from '../../Common/dataStateModel';
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import {useEffect, useMemo, useState, type FormEvent, type ReactNode} from 'react';
@@ -20,6 +22,7 @@ export function ScheduleWorkspace({
   defaultRoom,
   onSessionMutated,
   renderHeader,
+  failureSize = 'page',
 }: {
   role?: ScheduleRole;
   userId?: number;
@@ -27,6 +30,7 @@ export function ScheduleWorkspace({
   defaultRoom?: string | null;
   onSessionMutated?: () => void;
   renderHeader?: (actions: ReactNode) => ReactNode;
+  failureSize?: 'page' | 'section';
 }) {
   const model = useScheduleReadModel(role, userId, lockedClassId);
   const refreshSchedule = model.retry;
@@ -160,6 +164,8 @@ export function ScheduleWorkspace({
     <ScheduleListToolbar
       filters={model.filters}
       classOptions={classOptions}
+      classesAvailable={model.classesLoaded}
+      classesLoading={model.classesLoading}
       onFilter={handleClassFilter}
       onClear={model.clear}
       expanded={expanded}
@@ -167,6 +173,12 @@ export function ScheduleWorkspace({
       {weekControls}
     </ScheduleListToolbar>
   );
+  const compatibleFailures = classifyDataError(model.error) === classifyDataError(model.classesError);
+  if (model.error && model.classesError && failureSize === 'page') return <div className="et-schedule-blocked">
+    {renderHeader?.(null)}
+    {!compatibleFailures && <DataState size="compact" error title="Class information unavailable" message={model.classesError} onRetry={model.retryClasses} />}
+    <DataState context="schedule" size="page" error message={model.error} onRetry={compatibleFailures ? model.retryFailed : model.retryWeek} retrying={model.loading || model.classesLoading} />
+  </div>;
   return <>
     {renderHeader?.(null)}
     <section className="et-schedule schedule-official" aria-label="Official session schedule">
@@ -320,11 +332,11 @@ export function ScheduleWorkspace({
             aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>Filters{Object.values(model.filters).some(Boolean) ? ' •' : ''}</button>
         </div>
       </div>
+      {model.classesError && <DataState size="compact" error message={model.classesError} title="Class information unavailable" description="The class filter couldn't be loaded. Other schedule controls remain available." onRetry={model.retryClasses} retrying={model.classesLoading} />}
       <div className="schedule-body-card">{toolbar}
-        {model.loading ? <div className="p-5 text-center bg-white rounded-4 border shadow-sm my-3 et-schedule-state" role="status">
+        {model.loading && !model.error ? <div className="p-5 text-center bg-white rounded-4 border shadow-sm my-3 et-schedule-state" role="status">
           <div className="spinner-border text-primary mx-auto mb-2" role="status" /><p className="text-muted mb-0">Loading schedule…</p></div> :
-          model.error ? <div className="et-schedule-state et-schedule-error" role="alert"><p>{model.error}</p>
-            <button type="button" className="btn btn-sm btn-outline-danger" onClick={model.retry}>Retry</button></div> : <>
+          model.error ? <DataState context="schedule" size="section" error message={model.error} onRetry={model.retryWeek} retrying={model.loading} /> : displayedSessions.length === 0 ? <DataState size="section" title={model.sessions.length ? "No sessions match these filters" : "No sessions scheduled this week"} description="Use the week navigation to view another week." /> : <>
           {model.view === 'calendar' ? <ScheduleCalendar sessions={displayedSessions} monday={model.monday} now={model.now} onOpen={model.open}
             partner={role === 'teacher' ? 'ta' : 'teacher'} /> :
             <ScheduleList sessions={displayedSessions} now={model.now} role={role}

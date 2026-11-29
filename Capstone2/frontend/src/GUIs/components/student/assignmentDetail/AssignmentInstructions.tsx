@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import React from 'react';
 
 interface AssignmentInstructionsProps {
@@ -12,7 +13,7 @@ export function AssignmentInstructions({ description }: AssignmentInstructionsPr
         {description ? (
           <p className="mb-0" style={{ whiteSpace: 'pre-line' }}>{description}</p>
         ) : (
-          <p className="text-muted mb-0">No additional instructions provided.</p>
+          <DataState context="assignments" size="compact" message="No additional instructions provided." />
         )}
       </div>
     </section>

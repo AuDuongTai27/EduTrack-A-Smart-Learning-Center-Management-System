@@ -1,3 +1,4 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect } from 'react';
 import type { StudentProfileData } from '../../components/student/profile/profileData';
@@ -82,7 +83,7 @@ export function StudentProfilePage() {
     setIsEditing(false);
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Profile" /><DataState context="profile" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading || !profile || !formData) {
     return (

@@ -1,3 +1,4 @@
+import { DataState, dataError } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import AddStudentModal from '../../../components/management/AddStudentModal';
@@ -26,6 +27,8 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
   const gradeLabel = (student: UserDto) => studentGradeLabel(student, catalogue.grades, catalogue.loaded);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [links, setLinks] = useState<ParentStudentDto[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Tabs: 'students' or 'parents'
@@ -45,6 +48,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
   // Modals state
   const [selectedUser, setSelectedUser] = useState<UserDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
 
   // Add User Modal state
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -95,6 +99,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     async function loadData() {
       try {
         setLoading(true);
+        setLoadError(null);
         const [usersRes, linksRes] = await Promise.all([
           userDAL.getAllUsers(),
           parentStudentDAL.getAllLinks(),
@@ -105,6 +110,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
           if (linksRes.data) setLinks(linksRes.data);
         }
       } catch (err) {
+        if (isMounted) setLoadError(dataError(err));
         console.warn("Error loading student & parent data:", err);
       } finally {
         if (isMounted) setLoading(false);
@@ -114,7 +120,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadRevision]);
 
   // Filter students and parents separately
   const studentsList = useMemo(() => {
@@ -220,8 +226,10 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     setLoadingDetail(true);
     try {
       const detail = await userDAL.getUserById(u.userId);
+      setDetailReadError(detail ? null : 'Latest record details were not returned.');
       setSelectedUser(detail || u);
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       setSelectedUser(u);
     } finally {
       setLoadingDetail(false);
@@ -443,6 +451,15 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     return [];
   }, [linkContext, parentStudentMap]);
 
+  if (loadError) return <><PageHeader
+        title="Student & Parent Management"
+        breadcrumbItems={[
+          { label: roleLabel, path: `/${role}` },
+          { label: activeTab === "students" ? "Students" : "Parents" },
+        ]}
+
+      /><DataState context="students" size="page" error message={loadError} onRetry={() => { setLoadError(null); setLoadRevision(v => v + 1); }} /></>;
+
   return (
     <>
       {/* Breadcrumb and Quick Access */}
@@ -532,9 +549,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
       </div>
 
       {/* Main Table Card */}
-      {catalogue.error && <div className="alert alert-warning" role="alert">
-        {catalogue.error} <button type="button" className="btn btn-link btn-sm p-0" onClick={catalogue.refresh}>Reload grades</button>
-      </div>}
+      {catalogue.error && <DataState context="grades" size="compact" error message={catalogue.error} onRetry={catalogue.refresh} />}
       <div className="card user-list-card border-0 shadow-sm">
         {/* Filters Header */}
         <div className="card-header user-list-header bg-white py-3 border-bottom">
@@ -581,14 +596,14 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                 <select
                   className="form-select"
                   aria-label="Filter by grade"
-                  disabled={catalogue.loading}
+                  disabled={catalogue.loading || !!catalogue.error}
                   value={selectedGradeFilter}
                   onChange={(e) => {
                     setSelectedGradeFilter(e.target.value);
                     setCurrentPage(1);
                   }}
                 >
-                  <option value="All">All Grades</option>
+                  <option value="All">{catalogue.error ? 'Grade information unavailable' : 'All Grades'}</option>
                   {catalogue.loaded && !["All", "unassigned", "invalid"].includes(selectedGradeFilter)
                     && !catalogue.grades.some(g => String(g.gradeId) === selectedGradeFilter)
                     && <option value={selectedGradeFilter}>Invalid grade (#{selectedGradeFilter})</option>}
@@ -1342,6 +1357,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleViewDetails(selectedUser)} retrying={loadingDetail} />}
                 {loadingDetail ? (
                   <div className="text-center py-4 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />

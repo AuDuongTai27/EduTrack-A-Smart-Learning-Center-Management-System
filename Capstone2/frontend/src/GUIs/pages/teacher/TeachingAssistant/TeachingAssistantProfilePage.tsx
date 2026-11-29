@@ -72,7 +72,13 @@ export default function TeachingAssistantProfilePage() {
     }
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader
+        title="Teaching Assistant Profile"
+        breadcrumbItems={[
+          { label: "Dashboard", path: "/teaching-assistant/dashboard" },
+          { label: "Profile" },
+        ]}
+      /><DataState context="profile" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

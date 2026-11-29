@@ -60,7 +60,13 @@ export default function TeachingAssistantRequestPage() {
     });
   }, [requests, sortOrder]);
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <><PageHeader
+        title="Teaching Assistant Requests"
+        breadcrumbItems={[
+          { label: "Dashboard", path: "/teaching-assistant/dashboard" },
+          { label: "Requests" },
+        ]}
+      /><DataState size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></>;
 
   return (
     <>

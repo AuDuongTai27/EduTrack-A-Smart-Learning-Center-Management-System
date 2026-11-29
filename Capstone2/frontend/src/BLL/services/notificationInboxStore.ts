@@ -39,7 +39,9 @@ export class NotificationInboxStore {
   private fail(error: unknown) {
     // Failed identity verification must never leave the preceding user's inbox visible.
     clearTimeout(this.timer);
-    this.publish({ data: null, quick: [], loading: false, error: error instanceof Error ? error.message : 'Failed to load notifications.' });
+    const status = error && typeof error === 'object' && 'status' in error ? Number(error.status) : undefined;
+    const detail = error instanceof Error ? error.message : 'Failed to load notifications.';
+    this.publish({ data: null, quick: [], loading: false, error: status && Number.isInteger(status) && status >= 100 && status <= 599 ? `${detail} (HTTP ${status})` : detail });
   }
   refresh = async () => {
     if (this.state.busy) return;

@@ -1,3 +1,4 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { downloadFile } from '../../../api/downloadFile';
 import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect } from 'react';
@@ -80,7 +81,7 @@ export function StudentClassDetailPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Class Details" /><DataState context="classes" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading || !cls) {
     return (
@@ -127,7 +128,7 @@ export function StudentClassDetailPage() {
         <ClassInfoCard cls={cls} />
 
         {/* 3. Teacher Evaluations & Feedback Section */}
-        {feedbacksError ? <DataState error message={feedbacksError} onRetry={() => setRetryVersion(v => v + 1)} /> : <ClassEvaluationsSection feedbacks={feedbacks} classNameTitle={cls.name} />}
+        {feedbacksError ? <section className="card class-list-card border-0 mb-4"><div className="class-list-header py-3 px-4"><h4 className="class-list-title mb-0">Teacher Evaluations & Feedback</h4></div><DataState context="feedback" size="section" error message={feedbacksError} onRetry={() => setRetryVersion(v => v + 1)} /></section> : <ClassEvaluationsSection feedbacks={feedbacks} classNameTitle={cls.name} />}
 
         {/* 4. Unified Coursework & Materials Section (Sorted newest first with filter) */}
         <ClassCourseworkSection

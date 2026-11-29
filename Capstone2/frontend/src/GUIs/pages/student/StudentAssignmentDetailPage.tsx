@@ -1,3 +1,4 @@
+import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { downloadFile } from '../../../api/downloadFile';
 import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect } from 'react';
@@ -122,7 +123,7 @@ export function StudentAssignmentDetailPage() {
     finally { actionLock.current = false; setBusy(false); }
   };
 
-  if (loadError) return <DataState error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} />;
+  if (loadError) return <main className="main-content"><div className="content-container"><StudentPageHeader title="Assignment Details" /><DataState context="assignments" size="page" error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading || !asg) {
     return (

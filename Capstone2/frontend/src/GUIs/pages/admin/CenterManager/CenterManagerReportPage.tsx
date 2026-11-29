@@ -1,3 +1,5 @@
+import { failureResourceKeys } from '../../../components/Common/dataStateModel';
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useMemo } from "react";
@@ -14,7 +16,7 @@ import { formatVND } from "../../../utils/formatCurrency";
 import type { TuitionDto } from "../../../../BLL/models/TuitionDto";
 
 export default function CenterManagerReportPage() {
-  const { rows: tuitions, payments, now, collectionLabel, invoiceReady, paymentReady, balanceReady, loading, error: loadError } = useTuitionData();
+  const { rows: tuitions, invoices, payments, now, collectionLabel, invoiceReady, paymentReady, balanceReady, loading, refresh, retryFailed, error: loadError } = useTuitionData();
   const classOptions = useMemo(() => [...new Map(tuitions.map(invoice => [invoice.classId, invoice.className])).entries()], [tuitions]);
 
   // Filters state
@@ -30,6 +32,7 @@ export default function CenterManagerReportPage() {
   // Detail Modal state (GetById)
   const [selectedTuition, setSelectedTuition] = useState<TuitionDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
 
   // Export Modal state
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
@@ -73,8 +76,10 @@ export default function CenterManagerReportPage() {
     if (!targetId) return;
     try {
       const detail = await tuitionDAL.getTuitionById(targetId);
+      setDetailReadError(detail ? null : 'Latest record details were not returned.');
       setSelectedTuition(detail ? { ...detail, paidAmount: tuition.paidAmount } : tuition);
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       setSelectedTuition(tuition);
     } finally {
       setLoadingDetail(false);
@@ -101,6 +106,7 @@ export default function CenterManagerReportPage() {
     }
   };
 
+  if (invoices.error) return <><PageHeader title="Reports" /><DataState context="reports" size="page" error message={invoices.error} onRetry={() => retryFailed(failureResourceKeys([{key:'invoices',error:invoices.error},{key:'payments',error:payments.error}], 'invoices'))} retrying={invoices.loading || payments.loading} /></>;
   return (
     <>
       {/* Breadcrumb and Quick Access */}
@@ -124,7 +130,7 @@ export default function CenterManagerReportPage() {
         }
       />
 
-      {loadError && <div className="alert alert-danger mb-3" role="alert">{loadError}</div>}
+      {loadError && <DataState context="reports" size="compact" error title="Payment information unavailable" message={loadError} onRetry={retryFailed} retrying={payments.loading} />}
 
       {/* Success Notification Alert */}
       {exportSuccessMsg && (
@@ -441,6 +447,7 @@ export default function CenterManagerReportPage() {
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleViewDetails(selectedTuition)} retrying={loadingDetail} />}
                 {loadingDetail ? (
                   <div className="text-center py-4 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />

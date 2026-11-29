@@ -1,9 +1,11 @@
+import { DataState } from '../Common/DataState';
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useParent } from '../../../contexts/ParentContext';
 
 interface ChildSwitcherProps {
   className?: string;
+  collapsed?: boolean;
   onChildSelected?: () => void;
 }
 
@@ -13,6 +15,7 @@ interface ChildSwitcherProps {
  */
 export function ChildSwitcher({
   className = '',
+  collapsed = false,
   onChildSelected,
 }: ChildSwitcherProps) {
   const navigate = useNavigate();
@@ -49,7 +52,7 @@ export function ChildSwitcher({
     if (onChildSelected) onChildSelected();
   };
 
-  if (loading) {
+  if (loading && !error) {
     return (
       <div className={`sidebar-child-switcher px-3 py-2 border-bottom ${className}`}>
         <div className="sidebar-nav-title px-0 pb-1" style={{ fontSize: '10px' }}>
@@ -63,7 +66,9 @@ export function ChildSwitcher({
     );
   }
 
-  if (error) return <div className="p-3 small text-secondary" role="alert">{error}<button className="btn btn-sm btn-outline-success mt-2" onClick={retryChildren}>Retry</button></div>;
+  if (error) return <div className={`sidebar-child-switcher px-3 py-2 border-bottom ${className}`}>
+    <DataState size="compact" collapsed={collapsed} error message={error} title="Child profiles unavailable" onRetry={retryChildren} retrying={loading} />
+  </div>;
 
   if (childrenList.length === 0) {
     return (
