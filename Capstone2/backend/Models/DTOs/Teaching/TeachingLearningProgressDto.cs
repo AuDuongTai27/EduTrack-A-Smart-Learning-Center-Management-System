@@ -13,6 +13,7 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public string StudentCode { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string AvatarInitials { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
 
@@ -76,6 +77,7 @@ namespace EduTrack.API.Models.DTOs.Teaching
     {
         public int Id { get; set; }
         public string EvaluatorName { get; set; } = string.Empty;
+        public string? EvaluatorAvatarUrl { get; set; }
         public string EvaluatorRole { get; set; } = "Giáo viên";
         public string EvaluationType { get; set; } = "attitude";
         public string TypeLabel { get; set; } = "Thái độ & Tinh thần học tập";
@@ -95,6 +97,7 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public string StudentCode { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string AvatarInitials { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public int PresentDays { get; set; }
@@ -116,6 +119,7 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public int ClassId { get; set; }
         public int StudentId { get; set; }
         public string EvaluatorName { get; set; } = string.Empty;
+        public string? EvaluatorAvatarUrl { get; set; }
         public string EvaluatorRole { get; set; } = "Giáo viên";
         public string EvaluationType { get; set; } = "attitude";
         public string TypeLabel { get; set; } = "Thái độ & Tinh thần học tập";

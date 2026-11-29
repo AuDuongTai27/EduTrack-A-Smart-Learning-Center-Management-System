@@ -21,6 +21,7 @@ export interface TeachingClassStudentItemDto {
   studentId: number;
   studentCode: string;
   fullName: string;
+  avatarUrl?: string | null;
   email?: string;
   phone?: string;
   gender?: string;

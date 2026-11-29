@@ -1,13 +1,16 @@
 import React from 'react';
+import UserAvatar from '../../Common/UserAvatar';
 
 export interface DashboardWelcomeBannerProps {
   studentName?: string;
   avatarInitials?: string;
+  avatarUrl?: string | null;
 }
 
 export function DashboardWelcomeBanner({
   studentName = 'Le Van An',
   avatarInitials = 'VA',
+  avatarUrl,
 }: DashboardWelcomeBannerProps) {
   const getFormattedDate = (): string => {
     try {
@@ -26,7 +29,12 @@ export function DashboardWelcomeBanner({
 
   return (
     <div className="welcome-banner">
-      <div className="banner-avatar">{avatarInitials}</div>
+      <UserAvatar
+        name={studentName}
+        avatarUrl={avatarUrl}
+        fallbackText={avatarInitials}
+        className="banner-avatar overflow-hidden"
+      />
       <div className="banner-content">
         <h2 className="banner-title">Welcome back, {studentName}!</h2>
         <p className="banner-date" id="currentDateText">{getFormattedDate()}</p>

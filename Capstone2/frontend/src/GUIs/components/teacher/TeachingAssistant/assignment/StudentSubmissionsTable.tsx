@@ -1,5 +1,6 @@
 import ModalIcon from '../../../Common/ModalIcon';
 import ModalSurface from '../../../Common/ModalSurface';
+import UserAvatar from '../../../Common/UserAvatar';
 import { useState } from "react";
 import type { SubmissionDto } from "../../../../../BLL/models/SubmissionDto";
 import type { TeachingSubmissionItemDto } from "../../../../../BLL/models/teaching/TeachingAssignmentDto";
@@ -175,12 +176,12 @@ function StudentSubmissionsTable({
                     <tr key={sub.submissionId || sub.studentId || idx}>
                       <td className="fw-semibold text-dark">
                         <div className="d-flex align-items-center gap-2">
-                          <div
-                            className="ta-avatar-initials flex-shrink-0"
+                          <UserAvatar
+                            name={sub.studentName || ""}
+                            avatarUrl={sub.studentAvatarUrl}
+                            className="ta-avatar-initials flex-shrink-0 overflow-hidden"
                             style={{ backgroundColor: style.bg, color: style.color }}
-                          >
-                            {getInitials(sub.studentName)}
-                          </div>
+                          />
                           <span>{sub.studentName}</span>
                         </div>
                       </td>

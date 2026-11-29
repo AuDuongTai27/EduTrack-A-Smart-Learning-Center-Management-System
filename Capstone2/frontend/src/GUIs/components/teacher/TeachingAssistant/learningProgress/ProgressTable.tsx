@@ -8,6 +8,7 @@ import type {
 } from "../../../../../BLL/models/teaching";
 import CreateEvaluationModal from "./CreateEvaluationModal";
 import ProgressPagination from "./ProgressPagination";
+import UserAvatar from "../../../Common/UserAvatar";
 import teachingDAL from "../../../../../DAL/teachingDAL";
 
 export interface ProgressTableProps {
@@ -252,9 +253,12 @@ export default function ProgressTable({
                 return (
                   <tr key={stu.studentId || idx}>
                     <td>
-                      <div className={`avatar-initials avatar-initials-sm ${getAvatarClass(idx)}`}>
-                        {stu.avatarInitials || getInitials(stu.fullName)}
-                      </div>
+                      <UserAvatar
+                        name={stu.fullName || ""}
+                        avatarUrl={(stu as any).avatarUrl}
+                        fallbackText={stu.avatarInitials || getInitials(stu.fullName)}
+                        className={`avatar-initials avatar-initials-sm overflow-hidden ${getAvatarClass(idx)}`}
+                      />
                     </td>
                     <td>
                       <strong className="d-block text-dark">{stu.fullName}</strong>

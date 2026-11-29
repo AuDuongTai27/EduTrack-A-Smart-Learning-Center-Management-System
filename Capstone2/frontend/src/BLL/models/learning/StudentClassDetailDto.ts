@@ -45,10 +45,12 @@ export interface StudentClassDetailApiDto {
   latestTeacherNote: string;
   teacherName: string;
   teacherInitials: string;
+  teacherAvatarUrl?: string | null;
   teacherEmail: string;
   teacherPhone: string;
   taName?: string;
   taInitials?: string;
+  taAvatarUrl?: string | null;
   taEmail?: string;
   taPhone?: string;
   materials: ClassMaterialItemApiDto[];

@@ -52,6 +52,7 @@ export interface ChildStudent {
   code: string;
   name: string;
   avatar: string;
+  avatarUrl?: string | null;
   grade: string;
   school: string;
   dob: string;

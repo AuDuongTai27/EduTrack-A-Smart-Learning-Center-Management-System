@@ -8,6 +8,7 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string StudentCode { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string AvatarInitials { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public int EnrolledClassesCount { get; set; }
         public int PendingAssignmentsCount { get; set; }
         public List<StudentEnrolledClassDto> Classes { get; set; } = new List<StudentEnrolledClassDto>();

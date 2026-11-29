@@ -18,11 +18,13 @@ namespace EduTrack.API.Models.DTOs.Learning
 
         public string TeacherName { get; set; } = string.Empty;
         public string TeacherInitials { get; set; } = string.Empty;
+        public string? TeacherAvatarUrl { get; set; }
         public string TeacherEmail { get; set; } = string.Empty;
         public string TeacherPhone { get; set; } = string.Empty;
 
         public string TaName { get; set; } = string.Empty;
         public string TaInitials { get; set; } = string.Empty;
+        public string? TaAvatarUrl { get; set; }
         public string TaEmail { get; set; } = string.Empty;
         public string TaPhone { get; set; } = string.Empty;
 

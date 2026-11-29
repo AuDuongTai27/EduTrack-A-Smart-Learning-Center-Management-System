@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import UserAvatar from "../../../Common/UserAvatar";
 import type { UserDto } from "../../../../../BLL/models/UserDto";
 import type { TeachingClassStudentItemDto } from "../../../../../BLL/models/teaching/TeachingClassItemDto";
 
@@ -67,12 +68,12 @@ export default function ParticipantsSection({
                   <tr key={student.studentId || student.userId || idx}>
                     <td className="fw-semibold text-dark">
                       <div className="d-flex align-items-center gap-2">
-                        <div
-                          className="ta-avatar-initials flex-shrink-0"
+                        <UserAvatar
+                          name={student.fullName || ""}
+                          avatarUrl={student.avatarUrl}
+                          className="ta-avatar-initials flex-shrink-0 overflow-hidden"
                           style={{ backgroundColor: style.bg, color: style.color }}
-                        >
-                          {getInitials(student.fullName)}
-                        </div>
+                        />
                         <span>{student.fullName}</span>
                       </div>
                     </td>

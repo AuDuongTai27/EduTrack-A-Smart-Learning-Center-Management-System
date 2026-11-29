@@ -8,6 +8,7 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Avatar { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public string Grade { get; set; } = string.Empty;
         public string School { get; set; } = string.Empty;
         public string Dob { get; set; } = string.Empty;

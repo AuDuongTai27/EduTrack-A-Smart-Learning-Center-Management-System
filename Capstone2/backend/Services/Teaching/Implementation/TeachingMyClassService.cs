@@ -160,7 +160,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 var s = sc.Student;
                 if (s == null) continue;
 
-                var primaryParent = parentLinks.FirstOrDefault(ps => ps.StudentId == s.UserId && ps.IsPrimaryContact)?.Parent 
+                var primaryParent = parentLinks.FirstOrDefault(ps => ps.StudentId == s.UserId && ps.IsPrimaryContact)?.Parent
                     ?? parentLinks.FirstOrDefault(ps => ps.StudentId == s.UserId)?.Parent;
 
                 var studentAtts = attendances.Where(a => a.StudentId == s.UserId).ToList();
@@ -172,6 +172,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     StudentId = s.UserId,
                     StudentCode = s.UserCode ?? $"STU{s.UserId:D3}",
                     FullName = s.FullName,
+                    AvatarUrl = s.AvatarUrl,
                     Email = s.Email,
                     Phone = s.Phone ?? string.Empty,
                     Gender = s.Gender ?? "Nam",
