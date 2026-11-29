@@ -1315,6 +1315,15 @@ export const learningDAL = {
     return mapApiProfileToStudentProfile(dto);
   },
 
+  async uploadStudentAvatar(
+    file: File,
+    studentId = DEFAULT_STUDENT_ID
+  ): Promise<string> {
+    const targetStudentId = resolveStudentId(studentId);
+    const result = await learningApi.uploadStudentAvatar(targetStudentId, file);
+    return result.avatarUrl;
+  },
+
   /**
    * Lấy thông tin Hồ sơ cá nhân của Phụ huynh
    */

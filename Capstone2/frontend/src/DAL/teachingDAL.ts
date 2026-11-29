@@ -1085,6 +1085,13 @@ export const teachingDAL = {
     }
   },
   /**
+   * Tải ảnh đại diện Teacher / TA lên wwwroot/uploads/avatar
+   */
+  async uploadAvatar(file: File): Promise<string> {
+    const res = await teachingApi.uploadAvatar(file);
+    return res.avatarUrl;
+  },
+  /**
    * Lấy chi tiết toàn diện tiến độ của một học viên trong môn học
    */
   async getStudentProgressDetail(classId: number, studentId: number): Promise<{

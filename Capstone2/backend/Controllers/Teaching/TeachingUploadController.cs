@@ -116,5 +116,71 @@ namespace EduTrack.API.Controllers.Teaching
                 });
             }
         }
+
+        /// <summary>
+        /// Tải lên ảnh đại diện Teacher / Teaching Assistant vào wwwroot/uploads/avatar
+        /// POST /api/teaching/upload/avatar
+        /// </summary>
+        [HttpPost("avatar")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UploadAvatar([FromForm] TeachingFileUploadDto dto)
+        {
+            var file = dto?.File;
+            if (file == null || file.Length == 0)
+            {
+                return BadRequest(new { success = false, message = "Please select a valid image file." });
+            }
+
+            const long maxAvatarSize = 5 * 1024 * 1024; // 5 MB
+            if (file.Length > maxAvatarSize)
+            {
+                return BadRequest(new { success = false, message = "Avatar image must be at most 5 MB." });
+            }
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var allowedImageExtensions = new[] { ".png", ".jpg", ".jpeg", ".webp", ".gif" };
+            if (string.IsNullOrEmpty(extension) || !allowedImageExtensions.Contains(extension))
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = "Only PNG, JPG, JPEG, WEBP, or GIF images are supported."
+                });
+            }
+
+            try
+            {
+                var webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+                var uploadDir = Path.Combine(webRoot, "uploads", "avatar");
+                if (!Directory.Exists(uploadDir))
+                {
+                    Directory.CreateDirectory(uploadDir);
+                }
+
+                var uniqueFileName = $"teaching_{Guid.NewGuid():N}"[..21] + extension;
+                var filePath = Path.Combine(uploadDir, uniqueFileName);
+
+                using (var stream = new FileStream(filePath, FileMode.Create))
+                {
+                    await file.CopyToAsync(stream);
+                }
+
+                var avatarUrl = $"/uploads/avatar/{uniqueFileName}";
+                return Ok(new
+                {
+                    success = true,
+                    message = "Avatar uploaded successfully.",
+                    avatarUrl
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    success = false,
+                    message = $"Failed to save avatar: {ex.Message}"
+                });
+            }
+        }
     }
 }
