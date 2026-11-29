@@ -385,6 +385,21 @@ namespace EduTrack.API.Services.Teaching.Implementation
             await _context.SaveChangesAsync();
 
             var author = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == entity.WrittenBy);
+            var cls = await _context.Classes.AsNoTracking().FirstOrDefaultAsync(c => c.ClassId == classId);
+            var authorName = author?.FullName ?? request.EvaluatorName ?? "Teacher";
+            var className = cls?.ClassName ?? $"Class #{classId}";
+            var suggestionPart = !string.IsNullOrWhiteSpace(request.Suggestions)
+                ? $" | Suggestion: {request.Suggestions.Trim()}"
+                : string.Empty;
+
+            await TeachingLearnerNotificationHelper.NotifyStudentAndParentsAsync(
+                _context,
+                studentId,
+                classId,
+                entity.WrittenBy,
+                "class",
+                $"New Teacher Feedback: {className}",
+                $"[{typeLabel}] {authorName} sent feedback in {className}: {rawContent}{suggestionPart}");
 
             return new TeachingStudentEvaluationItemDto
             {

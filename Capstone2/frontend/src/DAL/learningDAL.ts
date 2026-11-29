@@ -382,7 +382,8 @@ export function mapApiLearnerNotifToStudentItem(dto: LearnerNotificationItemApiD
     typeLower.includes('class') ||
     typeLower.includes('homework') ||
     typeLower.includes('assignment') ||
-    typeLower.includes('schedule')
+    typeLower.includes('schedule') ||
+    typeLower.includes('academic')
   ) {
     category = 'class';
   } else if (typeLower.includes('tuition') || typeLower.includes('payment') || typeLower.includes('fee')) {

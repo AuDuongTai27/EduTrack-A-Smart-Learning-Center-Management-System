@@ -46,7 +46,19 @@ export function DashboardNotificationsCard({ viewAllInHeader = false }: { viewAl
 export function NotificationBellDropdown() {
   const { data, quick, error, loading, store, basePath } = useNotificationInbox();
   return <TopbarNotificationPopover unreadCount={error ? null : data?.unreadCount ?? null}>{close =>
-    <TopbarNotificationContent items={data ? quick : null} loading={loading} error={error} retry={store.refresh} basePath={basePath} close={close} />
+    <TopbarNotificationContent
+      items={data ? quick : null}
+      loading={loading}
+      error={error}
+      retry={store.refresh}
+      basePath={basePath}
+      close={close}
+      onItemClick={(item) => {
+        if (!item.isRead) {
+          void store.mutate('read', item.notificationId);
+        }
+      }}
+    />
   }</TopbarNotificationPopover>;
 }
 export function AdminAccountDropdown({ centerManager = false, adminStaff = false }: { centerManager?: boolean; adminStaff?: boolean }) {

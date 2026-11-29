@@ -4,20 +4,28 @@ import { notificationTime } from '../../../../BLL/services/notificationInbox';
 import { notificationTypeLabel } from '../../../../BLL/services/notificationPresentation';
 
 /** Topbar-only presentation. Callers retain account scope and the full inbox. */
-export function TopbarNotificationContent({ items, loading, error, retry, basePath, close }: {
+export function TopbarNotificationContent({ items, loading, error, retry, basePath, close, onItemClick }: {
   items: NotificationDto[] | null;
   loading: boolean;
   error: string | null;
   retry: () => void;
   basePath: string;
   close: () => void;
+  onItemClick?: (item: NotificationDto) => void;
 }) {
   return <>
     {error ? <div className="ntf-preview-status text-danger" role="alert">{error}
       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={retry}>Retry</button>
     </div> : items === null ? <p className="ntf-preview-status" role="status">{loading ? 'Loading notifications...' : 'Notifications are waiting for your account context.'}</p>
       : items.length ? <ul className="ntf-quick-list">{items.map(item => <li key={item.notificationId}>
-        <Link className="ntf-item ntf-unread" to={`${basePath}?notificationId=${item.notificationId}`} onClick={close}>
+        <Link
+          className="ntf-item ntf-unread"
+          to={`${basePath}?notificationId=${item.notificationId}`}
+          onClick={() => {
+            onItemClick?.(item);
+            close();
+          }}
+        >
           <span className="ntf-preview-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
           </span>

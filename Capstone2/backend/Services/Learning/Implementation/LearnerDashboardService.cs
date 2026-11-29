@@ -1466,10 +1466,10 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             return notifications.Select(n =>
             {
-                var recipient = n.Recipients.FirstOrDefault(r => r.UserId == effectiveParentId)
-                    ?? n.Recipients.FirstOrDefault(r => r.UserId == parentId)
-                    ?? n.Recipients.FirstOrDefault();
-                var dto = MapNotificationToLearnerDto(n, recipient?.UserId ?? effectiveParentId);
+                var parentRecipient = n.Recipients.FirstOrDefault(r => r.UserId == parentId)
+                    ?? n.Recipients.FirstOrDefault(r => r.UserId == effectiveParentId);
+                var dto = MapNotificationToLearnerDto(n, parentRecipient?.UserId ?? parentId);
+                dto.IsRead = parentRecipient?.IsRead ?? false;
                 return dto;
             }).ToList();
         }
@@ -1495,28 +1495,49 @@ namespace EduTrack.API.Services.Learning.Implementation
             await inboxService.IdentifyAsync(userId.Value);
             await inboxService.EnsureSeededRecipientsAsync();
 
-            var targetUserIds = new HashSet<int> { userId.Value };
-            var isParent = await _context.UserRoles.AsNoTracking()
-                .AnyAsync(ur => ur.UserId == userId.Value && ur.Role.RoleName == "parent");
-            if (isParent)
-            {
-                var linkedStudents = await _context.ParentStudents.AsNoTracking()
-                    .Where(ps => ps.ParentId == userId.Value)
-                    .Select(ps => ps.StudentId)
-                    .ToListAsync();
-                foreach (var sid in linkedStudents) targetUserIds.Add(sid);
-                // Also include sibling parent demo account if marking a child notification in Parent view
-                targetUserIds.Add(9);
-                targetUserIds.Add(10);
-            }
-
             var now = DateTime.UtcNow;
             var updated = await _context.NotificationRecipients
-                .Where(r => r.NotificationId == notificationId && targetUserIds.Contains(r.UserId) && r.DeletedAt == null && !r.IsRead)
+                .Where(r => r.NotificationId == notificationId && r.UserId == userId.Value && r.DeletedAt == null && !r.IsRead)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRead, true).SetProperty(r => r.ReadAt, now));
 
-            return updated > 0 || await _context.NotificationRecipients.AsNoTracking()
-                .AnyAsync(r => r.NotificationId == notificationId && targetUserIds.Contains(r.UserId) && r.DeletedAt == null);
+            if (updated > 0)
+            {
+                return true;
+            }
+
+            var hasOwnRow = await _context.NotificationRecipients.AsNoTracking()
+                .AnyAsync(r => r.NotificationId == notificationId && r.UserId == userId.Value && r.DeletedAt == null);
+            if (hasOwnRow)
+            {
+                return true;
+            }
+
+            // If a parent reads a notification that was only addressed to their linked child,
+            // create an independent read record for this parent without mutating the child's status.
+            var linkedStudentIds = await _context.ParentStudents.AsNoTracking()
+                .Where(ps => ps.ParentId == userId.Value)
+                .Select(ps => ps.StudentId)
+                .ToListAsync();
+
+            if (linkedStudentIds.Count > 0)
+            {
+                var visibleViaChild = await _context.NotificationRecipients.AsNoTracking()
+                    .AnyAsync(r => r.NotificationId == notificationId && linkedStudentIds.Contains(r.UserId) && r.DeletedAt == null);
+                if (visibleViaChild)
+                {
+                    _context.NotificationRecipients.Add(new NotificationRecipient
+                    {
+                        NotificationId = notificationId,
+                        UserId = userId.Value,
+                        IsRead = true,
+                        ReadAt = now
+                    });
+                    await _context.SaveChangesAsync();
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public async Task<int> MarkAllNotificationsAsReadAsync(int userId, int? studentId = null)
@@ -1525,20 +1546,46 @@ namespace EduTrack.API.Services.Learning.Implementation
             await inboxService.IdentifyAsync(userId);
             await inboxService.EnsureSeededRecipientsAsync();
 
-            var targetUserIds = new HashSet<int> { userId };
+            var now = DateTime.UtcNow;
+            var updated = await _context.NotificationRecipients
+                .Where(r => r.UserId == userId && r.DeletedAt == null && !r.IsRead)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRead, true).SetProperty(r => r.ReadAt, now));
+
             if (studentId is > 0)
             {
-                targetUserIds.Add(studentId.Value);
-                var linkedParents = await _context.ParentStudents.AsNoTracking()
-                    .Where(ps => ps.StudentId == studentId.Value)
-                    .Select(ps => ps.ParentId)
+                var childNotifIds = await _context.NotificationRecipients.AsNoTracking()
+                    .Where(r => r.UserId == studentId.Value && r.DeletedAt == null)
+                    .Select(r => r.NotificationId)
+                    .Distinct()
                     .ToListAsync();
-                foreach (var pid in linkedParents) targetUserIds.Add(pid);
+
+                if (childNotifIds.Count > 0)
+                {
+                    var existingOwnIds = await _context.NotificationRecipients.AsNoTracking()
+                        .Where(r => r.UserId == userId && childNotifIds.Contains(r.NotificationId))
+                        .Select(r => r.NotificationId)
+                        .ToListAsync();
+
+                    var missingIds = childNotifIds.Except(existingOwnIds).ToList();
+                    if (missingIds.Count > 0)
+                    {
+                        foreach (var nid in missingIds)
+                        {
+                            _context.NotificationRecipients.Add(new NotificationRecipient
+                            {
+                                NotificationId = nid,
+                                UserId = userId,
+                                IsRead = true,
+                                ReadAt = now
+                            });
+                        }
+                        await _context.SaveChangesAsync();
+                        updated += missingIds.Count;
+                    }
+                }
             }
 
-            return await _context.NotificationRecipients
-                .Where(r => targetUserIds.Contains(r.UserId) && r.DeletedAt == null && !r.IsRead)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRead, true).SetProperty(r => r.ReadAt, DateTime.UtcNow));
+            return updated;
         }
 
         public async Task<LearnerProfileDto?> GetLearnerProfileAsync(int userId)
