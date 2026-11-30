@@ -55,7 +55,11 @@ export default function StudentEvaluationSection({
                     <div>
                       <strong className="text-dark small d-block">{item.evaluatorName}</strong>
                       <span className="badge bg-secondary-subtle text-secondary small py-1">
-                        {item.evaluatorRole}
+                        {item.evaluatorRole === "Giáo viên"
+                          ? "Teacher"
+                          : item.evaluatorRole === "Trợ giảng"
+                          ? "Teaching Assistant"
+                          : item.evaluatorRole}
                       </span>
                     </div>
                   </div>

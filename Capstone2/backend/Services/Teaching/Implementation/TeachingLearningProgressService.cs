@@ -274,7 +274,13 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 var (metaTypeLabel, rating, ratingLabel) = MapEvaluationMeta(n.NoteType);
                 string content = n.Content;
                 string? suggestions = null;
-                if (content.Contains(" | Đề xuất: "))
+                if (content.Contains(" | Recommendation: "))
+                {
+                    var split = content.Split(" | Recommendation: ", 2);
+                    content = split[0];
+                    suggestions = split[1];
+                }
+                else if (content.Contains(" | Đề xuất: "))
                 {
                     var split = content.Split(" | Đề xuất: ", 2);
                     content = split[0];
@@ -292,9 +298,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 evaluationItems.Add(new TeachingStudentEvaluationItemDto
                 {
                     Id = n.NoteId,
-                    EvaluatorName = n.Author?.FullName ?? "Giáo viên",
+                    EvaluatorName = n.Author?.FullName ?? "Teacher",
                     EvaluatorAvatarUrl = n.Author?.AvatarUrl,
-                    EvaluatorRole = n.WrittenBy == 5 ? "Trợ giảng" : "Giáo viên",
+                    EvaluatorRole = n.WrittenBy == 5 ? "Teaching Assistant" : "Teacher",
                     EvaluationType = n.NoteType,
                     TypeLabel = typeLabel,
                     Rating = rating,
@@ -373,7 +379,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
             if (!string.IsNullOrWhiteSpace(request.Suggestions))
             {
-                formattedContent += $" | Đề xuất: {request.Suggestions.Trim()}";
+                formattedContent += $" | Recommendation: {request.Suggestions.Trim()}";
             }
 
             var entity = new ProgressNote
@@ -410,13 +416,13 @@ namespace EduTrack.API.Services.Teaching.Implementation
             return new TeachingStudentEvaluationItemDto
             {
                 Id = entity.NoteId,
-                EvaluatorName = author?.FullName ?? request.EvaluatorName ?? "Giáo viên",
+                EvaluatorName = author?.FullName ?? request.EvaluatorName ?? "Teacher",
                 EvaluatorAvatarUrl = author?.AvatarUrl,
-                EvaluatorRole = request.EvaluatorRole ?? (entity.WrittenBy == 5 ? "Trợ giảng" : "Giáo viên"),
+                EvaluatorRole = request.EvaluatorRole ?? (entity.WrittenBy == 5 ? "Teaching Assistant" : "Teacher"),
                 EvaluationType = entity.NoteType,
                 TypeLabel = typeLabel,
                 Rating = string.IsNullOrWhiteSpace(request.Rating) ? "good" : request.Rating,
-                RatingLabel = string.IsNullOrWhiteSpace(request.RatingLabel) ? "Tốt / Đạt yêu cầu" : request.RatingLabel,
+                RatingLabel = string.IsNullOrWhiteSpace(request.RatingLabel) ? "Good / Satisfactory" : request.RatingLabel,
                 Content = rawContent,
                 Suggestions = request.Suggestions,
                 CreatedAt = entity.CreatedAt.ToString("dd/MM/yyyy")
@@ -427,14 +433,14 @@ namespace EduTrack.API.Services.Teaching.Implementation
         {
             return noteType?.ToLower() switch
             {
-                "academic" => ("Tư duy & Năng lực chuyên môn", "good", "Tốt / Đạt yêu cầu"),
-                "progress" => ("Sự tiến bộ theo giai đoạn", "good", "Tiến bộ tốt"),
-                "attitude" => ("Thái độ & Tinh thần học tập", "good", "Tốt / Đạt yêu cầu"),
-                "needs_improvement" => ("Cần cải thiện thêm", "needs_improvement", "Cần cải thiện"),
-                "warning" or "concern" => ("Cần lưu ý / Nhắc nhở", "concern", "Cần lưu ý"),
-                "praise" or "excellent" => ("Khen ngợi & Động viên", "excellent", "Xuất sắc / Rất tích cực"),
-                "feedback" or "good" => ("Nhận xét chung", "good", "Tốt / Đạt yêu cầu"),
-                _ => ("Đánh giá chung", "good", "Tốt / Đạt yêu cầu")
+                "academic" => ("Academic Mindset & Competence", "good", "Good / Satisfactory"),
+                "progress" => ("Periodic Progress", "good", "Good Progress"),
+                "attitude" => ("Learning Attitude & Spirit", "good", "Good / Satisfactory"),
+                "needs_improvement" => ("Needs Improvement", "needs_improvement", "Needs Improvement"),
+                "warning" or "concern" => ("Needs Attention / Reminder", "concern", "Needs Attention"),
+                "praise" or "excellent" => ("Praise & Encouragement", "excellent", "Excellent / Very Positive"),
+                "feedback" or "good" => ("General Feedback", "good", "Good / Satisfactory"),
+                _ => ("General Evaluation", "good", "Good / Satisfactory")
             };
         }
 

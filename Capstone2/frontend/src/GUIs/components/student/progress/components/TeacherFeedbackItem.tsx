@@ -7,19 +7,27 @@ export interface TeacherFeedbackItemProps {
 }
 
 function renderStatusLabel(label: string, type: string): string {
-  if (!label) {
+  const raw = (label || '').trim();
+  if (!raw) {
     if (type === 'dat') return 'Passed';
     if (type === 'canluuy') return 'Needs Attention';
     if (type === 'chuadat') return 'Not Passed';
     return '';
   }
-  const l = label.toLowerCase();
+  const l = raw.toLowerCase();
   if (l === 'đạt' || l === 'dat') return 'Passed';
   if (l === 'khen ngợi' || l === 'khen ngoi') return 'Praise';
   if (l === 'cần lưu ý' || l === 'can luu y') return 'Needs Attention';
+  if (l === 'cần cải thiện' || l === 'can cai thien') return 'Needs Improvement';
   if (l === 'chưa đạt' || l === 'chua dat') return 'Not Passed';
   if (l === 'tiến bộ tốt' || l === 'tien bo tot') return 'Good Progress';
-  return label;
+  if (l === 'đã nộp - chờ chấm') return 'Submitted - Pending Grade';
+  if (l === 'tốt / đạt yêu cầu') return 'Good / Satisfactory';
+  if (l === 'xuất sắc / rất tích cực') return 'Excellent / Very Positive';
+  if (/^đạt\s*\(/i.test(raw)) return raw.replace(/^đạt\s*/i, 'Passed ');
+  if (/^chưa đạt\s*\(/i.test(raw)) return raw.replace(/^chưa đạt\s*/i, 'Not Passed ');
+  if (/^cần lưu ý\s*\(/i.test(raw)) return raw.replace(/^cần lưu ý\s*/i, 'Needs Attention ');
+  return raw;
 }
 
 export function TeacherFeedbackItem({ feedback }: TeacherFeedbackItemProps) {

@@ -715,10 +715,11 @@ namespace EduTrack.API.Services.Learning.Implementation
                 foreach (var note in notes)
                 {
                     var (statusType, statusIcon, statusLabel) = MapProgressNoteStatus(note.NoteType);
+                    var normalizedQuote = (note.Content ?? string.Empty).Replace(" | Đề xuất: ", " | Recommendation: ");
                     feedbacks.Add(new StudentProgressFeedbackDto
                     {
-                        AssignmentTitle = $"[Đánh giá định kỳ] Nhận xét ngày {note.CreatedAt:dd/MM/yyyy}",
-                        Quote = note.Content,
+                        AssignmentTitle = $"[Periodic Evaluation] Evaluation on {note.CreatedAt:dd/MM/yyyy}",
+                        Quote = normalizedQuote,
                         TeacherName = note.Author?.FullName ?? teacherName,
                         StatusType = statusType,
                         StatusIcon = statusIcon,
@@ -736,19 +737,19 @@ namespace EduTrack.API.Services.Learning.Implementation
                         decimal? displayScore = sub.Score;
                         string statusType = displayScore.HasValue ? "dat" : "chuacham";
                         string statusIcon = displayScore.HasValue ? "bi-check2-all" : "bi-hourglass-split";
-                        string statusLabel = displayScore.HasValue ? $"Đạt ({displayScore:0.#}/{asg.MaxScore:0.#})" : "Đã nộp - Chờ chấm";
+                        string statusLabel = displayScore.HasValue ? $"Passed ({displayScore:0.#}/{asg.MaxScore:0.#})" : "Submitted - Pending Grade";
 
                         if (displayScore.HasValue && displayScore.Value < 5.0m)
                         {
                             statusType = "chuadat";
                             statusIcon = "bi-x-circle-fill";
-                            statusLabel = $"Chưa đạt ({displayScore:0.#}/{asg.MaxScore:0.#})";
+                            statusLabel = $"Not Passed ({displayScore:0.#}/{asg.MaxScore:0.#})";
                         }
                         else if (displayScore.HasValue && displayScore.Value < 7.5m)
                         {
                             statusType = "canluuy";
                             statusIcon = "bi-exclamation-triangle-fill";
-                            statusLabel = $"Cần lưu ý ({displayScore:0.#}/{asg.MaxScore:0.#})";
+                            statusLabel = $"Needs Attention ({displayScore:0.#}/{asg.MaxScore:0.#})";
                         }
 
                         string quote = !string.IsNullOrWhiteSpace(sub.Feedback)
@@ -1885,10 +1886,10 @@ namespace EduTrack.API.Services.Learning.Implementation
             var normalized = (noteType ?? string.Empty).Trim().ToLowerInvariant();
             return normalized switch
             {
-                "warning" or "concern" => ("canluuy", "bi-exclamation-triangle-fill", "Cần lưu ý"),
-                "needs_improvement" => ("canluuy", "bi-exclamation-circle-fill", "Cần cải thiện"),
-                "praise" or "excellent" => ("dat", "bi-check2-all", "Khen ngợi"),
-                _ => ("dat", "bi-check2-all", "Đạt")
+                "warning" or "concern" => ("canluuy", "bi-exclamation-triangle-fill", "Needs Attention"),
+                "needs_improvement" => ("canluuy", "bi-exclamation-circle-fill", "Needs Improvement"),
+                "praise" or "excellent" => ("dat", "bi-check2-all", "Praise"),
+                _ => ("dat", "bi-check2-all", "Passed")
             };
         }
 
