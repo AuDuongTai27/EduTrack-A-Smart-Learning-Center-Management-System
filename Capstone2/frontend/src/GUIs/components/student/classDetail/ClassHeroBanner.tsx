@@ -5,14 +5,12 @@ import { ClassHeroDecoration } from '../../Common/ClassHeroDecoration';
 
 interface ClassHeroBannerProps {
   cls: ClassDetailItem;
-  materialsCount: number;
-  assignmentsCount: number;
+  materialsCount?: number;
+  assignmentsCount?: number;
 }
 
 export function ClassHeroBanner({
   cls,
-  materialsCount,
-  assignmentsCount,
 }: ClassHeroBannerProps) {
   return (
     <div className="class-hero-banner et-class-hero" id="heroBanner" style={{ background: 'var(--et-brand-banner)' }}>
@@ -35,20 +33,6 @@ export function ClassHeroBanner({
             <Link to="/student/classes">My Classes</Link>
             <i className="bi bi-chevron-right fs-xs"></i>
             <span className="breadcrumb-current" id="breadcrumbClass">{cls.name}</span>
-          </div>
-        </div>
-
-        {/* Quick Stats Chips */}
-        <div className="hero-stats-group et-class-hero-summary">
-          <div className="hero-stat-chip et-class-hero-summary-item">
-            <i className="bi bi-journal-text et-class-hero-summary-icon" aria-hidden="true" />
-            <div className="hero-stat-number" id="statMaterials">{materialsCount}</div>
-            <div className="hero-stat-label">Materials</div>
-          </div>
-          <div className="hero-stat-chip et-class-hero-summary-item">
-            <i className="bi bi-clipboard-check et-class-hero-summary-icon" aria-hidden="true" />
-            <div className="hero-stat-number" id="statAssignments">{assignmentsCount}</div>
-            <div className="hero-stat-label">Assignments</div>
           </div>
         </div>
       </div>
