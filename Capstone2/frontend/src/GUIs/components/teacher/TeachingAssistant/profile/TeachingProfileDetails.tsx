@@ -41,7 +41,6 @@ export function TeachingProfileDetails({ ta, profile }: TeachingProfileDetailsPr
   const specialty = data?.specialty || "Not provided";
   const dob = formatDate((data as any)?.dateOfBirth);
   const enrolledSince = formatDate((data as any)?.enrolledSince || (data as any)?.createdAt);
-  const address = (data as any)?.address || "Not provided";
   const roleLabel = (data as any)?.roleTitle || "Academic Teaching Assistant";
 
   return (
@@ -100,22 +99,13 @@ export function TeachingProfileDetails({ ta, profile }: TeachingProfileDetailsPr
           <span className="fw-semibold text-dark">{phone}</span>
         </div>
       </div>
-      <div className="col-md-6 col-lg-6">
+      <div className="col-12">
         <div className="p-3 bg-light rounded-3 border h-100">
           <small className="text-muted d-block mb-1">
             <i className="bi bi-envelope me-1 text-primary" />
             Contact Email
           </small>
           <span className="fw-semibold text-dark">{email}</span>
-        </div>
-      </div>
-      <div className="col-md-6 col-lg-6">
-        <div className="p-3 bg-light rounded-3 border h-100">
-          <small className="text-muted d-block mb-1">
-            <i className="bi bi-geo-alt me-1 text-primary" />
-            Work Address
-          </small>
-          <span className="fw-semibold text-dark">{address}</span>
         </div>
       </div>
     </div>

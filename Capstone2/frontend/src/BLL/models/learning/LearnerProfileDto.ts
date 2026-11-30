@@ -8,7 +8,6 @@ export interface LearnerProfileApiDto {
   gender: string;
   enrolledSince: string;
   avatarUrl: string;
-  address: string;
   identityCard: string;
   relationship: string;
 }
@@ -20,6 +19,5 @@ export interface UpdateLearnerProfilePayload {
   dateOfBirth?: string;
   gender?: string;
   avatarUrl?: string;
-  address?: string;
 }
 

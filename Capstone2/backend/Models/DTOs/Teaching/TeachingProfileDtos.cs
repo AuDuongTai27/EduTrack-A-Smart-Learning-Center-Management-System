@@ -17,7 +17,6 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public string EnrolledSince { get; set; } = string.Empty;
         public string Specialty { get; set; } = string.Empty;
         public string AvatarUrl { get; set; } = string.Empty;
-        public string Address { get; set; } = string.Empty;
         public string RoleTitle { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
         public int ActiveClassesCount { get; set; }
@@ -36,7 +35,6 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public string? Gender { get; set; }
         public string? Specialty { get; set; }
         public string? AvatarUrl { get; set; }
-        public string? Address { get; set; }
     }
 }
 

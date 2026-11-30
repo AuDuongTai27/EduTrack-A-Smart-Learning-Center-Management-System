@@ -97,18 +97,6 @@ export function ProfileViewCard({ data, onEdit }: ProfileViewCardProps) {
                           <p className="profile-info-value" id="viewGender">{renderGender(data.gender)}</p>
                         </div>
                       </div>
-
-                      <div className="profile-section-item">
-                        <div className="profile-info-icon-box">
-                          <i className="bi bi-geo-alt-fill"></i>
-                        </div>
-                        <div className="flex-grow-1">
-                          <div className="profile-info-label-group">
-                            <span className="profile-info-label">Address</span>
-                          </div>
-                          <p className="profile-info-value" id="viewAddress">{data.address || 'Not provided'}</p>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>

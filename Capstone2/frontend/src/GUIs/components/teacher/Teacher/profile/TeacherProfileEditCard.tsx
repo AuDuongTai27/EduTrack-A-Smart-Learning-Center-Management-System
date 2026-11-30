@@ -31,7 +31,6 @@ export function TeacherProfileEditCard({
   const [specialty, setSpecialty] = useState(profile.specialty || '');
   const [phone, setPhone] = useState(profile.phone || '');
   const [email, setEmail] = useState(profile.email || '');
-  const [address] = useState(profile.address || '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '');
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
@@ -291,27 +290,6 @@ export function TeacherProfileEditCard({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-            />
-          </div>
-        </div>
-
-        {/* Address */}
-        <div className="col-12">
-          <label className="form-label fw-bold text-dark small" htmlFor="edit-address">
-            Work / Contact Address
-          </label>
-          <div className="input-group">
-            <span className="input-group-text bg-light border-end-0">
-              <i className="bi bi-geo-alt text-primary" />
-            </span>
-            <input
-              id="edit-address"
-              type="text"
-              className="form-control border-start-0 ps-0"
-              placeholder="123 Nguyen Van Cu, District 5, Ho Chi Minh City"
-              value={address}
-              disabled
-              title="Address editing is currently unavailable"
             />
           </div>
         </div>

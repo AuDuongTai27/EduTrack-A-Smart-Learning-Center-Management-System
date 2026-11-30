@@ -204,7 +204,6 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 EnrolledSince = enrolledFormatted,
                 Specialty = user.Specialty ?? string.Empty,
                 AvatarUrl = !string.IsNullOrWhiteSpace(user.AvatarUrl) ? user.AvatarUrl : "/assets/img/profiles/avatar-27.jpg",
-                Address = string.Empty,
                 RoleTitle = isTa ? "Teaching Assistant" : "Teacher",
                 Role = isTa ? "teaching_assistant" : "teacher",
                 ActiveClassesCount = activeClassesCount,

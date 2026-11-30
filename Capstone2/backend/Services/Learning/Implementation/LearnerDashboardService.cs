@@ -1639,12 +1639,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 user.AvatarUrl = request.AvatarUrl.Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(request.Address))
-            {
-                string trimmedAddr = request.Address.Trim();
-                user.Specialty = trimmedAddr.Length > 100 ? trimmedAddr.Substring(0, 100) : trimmedAddr;
-            }
-
             await _context.SaveChangesAsync();
 
             return MapUserToLearnerProfileDto(user);
@@ -1659,7 +1653,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 "male" or "nam" => "Nam",
                 _ => string.Empty
             };
-            string address = user.Specialty ?? string.Empty;
             string dobStr = user.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty;
             string enrollStr = user.EnrolledSince?.ToString("yyyy-MM-dd") ?? string.Empty;
 
@@ -1674,7 +1667,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 Gender = genderVi,
                 EnrolledSince = enrollStr,
                 AvatarUrl = user.AvatarUrl ?? string.Empty,
-                Address = address,
                 IdentityCard = string.Empty,
                 Relationship = "Phụ huynh"
             };

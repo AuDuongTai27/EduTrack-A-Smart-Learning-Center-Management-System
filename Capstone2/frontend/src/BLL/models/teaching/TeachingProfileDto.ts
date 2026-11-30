@@ -9,7 +9,6 @@ export interface TeacherProfileDto {
   enrolledSince: string;
   specialty: string;
   avatarUrl: string;
-  address: string;
   roleTitle: string;
   role: string;
   activeClassesCount?: number;
@@ -24,7 +23,6 @@ export interface UpdateTeacherProfilePayload {
   gender?: string;
   specialty?: string;
   avatarUrl?: string;
-  address?: string;
 }
 
 export interface ChangePasswordPayload {

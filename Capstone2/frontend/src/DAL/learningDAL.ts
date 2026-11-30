@@ -421,7 +421,6 @@ function mapApiProfileToStudentProfile(dto: LearnerProfileApiDto): StudentProfil
     dob: dto.dateOfBirth ? dto.dateOfBirth.split('T')[0] : '',
     gender: dto.gender || '',
     enrollDate: dto.enrolledSince ? dto.enrolledSince.split('T')[0] : '',
-    address: dto.address || '',
     phone: dto.phone || '',
     email: dto.email || '',
     avatarUrl: dto.avatarUrl || '',
@@ -1123,7 +1122,6 @@ export const learningDAL = {
       dateOfBirth: data.dob,
       gender: data.gender,
       avatarUrl: data.avatarUrl,
-      address: data.address,
     };
     const activeAccount = getAuthUser();
     const sessionToken = getAuthToken();

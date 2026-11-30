@@ -195,15 +195,6 @@ export function ProfileEditCard({
                           </select>
                         </div>
                       </div>
-
-                      {/* Address */}
-                      <div className="col-12 form-field-group">
-                        <label className="form-field-label" htmlFor="inputAddress">Address</label>
-                        <div className="input-icon-wrap">
-                          <i className="bi bi-geo-alt"></i>
-                          <input type="text" className="et-form-input" id="inputAddress" value={formData.address} onChange={(e) => onChange({ ...formData, address: e.target.value })} placeholder="House number, street, ward, district..." />
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>
