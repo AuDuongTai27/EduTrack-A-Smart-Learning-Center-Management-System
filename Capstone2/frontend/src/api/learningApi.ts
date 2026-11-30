@@ -502,6 +502,27 @@ export const learningApi = {
     return json?.data ?? json;
   },
 
+  async uploadStudentAvatar(
+    studentId: number,
+    file: File
+  ): Promise<{ success: boolean; avatarUrl: string; message?: string }> {
+    const sid = resolveStudent(studentId);
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await fetch(`${API_BASE_URL}/learning/student/${sid}/profile/avatar`, {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+      },
+      body: formData,
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || !json?.avatarUrl) {
+      throw new Error(json?.message || `HTTP ${response.status} while uploading avatar`);
+    }
+    return json;
+  },
+
   /**
    * Lấy thông tin Hồ sơ cá nhân của Phụ huynh (GET /api/learning/parent/{parentId}/profile)
    */

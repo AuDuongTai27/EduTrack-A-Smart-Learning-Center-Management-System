@@ -1,8 +1,24 @@
+import type { CSSProperties } from "react";
+import { useState } from "react";
+import { isManagerDefaultAvatar } from "../../utils/centerManagerAvatar";
+
 interface UserAvatarProps {
   name: string;
+  avatarUrl?: string | null;
+  className?: string;
+  style?: CSSProperties;
+  fallbackText?: string;
 }
 
-export default function UserAvatar({ name }: UserAvatarProps) {
+export default function UserAvatar({
+  name,
+  avatarUrl,
+  className = "user-avatar",
+  style,
+  fallbackText,
+}: UserAvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
   const removeVietnameseTones = (text: string) => {
     return text
       .normalize("NFD")
@@ -11,16 +27,34 @@ export default function UserAvatar({ name }: UserAvatarProps) {
       .replace(/Đ/g, "D");
   };
 
-  const normalizedName = removeVietnameseTones(name);
-  const words = normalizedName.trim().split(/\s+/);
+  const normalizedName = removeVietnameseTones(name || "");
+  const words = normalizedName.trim().split(/\s+/).filter(Boolean);
 
-  let initials = "";
+  let initials = "?";
 
   if (words.length === 1) {
     initials = words[0].slice(0, 2);
-  } else {
+  } else if (words.length > 1) {
     initials = words[0][0] + words[words.length - 1][0];
   }
 
-  return <div className="user-avatar">{initials.toUpperCase()}</div>;
+  const source = avatarUrl?.trim();
+  const showImage = Boolean(source && !isManagerDefaultAvatar(source) && source !== failedUrl);
+  const displayInitials = (fallbackText || initials).toUpperCase();
+
+  return (
+    <div className={className} style={style}>
+      {showImage ? (
+        <img
+          src={source}
+          alt={name}
+          className="user-avatar-img"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: "50%" }}
+          onError={() => setFailedUrl(source ?? null)}
+        />
+      ) : (
+        displayInitials
+      )}
+    </div>
+  );
 }

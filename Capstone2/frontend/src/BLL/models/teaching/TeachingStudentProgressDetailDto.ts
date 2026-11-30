@@ -21,6 +21,7 @@ export interface TeachingStudentAssignmentDetailItemDto {
 export interface TeachingStudentEvaluationItemDto {
   id: number;
   evaluatorName: string;
+  evaluatorAvatarUrl?: string | null;
   evaluatorRole: string;
   evaluationType: string;
   typeLabel: string;
@@ -36,6 +37,7 @@ export interface TeachingStudentProgressDetailDto {
   studentCode: string;
   fullName: string;
   avatarInitials: string;
+  avatarUrl?: string | null;
   email: string;
   phone: string;
   presentDays: number;

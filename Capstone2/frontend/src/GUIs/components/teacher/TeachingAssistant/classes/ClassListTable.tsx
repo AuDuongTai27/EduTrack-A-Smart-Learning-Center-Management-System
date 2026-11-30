@@ -18,7 +18,7 @@ export function ClassListTable({
             <th>Class</th>
             <th>Subject</th>
             <th>Room</th>
-            <th>Main Teacher</th>
+            <th>Teacher / TA</th>
             <th>Status</th>
             <th className="text-end">Actions</th>
           </tr>
@@ -31,8 +31,10 @@ export function ClassListTable({
                 cls.status?.toLowerCase() === "active" ||
                 cls.status === "Đang học" ||
                 cls.status === "open";
-              const teacherName =
-                item.teacherName || item.partnerName || "MSc. Hoàng Quốc Việt";
+              const isTeacherRoleInClass = item.myRoleInClass === "teacher";
+              const partnerDisplayName = isTeacherRoleInClass
+                ? item.taName || item.partnerName || "Unassigned"
+                : item.teacherName || item.partnerName || "Unassigned";
 
               return (
                 <tr key={cls.classId}>
@@ -51,7 +53,12 @@ export function ClassListTable({
                     </span>
                   </td>
                   <td>
-                    <span className="small text-dark">{teacherName}</span>
+                    <div className="small fw-medium text-dark">{partnerDisplayName}</div>
+                    {partnerDisplayName !== "Unassigned" && (
+                      <div className="text-muted" style={{ fontSize: "11.5px" }}>
+                        {isTeacherRoleInClass ? "TA" : "Teacher"}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <span

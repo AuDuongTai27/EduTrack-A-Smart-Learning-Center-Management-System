@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { StudentProfileData } from './profileData';
+import { learningDAL, DEFAULT_STUDENT_ID } from '../../../../DAL/learningDAL';
 
 interface ProfileEditCardProps {
   formData: StudentProfileData;
@@ -20,23 +21,33 @@ export function ProfileEditCard({
 }: ProfileEditCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files && e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          onChange({ ...formData, avatarUrl: event.target.result as string });
-        }
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setValidationError('Avatar image must be at most 5 MB.');
+      return;
+    }
+
+    setValidationError(null);
+    setIsUploadingAvatar(true);
+    try {
+      const avatarUrl = await learningDAL.uploadStudentAvatar(file, DEFAULT_STUDENT_ID);
+      onChange({ ...formData, avatarUrl });
+    } catch (err) {
+      setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
+    } finally {
+      setIsUploadingAvatar(false);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSaving) return;
+    if (isSaving || isUploadingAvatar) return;
 
     const trimmedName = (formData.fullName || '').trim();
     if (!trimmedName) {
@@ -100,10 +111,10 @@ export function ProfileEditCard({
                     className="btn btn-link text-decoration-none p-0 fw-bold d-flex align-items-center gap-1 text-primary"
                     id="btnChangeAvatar"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={isSaving}
+                    disabled={isSaving || isUploadingAvatar}
                   >
                     <i className="bi bi-camera"></i>
-                    <span>Change Avatar</span>
+                    <span>{isUploadingAvatar ? 'Uploading...' : 'Change Avatar'}</span>
                   </button>
                 </div>
               </div>

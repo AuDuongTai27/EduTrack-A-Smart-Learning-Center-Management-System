@@ -46,6 +46,21 @@ export function applyLoggedInUser(role: string, loggedInUser: UserDto) {
     : [loggedInUser, ...existingUsers];
   publish(role, { users: mergedUsers, user: loggedInUser, loading: false, error: null });
 }
+export function patchSelectedUser(userId: number, patch: Partial<UserDto>) {
+  let changed = false;
+  states.forEach((state, role) => {
+    const hasInUsers = state.users.some(u => u.userId === userId);
+    const isSelected = state.user?.userId === userId;
+    if (!hasInUsers && !isSelected) return;
+    const nextUsers = state.users.map(u => (u.userId === userId ? { ...u, ...patch } : u));
+    const nextUser = isSelected && state.user ? { ...state.user, ...patch } : state.user;
+    states.set(role, { ...state, users: nextUsers, user: nextUser });
+    changed = true;
+  });
+  if (changed) {
+    listeners.forEach(l => l());
+  }
+}
 export async function currentSelectedUser() {
   const role = selectionRole(); await loadSelection(role);
   const state = getSelection(role);

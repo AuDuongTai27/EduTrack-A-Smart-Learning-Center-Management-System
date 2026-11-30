@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ClassDetailItem } from './classDetailData';
+import UserAvatar from '../../Common/UserAvatar';
 
 interface ClassInfoCardProps {
   cls: ClassDetailItem;
@@ -14,9 +15,13 @@ export function ClassInfoCard({ cls }: ClassInfoCardProps) {
         {/* Teacher Profile Header */}
         <div className="teacher-profile-header">
           <div className="teacher-profile-info">
-            <div className="teacher-avatar-large" id="teacherAvatar" style={{ background: 'var(--et-brand-banner)' }}>
-              {cls.teacherInitials}
-            </div>
+            <UserAvatar
+              name={cls.teacher}
+              avatarUrl={cls.teacherAvatarUrl}
+              fallbackText={cls.teacherInitials}
+              className="teacher-avatar-large overflow-hidden"
+              style={{ background: 'var(--et-brand-banner)' }}
+            />
             <div>
               <h3 className="teacher-info-name" id="teacherName">{cls.teacher}</h3>
               <p className="teacher-info-role">Lead Teacher</p>
@@ -51,17 +56,17 @@ export function ClassInfoCard({ cls }: ClassInfoCardProps) {
         {cls.taName && (
           <div className="teacher-profile-header mt-3 pt-3 border-top">
             <div className="teacher-profile-info">
-              <div
-                className="teacher-avatar-large"
-                id="taAvatar"
+              <UserAvatar
+                name={cls.taName}
+                avatarUrl={cls.taAvatarUrl}
+                fallbackText={cls.taInitials || 'TA'}
+                className="teacher-avatar-large overflow-hidden"
                 style={{
                   backgroundColor: 'var(--et-mint)',
                   color: 'var(--et-primary)',
                   border: '1px solid #A7F3D0',
                 }}
-              >
-                {cls.taInitials || 'TA'}
-              </div>
+              />
               <div>
                 <h3 className="teacher-info-name" id="taName">{cls.taName}</h3>
                 <p className="teacher-info-role">Teaching Assistant</p>

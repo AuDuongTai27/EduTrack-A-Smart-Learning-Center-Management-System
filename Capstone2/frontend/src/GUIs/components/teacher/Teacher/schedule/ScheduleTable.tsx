@@ -26,7 +26,7 @@ export default function ScheduleTable({sessions, now, role = 'student', onOpen}:
         <th scope="col">Subject</th>
         <th scope="col">Date &amp; Time</th>
         <th scope="col">Room</th>
-        <th scope="col">{isTa ? 'Primary Teacher' : 'Teaching Assistant (TA)'}</th>
+        <th scope="col">{role === 'teacher' || isTa ? 'Teacher / TA' : 'Teaching Assistant (TA)'}</th>
         <th scope="col">Status</th>
         <th scope="col">Actions</th>
       </tr></thead>
@@ -40,7 +40,22 @@ export default function ScheduleTable({sessions, now, role = 'student', onOpen}:
           <td><div className="fw-medium text-dark">{displayScheduleDate(session.sessionDate)}</div>
             <div className="small text-muted" style={{fontVariantNumeric: 'tabular-nums'}}>{session.startTime.slice(0, 5)} - {session.endTime.slice(0, 5)}</div></td>
           <td><span className="text-secondary small"><i className="bi bi-geo-alt me-1 text-muted" />{session.room || 'Unassigned room'}</span></td>
-          <td><span className="small text-dark">{(isTa ? teachers : assistants) || 'Unassigned'}</span></td>
+          <td>
+            {(() => {
+              const partnerName = (isTa ? teachers : assistants) || 'Unassigned';
+              const showPartnerRole = (role === 'teacher' || isTa) && partnerName !== 'Unassigned';
+              return (
+                <>
+                  <div className="small fw-medium text-dark">{partnerName}</div>
+                  {showPartnerRole && (
+                    <div className="text-muted" style={{fontSize: '11.5px'}}>
+                      {isTa ? 'Teacher' : 'TA'}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </td>
           <td><span className={'et-schedule-badge et-status-' + status.key}>{getScheduleStatusLabel(status.key, status.label)}</span></td>
           <td><button type="button" className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
             onClick={() => onOpen(session)} aria-label={'View session #' + session.sessionId}><i className="bi bi-eye" />View</button></td>

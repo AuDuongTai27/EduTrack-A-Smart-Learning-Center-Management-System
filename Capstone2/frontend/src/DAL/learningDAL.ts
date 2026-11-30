@@ -1,4 +1,6 @@
 import { learningApi } from '../api/learningApi';
+import { updateAuthUser } from '../api/authApi';
+import { patchSelectedUser } from '../BLL/services/userSelection';
 import type {
   StudentEnrolledClassApiDto,
   ClassSessionAttendanceItemApiDto,
@@ -93,6 +95,7 @@ export interface StudentDashboardViewModel {
   studentCode: string;
   fullName: string;
   avatarInitials: string;
+  avatarUrl?: string | null;
   enrolledClassesCount: number;
   pendingAssignmentsCount: number;
   classes: EnrolledClassItem[];
@@ -382,7 +385,8 @@ export function mapApiLearnerNotifToStudentItem(dto: LearnerNotificationItemApiD
     typeLower.includes('class') ||
     typeLower.includes('homework') ||
     typeLower.includes('assignment') ||
-    typeLower.includes('schedule')
+    typeLower.includes('schedule') ||
+    typeLower.includes('academic')
   ) {
     category = 'class';
   } else if (typeLower.includes('tuition') || typeLower.includes('payment') || typeLower.includes('fee')) {
@@ -538,6 +542,7 @@ export const learningDAL = {
           studentCode: apiData.studentCode,
           fullName: apiData.fullName,
           avatarInitials: apiData.avatarInitials || 'VA',
+          avatarUrl: apiData.avatarUrl,
           enrolledClassesCount: apiData.enrolledClassesCount ?? mappedClasses.length,
           pendingAssignmentsCount: apiData.pendingAssignmentsCount ?? 0,
           classes: mappedClasses,
@@ -577,6 +582,7 @@ export const learningDAL = {
           code: child.code,
           name: child.name,
           avatar: child.avatar,
+          avatarUrl: child.avatarUrl,
           grade: child.grade,
           school: child.school,
           dob: child.dob,
@@ -633,8 +639,10 @@ export const learningDAL = {
           accent: theme.accent,
           teacher: apiData.teacherName || 'Chưa phân công',
           teacherInitials: apiData.teacherInitials || 'GV',
+          teacherAvatarUrl: apiData.teacherAvatarUrl,
           taName: apiData.taName || '',
           taInitials: apiData.taInitials || '',
+          taAvatarUrl: apiData.taAvatarUrl,
           taEmail: apiData.taEmail || '',
           taPhone: apiData.taPhone || '',
           schedule: apiData.schedule || 'Chưa xếp lịch',
@@ -1311,7 +1319,30 @@ export const learningDAL = {
       address: data.address,
     };
     const dto = await learningApi.updateStudentProfile(targetStudentId, payload);
+    updateAuthUser(
+      {
+        fullName: dto.fullName,
+        email: dto.email,
+        phone: dto.phone,
+        avatarUrl: dto.avatarUrl,
+      },
+      targetStudentId
+    );
+    patchSelectedUser(targetStudentId, {
+      fullName: dto.fullName,
+      email: dto.email,
+      avatarUrl: dto.avatarUrl,
+    });
     return mapApiProfileToStudentProfile(dto);
+  },
+
+  async uploadStudentAvatar(
+    file: File,
+    studentId = DEFAULT_STUDENT_ID
+  ): Promise<string> {
+    const targetStudentId = resolveStudentId(studentId);
+    const result = await learningApi.uploadStudentAvatar(targetStudentId, file);
+    return result.avatarUrl;
   },
 
   /**

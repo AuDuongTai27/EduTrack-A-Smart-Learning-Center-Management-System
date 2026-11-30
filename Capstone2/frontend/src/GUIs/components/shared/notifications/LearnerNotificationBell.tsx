@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getAuthUser, subscribeAuth } from '../../../../api/authApi';
-import { getLocalReadNotificationIds } from '../../../../DAL/learningDAL';
+import { getLocalReadNotificationIds, learningDAL } from '../../../../DAL/learningDAL';
 import { learnerNotificationScope, loadLearnerNotificationPreview, type LearnerNotificationScope } from './learnerNotificationPreview';
 import { TopbarNotificationPopover } from './TopbarNotificationPopover';
 import { TopbarNotificationContent } from './TopbarNotificationContent';
@@ -35,8 +35,29 @@ function ScopedBell({ scope, role }: { scope: LearnerNotificationScope | null; r
     return () => { active = false; window.removeEventListener('notifications-updated', update); window.removeEventListener('focus', update); window.removeEventListener('storage', storage); };
   }, [scope, retry]);
   return <TopbarNotificationPopover unreadCount={error ? null : preview?.unreadCount ?? null}>{close =>
-    <TopbarNotificationContent items={preview ? quickNotifications(preview.items) : null} loading={!!scope && !preview && !error}
-      error={error} retry={() => { setError(null); setRetry(value => value + 1); }} basePath={`/${role}/notifications`} close={close} />
+    <TopbarNotificationContent
+      items={preview ? quickNotifications(preview.items) : null}
+      loading={!!scope && !preview && !error}
+      error={error}
+      retry={() => { setError(null); setRetry(value => value + 1); }}
+      basePath={`/${role}/notifications`}
+      close={close}
+      onItemClick={(item) => {
+        if (!scope) return;
+        void learningDAL.markNotificationRead(item.notificationId, scope.userId);
+        setPreview((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((n) =>
+                  n.notificationId === item.notificationId ? { ...n, isRead: true } : n
+                ),
+                unreadCount: Math.max(0, prev.unreadCount - (item.isRead ? 0 : 1)),
+              }
+            : prev
+        );
+      }}
+    />
   }</TopbarNotificationPopover>;
 }
 

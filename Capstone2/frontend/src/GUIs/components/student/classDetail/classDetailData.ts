@@ -7,8 +7,10 @@ export interface ClassDetailItem {
   accent: string;
   teacher: string;
   teacherInitials: string;
+  teacherAvatarUrl?: string | null;
   taName?: string;
   taInitials?: string;
+  taAvatarUrl?: string | null;
   taEmail?: string;
   taPhone?: string;
   schedule: string;

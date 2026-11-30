@@ -1,7 +1,5 @@
 import { TopbarNotificationPopover } from './TopbarNotificationPopover';
 import { TopbarNotificationContent } from './TopbarNotificationContent';
-import { announceTopbarPanel, useTopbarDismiss as useDismiss } from '../../../hooks/useTopbarDismiss';
-import { useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useNotificationInbox, clearNotificationInbox } from '../../../hooks/useNotificationInbox';
 import { useSelectedUser } from '../../../hooks/useSelectedUser';
@@ -10,7 +8,7 @@ import { notificationTime } from '../../../../BLL/services/notificationInbox';
 import { notificationRoleLabel, notificationTypeLabel } from '../../../../BLL/services/notificationPresentation';
 import './notifications.css';
 import NotificationEmptyState from './NotificationEmptyState';
-import CenterManagerTopbarAvatar from '../../admin/CenterManager/CenterManagerTopbarAvatar';
+import { TopbarAccountMenu } from '../TopbarAccountMenu';
 
 function TypeIcon({ type }: { type: string }) {
   const path = type === 'schedule' ? 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2'
@@ -48,67 +46,56 @@ export function DashboardNotificationsCard({ viewAllInHeader = false }: { viewAl
 export function NotificationBellDropdown() {
   const { data, quick, error, loading, store, basePath } = useNotificationInbox();
   return <TopbarNotificationPopover unreadCount={error ? null : data?.unreadCount ?? null}>{close =>
-    <TopbarNotificationContent items={data ? quick : null} loading={loading} error={error} retry={store.refresh} basePath={basePath} close={close} />
+    <TopbarNotificationContent
+      items={data ? quick : null}
+      loading={loading}
+      error={error}
+      retry={store.refresh}
+      basePath={basePath}
+      close={close}
+      onItemClick={(item) => {
+        if (!item.isRead) {
+          void store.mutate('read', item.notificationId);
+        }
+      }}
+    />
   }</TopbarNotificationPopover>;
 }
 export function AdminAccountDropdown({ centerManager = false, adminStaff = false }: { centerManager?: boolean; adminStaff?: boolean }) {
-  const selection = useSelectedUser(); const { user: identity, error, loading } = selection;
-  const [open, setOpen] = useState(false); const [imageError, setImageError] = useState(false);
-  const root = useRef<HTMLDivElement>(null); const trigger = useRef<HTMLButtonElement>(null); const id = useId();
+  const { user: identity, error, loading } = useSelectedUser();
   const navigate = useNavigate();
-  useDismiss(open, () => setOpen(false), root, trigger);
-  const initials = (centerManager || adminStaff) ? '' : identity?.fullName.split(' ').filter(Boolean).slice(-2).map(w => w[0]).join('') || '?';
-  return <div ref={root} className="ntf-scope ntf-anchor">
-    <button ref={trigger} className="ntf-account-trigger" type="button" aria-label={`Account: ${identity?.fullName || 'Account information'}`} aria-controls={id} aria-expanded={open} onClick={() => { if (!open) announceTopbarPanel(root); setOpen(!open); }}>
-      {(centerManager || adminStaff) ? <CenterManagerTopbarAvatar key={`${identity?.userId}:${identity?.avatarUrl}`} name={identity?.fullName} url={identity?.avatarUrl} />
-        : identity?.avatarUrl && !imageError ? <img src={identity.avatarUrl} alt="" onError={() => setImageError(true)} /> : <span className="ntf-avatar">{initials}</span>}
-      <span className="ntf-account-label"><strong>{identity?.fullName || (loading ? 'Loading account...' : 'No account selected')}</strong></span>
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
-    </button>
-    {open && <div className="ntf-popover ntf-account-menu" id={id} role="region" aria-label="Account information">
-      {identity ? <div><strong>{identity.fullName}</strong><p>{identity.email || 'No email'}</p><small>{identity.roles?.map(notificationRoleLabel).join(', ')}</small></div>
-        : <p>{error || 'No account available to select.'}</p>}
-      {(() => {
-        const effectiveRoles = identity?.roles?.length ? identity.roles : getAuthUser()?.roles;
-        const workspaces = getStaffWorkspaces(effectiveRoles);
-        const currentKey = centerManager ? 'center_manager' : adminStaff ? 'admin_staff' : 'teaching';
-        if (workspaces.length < 2) return null;
-        return (
-          <div className="mt-3 pt-2 border-top">
-            <small className="text-muted fw-semibold d-block mb-1" style={{ fontSize: '11.5px' }}>
-              Switch Workspace
-            </small>
-            <div className="d-flex flex-column gap-1">
-              {workspaces.map((ws) => {
-                const isCurrent = ws.key === currentKey;
-                return (
-                  <button
-                    key={ws.key}
-                    type="button"
-                    disabled={isCurrent}
-                    className={`btn btn-sm d-flex align-items-center justify-content-between text-start ${
-                      isCurrent ? 'btn-primary fw-semibold' : 'btn-outline-secondary'
-                    }`}
-                    onClick={() => {
-                      setOpen(false);
-                      switchActiveWorkspace(ws.role, ws.path);
-                      navigate(ws.path);
-                    }}
-                  >
-                    <span>{ws.label}</span>
-                    {isCurrent ? (
-                      <span className="badge bg-white text-primary">Active</span>
-                    ) : (
-                      <i className="bi bi-box-arrow-up-right small" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
-      <button type="button" className="btn btn-outline-danger mt-3 w-100" onClick={() => { setOpen(false); clearNotificationInbox(); authApi.logout(); navigate('/'); }}>Logout</button>
-    </div>}
-  </div>;
+  const effectiveRoles = identity?.roles?.length ? identity.roles : getAuthUser()?.roles;
+  const workspaces = getStaffWorkspaces(effectiveRoles);
+  const currentKey = centerManager ? 'center_manager' : adminStaff ? 'admin_staff' : 'teaching';
+  const roleLabel = centerManager ? 'Center Manager' : adminStaff ? 'Admin Staff' : 'Admin';
+  const displayName = identity?.fullName || (loading ? 'Loading account...' : 'No account selected');
+  const detail = identity?.roles?.map(notificationRoleLabel).join(', ') || error || null;
+
+  return (
+    <TopbarAccountMenu
+      roleLabel={roleLabel}
+      displayName={displayName}
+      avatarUrl={identity?.avatarUrl}
+      email={identity?.email || (identity ? 'No email' : null)}
+      subtitle={identity?.userCode || roleLabel}
+      detail={detail}
+      accountIdentity={identity?.userId}
+      workspaces={workspaces}
+      currentWorkspaceKey={currentKey}
+      onSelectWorkspace={(ws) => {
+        switchActiveWorkspace(ws.role, ws.path);
+        navigate(ws.path);
+      }}
+      onLogout={() => {
+        clearNotificationInbox();
+        authApi.logout();
+        navigate('/');
+      }}
+      wrapperClassName="ntf-scope ntf-anchor position-relative"
+      triggerClassName="ntf-account-trigger"
+      avatarWrapperClassName="flex-shrink-0"
+      labelWrapperClassName="ntf-account-label"
+      chevronClassName="bi bi-chevron-down text-muted flex-shrink-0"
+    />
+  );
 }

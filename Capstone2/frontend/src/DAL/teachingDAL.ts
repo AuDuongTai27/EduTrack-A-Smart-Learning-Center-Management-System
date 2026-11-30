@@ -29,6 +29,8 @@ import type { TeachingScheduleItemDto } from '../BLL/models/teaching/TeachingSch
 import type { TeachingClassItemDto, TeachingClassStudentItemDto } from '../BLL/models/teaching/TeachingClassItemDto';
 import type { TeachingClassProgressDto, TeachingStudentProgressItemDto } from '../BLL/models/teaching/TeachingLearningProgressDto';
 import type { TeachingNotificationDto } from '../BLL/models/teaching/TeachingNotificationDto';
+import { updateAuthUser } from '../api/authApi';
+import { patchSelectedUser } from '../BLL/services/userSelection';
 
 export type {
   TeacherProfileDto,
@@ -687,6 +689,21 @@ export const teachingDAL = {
     try {
       const data = await teachingApi.updateProfile(targetUserId, payload);
       if (data && data.userId) {
+        updateAuthUser(
+          {
+            fullName: data.fullName,
+            email: data.email,
+            phone: data.phone,
+            specialty: data.specialty,
+            avatarUrl: data.avatarUrl,
+          },
+          targetUserId
+        );
+        patchSelectedUser(targetUserId, {
+          fullName: data.fullName,
+          email: data.email,
+          avatarUrl: data.avatarUrl,
+        });
         return data;
       }
     } catch (err: any) {
@@ -1083,6 +1100,13 @@ export const teachingDAL = {
         uploadedAt: new Date().toISOString(),
       };
     }
+  },
+  /**
+   * Tải ảnh đại diện Teacher / TA lên wwwroot/uploads/avatar
+   */
+  async uploadAvatar(file: File): Promise<string> {
+    const res = await teachingApi.uploadAvatar(file);
+    return res.avatarUrl;
   },
   /**
    * Lấy chi tiết toàn diện tiến độ của một học viên trong môn học

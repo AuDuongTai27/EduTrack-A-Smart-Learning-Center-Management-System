@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useParent } from '../../../contexts/ParentContext';
+import UserAvatar from '../Common/UserAvatar';
 
 interface ChildSwitcherProps {
   className?: string;
@@ -113,17 +114,18 @@ export function ChildSwitcher({
         aria-label={selectedChild ? `Switch student (${selectedChild.name})` : 'Select student'}
         title={selectedChild ? `${selectedChild.name} (${selectedChild.grade})` : 'Select student'}
       >
-        <div
-          className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-xs flex-shrink-0"
+        <UserAvatar
+          name={selectedChild?.name || 'Student'}
+          avatarUrl={selectedChild?.avatarUrl}
+          fallbackText={selectedChild?.avatar || 'ST'}
+          className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-xs flex-shrink-0 overflow-hidden"
           style={{
             width: '32px',
             height: '32px',
             background: 'linear-gradient(135deg, #2563eb, #3b82f6)',
             fontSize: '11px',
           }}
-        >
-          {selectedChild?.avatar || 'ST'}
-        </div>
+        />
 
         <div className="child-switcher-info flex-grow-1 overflow-hidden">
           <div
@@ -183,8 +185,11 @@ export function ChildSwitcher({
                     if (onChildSelected) onChildSelected();
                   }}
                 >
-                  <div
-                    className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
+                  <UserAvatar
+                    name={child.name}
+                    avatarUrl={child.avatarUrl}
+                    fallbackText={child.avatar}
+                    className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0 overflow-hidden"
                     style={{
                       width: '28px',
                       height: '28px',
@@ -193,9 +198,7 @@ export function ChildSwitcher({
                         : '#94a3b8',
                       fontSize: '10px',
                     }}
-                  >
-                    {child.avatar}
-                  </div>
+                  />
                   <div className="flex-grow-1 overflow-hidden">
                     <div
                       className="fw-bold text-dark text-truncate"
