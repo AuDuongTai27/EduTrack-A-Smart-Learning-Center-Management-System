@@ -124,6 +124,7 @@ export function ChildSwitcher({
         title={selectedChild ? `${selectedChild.name} (${selectedChild.grade})` : 'Select student'}
       >
         <UserAvatar
+          key={selectedChild?.avatarUrl ?? 'none'}
           name={selectedChild?.name || 'Student'}
           avatarUrl={selectedChild?.avatarUrl}
           fallbackText={selectedChild?.avatar || 'ST'}
@@ -192,6 +193,7 @@ export function ChildSwitcher({
                     setSelectedChildId(child.id);
                     setIsOpen(false);
                     if (onChildSelected) onChildSelected();
+                    navigate('/parent/dashboard');
                   }}
                 >
                   <UserAvatar

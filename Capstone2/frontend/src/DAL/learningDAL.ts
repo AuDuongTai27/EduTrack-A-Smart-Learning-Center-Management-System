@@ -532,6 +532,7 @@ export const learningDAL = {
         code: child.code,
         name: child.name,
         avatar: child.avatar,
+        avatarUrl: child.avatarUrl,
         grade: child.grade,
         school: child.school,
         dob: child.dob,

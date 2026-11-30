@@ -274,7 +274,13 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 var (metaTypeLabel, rating, ratingLabel) = MapEvaluationMeta(n.NoteType);
                 string content = n.Content;
                 string? suggestions = null;
-                if (content.Contains(" | Recommendation: "))
+                if (content.Contains(" | Notes: "))
+                {
+                    var split = content.Split(" | Notes: ", 2);
+                    content = split[0];
+                    suggestions = split[1];
+                }
+                else if (content.Contains(" | Recommendation: "))
                 {
                     var split = content.Split(" | Recommendation: ", 2);
                     content = split[0];
@@ -379,7 +385,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
             if (!string.IsNullOrWhiteSpace(request.Suggestions))
             {
-                formattedContent += $" | Recommendation: {request.Suggestions.Trim()}";
+                formattedContent += $" | Notes: {request.Suggestions.Trim()}";
             }
 
             var entity = new ProgressNote
@@ -400,7 +406,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
             var authorName = author?.FullName ?? request.EvaluatorName ?? "Teacher";
             var className = cls?.ClassName ?? $"Class #{classId}";
             var suggestionPart = !string.IsNullOrWhiteSpace(request.Suggestions)
-                ? $" | Suggestion: {request.Suggestions.Trim()}"
+                ? $" | Notes: {request.Suggestions.Trim()}"
                 : string.Empty;
 
             await TeachingLearnerNotificationHelper.NotifyStudentAndParentsAsync(

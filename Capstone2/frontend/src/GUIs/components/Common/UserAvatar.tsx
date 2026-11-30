@@ -49,7 +49,7 @@ export default function UserAvatar({
           src={source}
           alt={name}
           className="user-avatar-img"
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: "50%" }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: "inherit" }}
           onError={() => setFailedUrl(source ?? null)}
         />
       ) : (

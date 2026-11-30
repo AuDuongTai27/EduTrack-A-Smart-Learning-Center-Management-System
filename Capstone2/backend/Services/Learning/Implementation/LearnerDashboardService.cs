@@ -715,7 +715,9 @@ namespace EduTrack.API.Services.Learning.Implementation
                 foreach (var note in notes)
                 {
                     var (statusType, statusIcon, statusLabel) = MapProgressNoteStatus(note.NoteType);
-                    var normalizedQuote = (note.Content ?? string.Empty).Replace(" | Đề xuất: ", " | Recommendation: ");
+                    var normalizedQuote = (note.Content ?? string.Empty)
+                        .Replace(" | Đề xuất: ", " | Notes: ")
+                        .Replace(" | Recommendation: ", " | Notes: ");
                     feedbacks.Add(new StudentProgressFeedbackDto
                     {
                         AssignmentTitle = $"[Periodic Evaluation] Evaluation on {note.CreatedAt:dd/MM/yyyy}",

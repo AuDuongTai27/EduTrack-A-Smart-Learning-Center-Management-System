@@ -79,7 +79,7 @@ export default function StudentEvaluationSection({
                   <div className="mt-3 px-3 py-2 rounded-2 bg-light-subtle border small text-muted d-flex align-items-center gap-2">
                     <i className="bi bi-lightbulb text-warning fs-6" />
                     <div>
-                      <strong className="text-secondary">Recommendations: </strong>
+                      <strong className="text-secondary">Notes: </strong>
                       <span>{item.suggestions}</span>
                     </div>
                   </div>
