@@ -1,20 +1,24 @@
 import { DataState } from '../../components/Common/DataState';
-
+import { useSyncExternalStore } from 'react';
 import { toggleMobileSidebar } from '../../hooks/useSidebarToggle';
 import '../../../assets/css/simplified-topbar.css';
 import { NotificationBellDropdown } from '../../components/shared/notifications/NotificationQuickViews';
 import { TopbarAccountMenu } from '../../components/shared/TopbarAccountMenu';
 import { useNavigate } from 'react-router-dom';
 import { useSelectedUser } from '../../hooks/useSelectedUser';
-import { authApi, getAuthUser, getStaffWorkspaces, switchActiveWorkspace } from '../../../api/authApi';
+import { authApi, getAuthUser, getStaffWorkspaces, subscribeAuth, switchActiveWorkspace } from '../../../api/authApi';
 
 export function TeachingAssistantTopBar() {
   const navigate = useNavigate();
+  const authUser = useSyncExternalStore(subscribeAuth, getAuthUser);
   const { user: ta, loading: accountLoading, error: accountError, reload: retryAccount } = useSelectedUser();
 
-  const userCode = ta?.userCode || '--';
-  const displayName = ta?.fullName || getAuthUser()?.fullName || (accountLoading ? 'Loading account...' : accountError ? 'Account information unavailable' : 'No account selected');
-  const effectiveRoles = ta?.roles?.length ? ta.roles : getAuthUser()?.roles;
+  const userCode = authUser?.userCode || ta?.userCode || '--';
+  const displayName = authUser?.fullName || ta?.fullName || (accountLoading ? 'Loading account...' : accountError ? 'Account information unavailable' : 'No account selected');
+  const avatarUrl = authUser ? authUser.avatarUrl : ta?.avatarUrl;
+  const email = authUser ? authUser.email : ta?.email;
+  const accountIdentity = authUser?.userId ?? ta?.userId;
+  const effectiveRoles = authUser?.roles?.length ? authUser.roles : ta?.roles;
   const workspaces = getStaffWorkspaces(effectiveRoles);
 
 
@@ -34,15 +38,15 @@ export function TeachingAssistantTopBar() {
       <div className="topbar-actions">
         <NotificationBellDropdown />
         <TopbarAccountMenu
-          recovery={accountError ? <DataState size="compact" error message={accountError} onRetry={retryAccount} /> : undefined}
+          recovery={accountError && !authUser ? <DataState size="compact" error message={accountError} onRetry={retryAccount} /> : undefined}
           roleLabel="Teaching Assistant"
           displayName={displayName}
-          avatarUrl={ta?.avatarUrl}
-          email={ta?.email}
+          avatarUrl={avatarUrl}
+          email={email}
           subtitle={userCode !== '--' ? userCode : 'Teaching Assistant'}
           detail="Teaching Assistant"
           profilePath="/teaching-assistant/profile"
-          accountIdentity={ta?.userId}
+          accountIdentity={accountIdentity}
           workspaces={workspaces}
           currentWorkspaceKey="teaching"
           onSelectWorkspace={(ws) => {

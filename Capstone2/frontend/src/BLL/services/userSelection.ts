@@ -11,8 +11,44 @@ export function selectionRole() {
 export const getSelection = (role: string) => states.get(role) ?? empty;
 export const subscribeSelection = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 function publish(role: string, state: SelectionState) { states.set(role, state); listeners.forEach(l => l()); }
+function readAuthUserForRole(role: string): { userId: number; hasRole: boolean } | null {
+  try {
+    const rawAuth = localStorage.getItem('edutrack_auth_user');
+    if (!rawAuth) return null;
+    const authUser = JSON.parse(rawAuth);
+    if (!authUser || typeof authUser.userId !== 'number' || authUser.userId <= 0) return null;
+    const uRoles: string[] = Array.isArray(authUser.roles)
+      ? authUser.roles.map((r: string) => {
+          const clean = (r || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+          return clean === 'ta' ? 'teaching_assistant' : clean;
+        })
+      : [];
+    const pRole = (authUser.primaryRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const normalizedPrimary = pRole === 'ta' ? 'teaching_assistant' : pRole;
+    return { userId: authUser.userId, hasRole: normalizedPrimary === role || uRoles.includes(role) };
+  } catch {
+    return null;
+  }
+}
+export function clearSelectionCache() {
+  states.clear();
+  pending.clear();
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('edutrack-selected-user:')) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch { /* Storage optional. */ }
+  listeners.forEach(l => l());
+}
 export async function loadSelection(role: string, force = false) {
-  if (!force && states.get(role)?.user) return;
+  const cachedUser = states.get(role)?.user;
+  const authInfo = readAuthUserForRole(role);
+  if (!force && cachedUser && (!authInfo?.hasRole || cachedUser.userId === authInfo.userId)) return;
   if (pending.has(role)) return pending.get(role);
   const task = (async () => {
     try {
@@ -23,7 +59,14 @@ export async function loadSelection(role: string, force = false) {
         || !u.roles.some((r: string) => r === role || role === 'teaching_assistant' && r === 'ta')))
         throw new Error('Invalid account list.');
       let preferred = 0;
-      try { preferred = Number(localStorage.getItem(`edutrack-selected-user:${role}`)); } catch { /* Storage optional. */ }
+      try {
+        if (authInfo?.hasRole) {
+          preferred = authInfo.userId;
+        }
+        if (!preferred) {
+          preferred = Number(localStorage.getItem(`edutrack-selected-user:${role}`));
+        }
+      } catch { /* Storage optional. */ }
       const user = users.find(u => u.userId === preferred) ?? users[0];
       publish(role, { users, user, loading: false, error: user ? null : `No active accounts found for ${role}.` });
     } catch (error) { publish(role, { users: [], user: undefined, loading: false, error: error instanceof Error ? error.message : 'Failed to load accounts.' }); }

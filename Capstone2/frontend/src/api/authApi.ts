@@ -1,3 +1,5 @@
+import { clearSelectionCache } from '../BLL/services/userSelection';
+
 const BASE_URL = import.meta.env?.VITE_API_URL || '/api';
 
 export interface AuthUserDto {
@@ -82,6 +84,10 @@ export function getAuthHeaders(): Record<string, string> {
 }
 
 export function saveAuthSession(token: string, user: AuthUserDto): void {
+  const previousUserId = getAuthUser()?.userId;
+  if (previousUserId && previousUserId !== user.userId) {
+    clearSelectionCache();
+  }
   try {
     const serialized = JSON.stringify(user);
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -132,6 +138,7 @@ export function clearAuthSession(): void {
   }
   cachedRawUser = null;
   cachedAuthUser = null;
+  clearSelectionCache();
   notifyAuthListeners();
 }
 
@@ -231,7 +238,7 @@ export function getStaffWorkspaces(roles?: string[] | null): StaffWorkspaceOptio
   const normalized = Array.from(
     new Set(
       (roles || []).map((r) => {
-        const clean = (r || '').trim().toLowerCase();
+        const clean = (r || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
         return clean === 'ta' ? 'teaching_assistant' : clean;
       })
     )
