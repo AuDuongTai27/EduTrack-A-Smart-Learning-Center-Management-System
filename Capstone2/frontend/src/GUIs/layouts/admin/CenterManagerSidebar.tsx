@@ -1,3 +1,4 @@
+import { DataState } from '../../components/Common/DataState';
 import { BrandIcon } from "../../components/Common/BrandIcon";
 import CenterSchoolIcon from "../../components/admin/CenterManager/CenterSchoolIcon";
 import { NavLink } from "react-router-dom";
@@ -5,7 +6,7 @@ import { useCenterSettings } from "../../../contexts/CenterSettingsContext";
 import { useSidebarToggle } from "../../hooks/useSidebarToggle";
 
 export default function CenterManagerSidebar() {
-  const { centerName, loading: settingsLoading, error: settingsError } = useCenterSettings();
+  const { centerName, loading: settingsLoading, error: settingsError , refresh: retryCenter} = useCenterSettings();
   const { collapsed, toggleSidebar } = useSidebarToggle();
   const displayCenterName = centerName || (settingsLoading ? "Loading..." : settingsError ? "Failed to load center name" : "Center name not configured");
   return (
@@ -30,6 +31,7 @@ export default function CenterManagerSidebar() {
         </button>
       </div>
       <div className="center-box">
+        {settingsError ? <DataState size="compact" collapsed={collapsed} error message={settingsError} title="Center information unavailable" onRetry={retryCenter} /> : <>
         <span className="center-avatar">
           <CenterSchoolIcon />
         </span>
@@ -37,6 +39,7 @@ export default function CenterManagerSidebar() {
           <span className="center-name" title={displayCenterName}>{displayCenterName}</span>
           <small>Learning Center</small>
         </div>
+      </>}
       </div>
       <nav className="sidebar-nav">
         <div className="nav-section">

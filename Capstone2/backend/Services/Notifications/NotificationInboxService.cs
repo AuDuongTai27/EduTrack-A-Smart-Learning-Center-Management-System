@@ -138,7 +138,7 @@ public sealed class NotificationInboxService(EduTrackDbContext db, TimeProvider?
                         NotificationId = n.NotificationId,
                         UserId = uid,
                         IsRead = n.IsRead,
-                        ReadAt = n.IsRead ? n.CreatedAt : null
+                        ReadAt = null
                     });
                 }
             }

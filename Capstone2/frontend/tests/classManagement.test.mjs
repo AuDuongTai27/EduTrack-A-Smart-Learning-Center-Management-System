@@ -95,7 +95,7 @@ test("grade filtering and grouping use explicit IDs, include legacy rows, sort 2
   const groups = groupClassesByGrade(items);
   assert.deepEqual(groups.map(g => g.gradeId), [2, 10, null]);
   assert.deepEqual(groups.at(-1).classes.map(c => c.classId), [1, 4]);
-  assert.equal(groups.at(-1).label, "Chưa phân loại");
-  assert.equal(classGradeLabel(items[0]), "Chưa phân loại");
+  assert.equal(groups.at(-1).label, "Unclassified");
+  assert.equal(classGradeLabel(items[0]), "Unclassified");
   assert.equal(items.length, 4);
 });

@@ -262,18 +262,18 @@ async function scenario(role,viewport){
   summary.push(label+' independent list/subject errors, empty and loading states');
 
   reset();await navigate(route+'/100');await until("!!document.querySelector('[role=tablist]')",'class details');
-  await clickText('Subjects',"document.querySelector('[role=tablist]')");await until("document.body.innerText.includes('QA Teacher')&&document.body.innerText.includes('QA Assistant')",'real assignments');
+  await clickText('People',"document.querySelector('[role=tablist]')");await until("document.body.innerText.includes('QA Teacher')&&document.body.innerText.includes('QA Assistant')",'real assignments');
   await clickText('Students',"document.querySelector('[role=tablist]')");await until("document.body.innerText.includes('QA Learner')",'real student membership');
   assert.equal(await evaluate("document.body.innerText.includes('Other Class Learner')"),false);
-  assert.equal(await evaluate("document.querySelector('[role=tabpanel]').innerText.includes('Chưa có dữ liệu theo môn')"),true);
+  assert.equal(await evaluate("document.querySelector('[role=tabpanel]').innerText.includes('Enrolled Subjects')"),false);
   await clickText('Schedule',"document.querySelector('[role=tablist]')");await until("document.body.innerText.includes('Monday')&&document.body.innerText.includes('17:30')",'real schedules');
-  reset('teacher503');await navigate(route+'/100');await until("!!document.querySelector('[role=tablist]')",'details loaded');await clickText('Subjects',"document.querySelector('[role=tablist]')");
+  reset('teacher503');await navigate(route+'/100');await until("!!document.querySelector('[role=tablist]')",'details loaded');await clickText('People',"document.querySelector('[role=tablist]')");
   await until("document.querySelector('[role=tabpanel]').innerText.includes('503')&&document.body.innerText.includes('QA Assistant')",'independent assignment failure');
   await clickText('Students',"document.querySelector('[role=tablist]')");await until("document.body.innerText.includes('QA Learner')",'students despite teacher failure');
   reset('detail503');await navigate(route+'/100');await until("document.querySelector('[role=alert]')?.textContent.includes('503')",'detail error no fallback');
   assert.equal(await evaluate("!!document.querySelector('[role=tablist]')"),false);
   reset();await navigate(route+'/invalid');await until("document.querySelector('[role=alert]')?.textContent.includes('Mã lớp học không hợp lệ')",'invalid detail route');
-  summary.push(label+' details overview/subjects/students/schedule and independent failures');
+  summary.push(label+' details overview/people/students/schedule and independent failures');
 
   reset();await navigate(route);await listReady();
   const layout=await evaluate("document.documentElement.scrollWidth<=innerWidth+1");assert.equal(layout,true,label+' page does not overflow');

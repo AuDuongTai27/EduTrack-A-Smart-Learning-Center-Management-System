@@ -5,6 +5,8 @@ export interface ScheduleListToolbarProps {
   filters: ScheduleFilters;
   statuses?: string[];
   classOptions?: [string, string][];
+  classesAvailable?: boolean;
+  classesLoading?: boolean;
   onFilter: (key: keyof ScheduleFilters, value: string) => void;
   onClear?: () => void;
   children?: ReactNode;
@@ -15,6 +17,8 @@ export interface ScheduleListToolbarProps {
 export default function ScheduleListToolbar({
   filters,
   classOptions = [],
+  classesAvailable = true,
+  classesLoading = false,
   onFilter,
   children,
   expanded,
@@ -35,10 +39,11 @@ export default function ScheduleListToolbar({
             aria-label="Filter by Class"
             className="form-select form-select-sm"
             style={{ minWidth: 220, width: 'auto' }}
+            disabled={!classesAvailable}
             value={filters.classId || ''}
             onChange={(e) => onFilter('classId', e.target.value)}
           >
-            <option value="">All Classes ({classOptions.length})</option>
+            <option value="">{classesAvailable ? `All Classes (${classOptions.length})` : classesLoading ? "Loading classes..." : "Class information unavailable"}</option>
             {classOptions.map(([id, label]) => (
               <option key={id} value={id}>
                 {label}

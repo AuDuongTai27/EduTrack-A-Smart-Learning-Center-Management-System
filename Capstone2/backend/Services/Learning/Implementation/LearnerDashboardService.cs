@@ -95,7 +95,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     TeacherName = teacherName,
                     TeacherInitials = teacherInitials,
                     ScheduleText = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
-                    Room = cls.Room ?? "P.101",
+                    Room = cls.Room ?? string.Empty,
                     AttendedLessons = attendedLessons,
                     TotalLessons = totalLessons,
                     Status = cls.Status
@@ -234,8 +234,9 @@ namespace EduTrack.API.Services.Learning.Implementation
                     Name = student.FullName,
                     Avatar = GetInitials(student.FullName),
                     AvatarUrl = student.AvatarUrl,
-                    Grade = student.Grade?.GradeName ?? student.Specialty ?? "Chưa phân khối",
-                    School = "Trung tâm EduTrack",
+                    Grade = student.Grade?.GradeName ?? string.Empty,
+                    School = string.Empty,
+
                     Dob = student.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty,
                     Phone = student.Phone,
                     Relationship = link.Relationship,
@@ -281,8 +282,8 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             string teacherName = mainTeacher?.FullName ?? "Giáo viên phụ trách";
             string teacherInitials = GetInitials(teacherName);
-            string teacherEmail = mainTeacher?.Email ?? "contact@edutrack.edu.vn";
-            string teacherPhone = mainTeacher?.Phone ?? "0901234567";
+            string teacherEmail = mainTeacher?.Email ?? string.Empty;
+            string teacherPhone = mainTeacher?.Phone ?? string.Empty;
 
             var mainTa = cls.TaClasses
                 .Where(tac => tac.Status == "active")
@@ -325,10 +326,10 @@ namespace EduTrack.API.Services.Learning.Implementation
                         ClassId = cls.ClassId,
                         Type = fileType,
                         FileName = fileName,
-                        Description = u.Description ?? "Tài liệu bài giảng và chuyên đề trọng tâm",
-                        UploadDate = cls.StartDate.AddDays(idx * 4).ToString("dd/MM/yyyy"),
-                        UploadedBy = teacherName,
-                        SizeMb = Math.Round(1.2m + (idx * 0.7m), 1),
+                        Description = u.Description ?? string.Empty,
+                        UploadDate = string.Empty,
+                        UploadedBy = string.Empty,
+                        SizeMb = null,
                         FileUrl = $"/api/learning/student/classes/{cls.ClassId}/materials/{u.ContentUnitId}/download"
                     };
                 })
@@ -1417,7 +1418,6 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             var inboxService = new EduTrack.API.Services.Notifications.NotificationInboxService(_context);
             await inboxService.IdentifyAsync(parentId);
-            await inboxService.EnsureSeededRecipientsAsync();
 
             var targetUserIds = new HashSet<int> { parentId };
             int effectiveParentId = parentId;
@@ -1425,19 +1425,10 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             if (studentId is > 0)
             {
+                var isLinked = await _context.ParentStudents.AsNoTracking()
+                    .AnyAsync(ps => ps.StudentId == studentId.Value && ps.ParentId == parentId);
+                if (!isLinked) throw new UnauthorizedAccessException("The student is not linked to this parent.");
                 targetUserIds.Add(studentId.Value);
-                var linkedParents = await _context.ParentStudents.AsNoTracking()
-                    .Where(ps => ps.StudentId == studentId.Value)
-                    .Select(ps => ps.ParentId)
-                    .ToListAsync();
-                foreach (var pid in linkedParents)
-                {
-                    targetUserIds.Add(pid);
-                }
-                if (linkedParents.Count > 0 && !linkedParents.Contains(parentId))
-                {
-                    effectiveParentId = linkedParents[0];
-                }
 
                 var classIds = await _context.StudentClasses.AsNoTracking()
                     .Where(sc => sc.StudentId == studentId.Value && sc.Status == "active")
@@ -1446,6 +1437,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 studentClassIds = classIds.ToHashSet();
             }
 
+            await inboxService.EnsureSeededRecipientsAsync();
             var notifications = await _context.Notifications.AsNoTracking()
                 .Where(n => n.Recipients.Any(r => targetUserIds.Contains(r.UserId) && r.DeletedAt == null))
                 .Include(n => n.Class)
@@ -1474,6 +1466,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     ?? n.Recipients.FirstOrDefault(r => r.UserId == effectiveParentId);
                 var dto = MapNotificationToLearnerDto(n, parentRecipient?.UserId ?? parentId);
                 dto.IsRead = parentRecipient?.IsRead ?? false;
+                dto.ReadAt = parentRecipient?.ReadAt is DateTime readAt ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : null;
                 return dto;
             }).ToList();
         }
@@ -1495,101 +1488,55 @@ namespace EduTrack.API.Services.Learning.Implementation
         public async Task<bool> MarkNotificationAsReadAsync(int notificationId, int? userId = null)
         {
             if (userId is not > 0) return false;
-            var inboxService = new EduTrack.API.Services.Notifications.NotificationInboxService(_context);
-            await inboxService.IdentifyAsync(userId.Value);
-            await inboxService.EnsureSeededRecipientsAsync();
-
-            var now = DateTime.UtcNow;
-            var updated = await _context.NotificationRecipients
-                .Where(r => r.NotificationId == notificationId && r.UserId == userId.Value && r.DeletedAt == null && !r.IsRead)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRead, true).SetProperty(r => r.ReadAt, now));
-
-            if (updated > 0)
-            {
-                return true;
-            }
-
-            var hasOwnRow = await _context.NotificationRecipients.AsNoTracking()
-                .AnyAsync(r => r.NotificationId == notificationId && r.UserId == userId.Value && r.DeletedAt == null);
-            if (hasOwnRow)
-            {
-                return true;
-            }
-
-            // If a parent reads a notification that was only addressed to their linked child,
-            // create an independent read record for this parent without mutating the child's status.
-            var linkedStudentIds = await _context.ParentStudents.AsNoTracking()
-                .Where(ps => ps.ParentId == userId.Value)
-                .Select(ps => ps.StudentId)
-                .ToListAsync();
-
-            if (linkedStudentIds.Count > 0)
-            {
-                var visibleViaChild = await _context.NotificationRecipients.AsNoTracking()
-                    .AnyAsync(r => r.NotificationId == notificationId && linkedStudentIds.Contains(r.UserId) && r.DeletedAt == null);
-                if (visibleViaChild)
-                {
-                    _context.NotificationRecipients.Add(new NotificationRecipient
-                    {
-                        NotificationId = notificationId,
-                        UserId = userId.Value,
-                        IsRead = true,
-                        ReadAt = now
-                    });
-                    await _context.SaveChangesAsync();
-                    return true;
-                }
-            }
-
-            return false;
+            await new EduTrack.API.Services.Notifications.NotificationInboxService(_context).IdentifyAsync(userId.Value);
+            await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            // Serialize first-time propagated reads as well as updates of existing rows.
+            await _context.Users.FromSqlInterpolated($"SELECT * FROM users WHERE user_id={userId.Value} FOR UPDATE").LoadAsync();
+            var linked = await _context.ParentStudents.AsNoTracking()
+                .Where(p => p.ParentId == userId.Value).Select(p => p.StudentId).ToListAsync();
+            var authorized = await _context.NotificationRecipients.AsNoTracking().AnyAsync(r =>
+                r.NotificationId == notificationId && r.DeletedAt == null &&
+                (r.UserId == userId.Value || linked.Contains(r.UserId)));
+            if (!authorized) return false;
+            var row = await _context.NotificationRecipients.SingleOrDefaultAsync(r => r.NotificationId == notificationId && r.UserId == userId.Value);
+            if (row?.DeletedAt != null) return false;
+            if (row == null)
+                _context.NotificationRecipients.Add(new NotificationRecipient {
+                    NotificationId = notificationId, UserId = userId.Value, IsRead = true, ReadAt = DateTime.UtcNow
+                });
+            else if (!row.IsRead) { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+            return true;
         }
 
         public async Task<int> MarkAllNotificationsAsReadAsync(int userId, int? studentId = null)
         {
-            var inboxService = new EduTrack.API.Services.Notifications.NotificationInboxService(_context);
-            await inboxService.IdentifyAsync(userId);
-            await inboxService.EnsureSeededRecipientsAsync();
-
-            var now = DateTime.UtcNow;
-            var updated = await _context.NotificationRecipients
-                .Where(r => r.UserId == userId && r.DeletedAt == null && !r.IsRead)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRead, true).SetProperty(r => r.ReadAt, now));
-
-            if (studentId is > 0)
+            await new EduTrack.API.Services.Notifications.NotificationInboxService(_context).IdentifyAsync(userId);
+            await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await _context.Users.FromSqlInterpolated($"SELECT * FROM users WHERE user_id={userId} FOR UPDATE").LoadAsync();
+            var parent = await _context.UserRoles.AsNoTracking().AnyAsync(r => r.UserId == userId && r.Role.RoleName == "parent");
+            if (studentId is > 0 && !(parent ? await _context.ParentStudents.AsNoTracking().AnyAsync(p => p.ParentId == userId && p.StudentId == studentId.Value) : studentId.Value == userId))
+                throw new UnauthorizedAccessException("The student is not linked to this parent.");
+            // Scope validation precedes all writes, including legacy-recipient seeding.
+            var visible = parent ? await GetParentNotificationsAsync(userId, studentId) : await GetRecipientNotificationsAsync(userId);
+            var ids = visible.Select(n => n.NotificationId).ToArray();
+            var own = await _context.NotificationRecipients.Where(r => r.UserId == userId && ids.Contains(r.NotificationId)).ToListAsync();
+            var count = 0;
+            foreach (var id in ids)
             {
-                var childNotifIds = await _context.NotificationRecipients.AsNoTracking()
-                    .Where(r => r.UserId == studentId.Value && r.DeletedAt == null)
-                    .Select(r => r.NotificationId)
-                    .Distinct()
-                    .ToListAsync();
-
-                if (childNotifIds.Count > 0)
-                {
-                    var existingOwnIds = await _context.NotificationRecipients.AsNoTracking()
-                        .Where(r => r.UserId == userId && childNotifIds.Contains(r.NotificationId))
-                        .Select(r => r.NotificationId)
-                        .ToListAsync();
-
-                    var missingIds = childNotifIds.Except(existingOwnIds).ToList();
-                    if (missingIds.Count > 0)
-                    {
-                        foreach (var nid in missingIds)
-                        {
-                            _context.NotificationRecipients.Add(new NotificationRecipient
-                            {
-                                NotificationId = nid,
-                                UserId = userId,
-                                IsRead = true,
-                                ReadAt = now
-                            });
-                        }
-                        await _context.SaveChangesAsync();
-                        updated += missingIds.Count;
-                    }
-                }
+                var row = own.SingleOrDefault(r => r.NotificationId == id);
+                if (row?.DeletedAt != null || row?.IsRead == true) continue;
+                if (row == null)
+                    _context.NotificationRecipients.Add(new NotificationRecipient {
+                        NotificationId = id, UserId = userId, IsRead = true, ReadAt = DateTime.UtcNow
+                    });
+                else { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
+                count++;
             }
-
-            return updated;
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+            return count;
         }
 
         public async Task<LearnerProfileDto?> GetLearnerProfileAsync(int userId)
@@ -1665,43 +1612,30 @@ namespace EduTrack.API.Services.Learning.Implementation
 
         private static LearnerProfileDto MapUserToLearnerProfileDto(User user)
         {
-            bool isParent = (user.UserCode ?? string.Empty).StartsWith("PAR", StringComparison.OrdinalIgnoreCase) || user.UserId == 9;
-            string genderVi = (user.Gender ?? "male").Trim().ToLowerInvariant() switch
+            string genderVi = (user.Gender ?? string.Empty).Trim().ToLowerInvariant() switch
             {
                 "female" or "nữ" => "Nữ",
                 "other" or "khác" => "Khác",
-                _ => "Nam"
+                "male" or "nam" => "Nam",
+                _ => string.Empty
             };
-
-            string defaultAddress = isParent
-                ? "Số 45, Đường Lê Văn Lương, Cầu Giấy, Hà Nội"
-                : "45 Trần Hưng Đạo, Quận 1, TP. Hồ Chí Minh";
-
-            string address = !string.IsNullOrWhiteSpace(user.Specialty)
-                ? user.Specialty!
-                : defaultAddress;
-
-            string dobStr = user.DateOfBirth.HasValue
-                ? user.DateOfBirth.Value.ToString("yyyy-MM-dd")
-                : "2010-02-14";
-
-            string enrollStr = user.EnrolledSince.HasValue
-                ? user.EnrolledSince.Value.ToString("yyyy-MM-dd")
-                : "2025-01-05";
+            string address = user.Specialty ?? string.Empty;
+            string dobStr = user.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty;
+            string enrollStr = user.EnrolledSince?.ToString("yyyy-MM-dd") ?? string.Empty;
 
             return new LearnerProfileDto
             {
                 UserId = user.UserId,
                 UserCode = user.UserCode,
                 FullName = user.FullName,
-                Email = user.Email ?? (isParent ? "nam.le@example.com" : "an.le@student.edutrack.vn"),
-                Phone = user.Phone ?? (isParent ? "0981 112 233" : "0956 789 012"),
+                Email = user.Email ?? string.Empty,
+                Phone = user.Phone ?? string.Empty,
                 DateOfBirth = dobStr,
                 Gender = genderVi,
                 EnrolledSince = enrollStr,
                 AvatarUrl = user.AvatarUrl ?? string.Empty,
                 Address = address,
-                IdentityCard = "001085012345",
+                IdentityCard = string.Empty,
                 Relationship = "Phụ huynh"
             };
         }
@@ -1882,7 +1816,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 ClassId = r.ClassId,
                 ClassName = r.Class?.ClassName,
                 RequestedBy = r.RequestedBy,
-                RequesterName = r.Requester?.FullName ?? (r.RequestedBy == 9 ? "Lê Văn Nam" : "Lê Văn An"),
+                RequesterName = r.Requester?.FullName ?? string.Empty,
                 RequesterRole = requesterRole,
                 ReviewedBy = r.ReviewedBy,
                 ReviewerName = r.Reviewer?.FullName,
@@ -1919,6 +1853,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 Content = n.Content,
                 Type = n.Type,
                 IsRead = isRead,
+                ReadAt = n.Recipients?.FirstOrDefault(r => r.UserId == currentUserId)?.ReadAt is DateTime readAt ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : null,
                 CreatedAt = n.CreatedAt
             };
         }

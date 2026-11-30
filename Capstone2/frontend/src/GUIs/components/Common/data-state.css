@@ -1,0 +1,57 @@
+.et-state {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+  gap: 14px; width: 100%; min-width: 0; padding: 28px 22px; margin: 12px 0;
+  color: #142238; background: #fff; border: 1px solid #DCEBE3; border-radius: 20px;
+  box-shadow: 0 4px 18px rgb(5 100 60 / 4%); text-align: center;
+  animation: et-state-enter 250ms ease-out both;
+}
+.et-state .et-state-art { display: block; width: 88px; height: auto; flex-shrink: 0; overflow: visible; }
+.et-state-float { animation: et-state-float 4.6s ease-in-out infinite; }
+.et-state-spark { animation: et-state-spark 4.6s ease-in-out infinite; }
+.et-state-copy { max-width: 470px; min-width: 0; overflow-wrap: anywhere; }
+.et-state .et-state-title { margin: 0; color: #142238; font-size: 18px; font-weight: 650; line-height: 1.4; }
+.et-state .et-state-description { margin: 8px 0 0; color: #64748B; font-size: 14px; line-height: 1.65; }
+.et-state .et-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
+.et-state .et-state-action { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; max-width: 100%; padding: 10px 20px; border-radius: 10px; border: 1px solid #078444; background: #078444; color: white; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.4; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+.et-state .et-state-action:hover { background: #05643C; border-color: #05643C; color: white; }
+.et-state .et-state-action-secondary { background: white; color: #05643C; border-color: #DCEBE3; }
+.et-state .et-state-action:focus-visible { outline: 3px solid #05643C; outline-offset: 4px; }
+.et-state .et-state-action:disabled { opacity: .65; cursor: wait; }
+.et-state-page { flex: 1; padding: clamp(24px, 4vw, 48px); min-height: 300px; margin: 0; justify-content: safe center; border: 0; background: transparent; box-shadow: none; }
+.et-state-page .et-state-art { width: 150px; }
+.et-state-page .et-state-title { font-size: clamp(22px, 3vw, 28px); }
+.et-state.et-state-compact { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; padding: 8px 0; gap: 8px; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: start; animation: none; }
+.et-state-inline-icon { display: block; width: 20px; height: 20px; color: #078444; }
+.et-state-compact .et-state-copy { max-width: none; }
+.et-state-compact .et-state-title { font-size: 12.5px; font-weight: 500; line-height: 1.45; }
+.et-state-compact .et-state-description { font-size: 12px; margin-top: 3px; }
+.et-state-compact .et-state-actions { gap: 4px; }
+.et-state-compact .et-state-action { min-height: 28px; padding: 4px 6px; border-color: #DCEBE3; background: transparent; color: #05643C; font-size: 12px; font-weight: 600; }
+.card > .et-state-section { margin: 0; border: 0; box-shadow: none; }
+.card > .et-state-compact { padding: 12px 20px; }
+body.sidebar-collapsed .sidebar .center-box > .et-state-compact { grid-template-columns: 20px; justify-content: center; }
+body.sidebar-collapsed .sidebar .center-box > .et-state-compact .et-state-copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.sidebar-collapsed .sidebar .center-box > .et-state-compact .et-state-actions { display: none; }
+/* Only hosts containing a blocking page state become flex regions. Valid pages keep their layout. */
+.page-content:has(> .et-state-page) { display: flex; flex-direction: column; }
+.main-wrapper > .et-state-page { min-height: 0; overflow-y: auto; }
+.main-content:has(> .content-container > .et-state-page) { display: flex; flex-direction: column; }
+.content-container:has(> .et-state-page) { display: flex; flex: 1; flex-direction: column; width: 100%; }
+.et-state-empty { box-shadow: none; }
+.classes-grid > .et-state { grid-column: 1 / -1; }
+.et-state-public { display: grid; place-items: center; min-height: 100svh; padding: 24px; background: #F4F8F6; }
+.et-state-public > .et-state { width: 100%; max-width: 680px; min-height: 0; }
+@keyframes et-state-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes et-state-spark { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes et-state-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 480px) { .et-state { padding: 24px 16px; } .et-state-page .et-state-art { width: 124px; } .et-state-public { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .et-state, .et-state-float, .et-state-spark { animation: none; } }
+
+/* Explicit sidebar presentation, independent of the mobile offcanvas instance. */
+.et-state-collapsed { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 20px; height: 36px; color: #078444; }
+.et-state-collapsed:focus-visible { outline: 2px solid #05643C; outline-offset: 2px; border-radius: 6px; }
+.et-state-tooltip { position: fixed; z-index: 1100; width: max-content; max-width: 220px; padding: 8px 10px; border: 1px solid #DCEBE3; border-radius: 8px; background: #fff; color: #142238; box-shadow: 0 4px 16px #14223818; font-size: 12px; line-height: 1.5; pointer-events: none; }
+.et-state-collapsed:is(:hover,:focus-visible) .et-state-tooltip { opacity: 1; visibility: visible; }
+.page-content:has(> .ntf-page > .et-state-page), .page-content:has(> .et-schedule-blocked), .main-content:has(.et-schedule-blocked) { display: flex; flex-direction: column; }
+.ntf-page:has(> .et-state-page), .content-container:has(> .et-schedule-blocked), .et-schedule-blocked { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.schedule-body-card > .et-state-section { margin: 0; border: 0; box-shadow: none; }

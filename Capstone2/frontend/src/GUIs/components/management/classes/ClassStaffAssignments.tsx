@@ -1,3 +1,8 @@
+import InitialsAvatar from '../../Common/InitialsAvatar';
+import UserSelectionPicker from '../../Common/UserSelectionPicker';
+import { classGradeLabel } from '../../../../BLL/services/classManagementService';
+import { ReadFailureNotice } from '../../Common/ReadFailureNotice';
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState } from "react";
@@ -14,8 +19,9 @@ interface Props {
   teachers: ClassQuery<ClassTeacherDto[]>;
   assistants: ClassQuery<ClassTaDto[]>;
   onSaved: (message: string) => void;
+  onRetry?: (kind: 'teachers' | 'assistants') => Promise<void>;
 }
-export default function ClassStaffAssignments({item, teachers, assistants, onSaved}: Props) {
+export default function ClassStaffAssignments({item, teachers, assistants, onSaved, onRetry}: Props) {
   const [kind, setKind] = useState<ClassStaffKind | null>(null);
   const [stopping, setStopping] = useState<{kind: ClassStaffKind; assignment: ClassStaffAssignment} | null>(null);
   const [candidates, setCandidates] = useState<ClassQuery<UserDto[]>>({data: null, loading: false, error: null});
@@ -69,33 +75,34 @@ export default function ClassStaffAssignments({item, teachers, assistants, onSav
     } catch (cause) {if (mounted.current) setError(classError(cause));}
     finally {savingRef.current = false; if (mounted.current) setSaving(false);}
   };
+  const bothUnavailable = !!teachers.error && !!assistants.error;
   const section = (type: ClassStaffKind, query: ClassQuery<ClassStaffAssignment[]>) => {
     const teacher = type === "teachers";
-    const label = teacher ? "teacher" : "teaching assistant";
-    return <div className="col-lg-6">
-      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h6 className="fw-bold mb-0">{teacher ? "Assigned Teachers" : "Assigned Teaching Assistants"}</h6>
-        <button type="button" className="btn btn-sm btn-outline-primary" disabled={saving || query.loading || !!query.error || !query.data}
-          onClick={() => {setUserId(""); setError(null); setKind(type);}}>Assign {label}</button>
-      </div>
-      {query.loading ? <div className="text-muted py-3" role="status">Loading assignments...</div>
-        : query.error ? <div className="alert alert-danger mb-0" role="alert">{query.error}</div>
-          : !query.data?.length ? <p className="text-muted py-3 mb-0">No {label} assigned yet.</p>
-            : <div className="table-responsive"><table className="table align-middle"><thead><tr><th>{teacher ? "Teacher" : "Teaching Assistant"}</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    return <section className="cd-panel cd-staff-panel">
+      <header className="cd-panel-heading">
+        <div><h2>{teacher ? "Assigned Teachers" : "Assigned Teaching Assistants"}</h2></div>
+        <button type="button" className="btn btn-primary" disabled={!['active', 'upcoming'].includes(item.status) || saving || query.loading || !!query.error || !query.data}
+          onClick={() => {setUserId(""); setError(null); setKind(type);}}>Assign {teacher ? 'Teacher' : 'Teaching Assistant'}</button>
+      </header>
+      {query.loading && !query.error ? <div className="cd-loading" role="status">Loading assignments...</div>
+        : query.error ? bothUnavailable ? <p className="text-muted py-3 mb-0">{teacher ? 'Assigned teachers are unavailable.' : 'Assigned teaching assistants are unavailable.'}</p> : <DataState size="section" error title={teacher ? "Couldn't load assigned teachers" : "Couldn't load assigned teaching assistants"} message={query.error} onRetry={onRetry ? () => onRetry(type) : undefined} />
+          : !query.data?.length ? <div className="cd-empty"><span className="cd-empty-icon"><ModalIcon name={teacher ? 'user' : 'parent'} /></span><div><h3>No {teacher ? 'teachers' : 'teaching assistants'} assigned yet.</h3><p>{teacher ? 'Assign a teacher to lead this class.' : 'Add an assistant to support your teaching team.'}</p></div></div>
+            : <ul className="cd-staff-list">
               {query.data.map(assignment => {
                 const identity = "teacherId" in assignment
                   ? {id: assignment.teacherClassId, userId: assignment.teacherId, name: assignment.teacherName, code: assignment.teacherCode}
                   : {id: assignment.taClassId, userId: assignment.taId, name: assignment.taName, code: assignment.taCode};
-                return <tr key={identity.id}><td>{identity.name || `#${identity.userId}`}<small className="d-block text-muted">{identity.code}</small></td><td><DotStatusBadge status={assignment.status} /></td>
-                  <td>{assignment.status.toLowerCase() === "active" ? <button type="button" className="btn btn-sm btn-outline-danger" disabled={saving}
+                return <li key={identity.id}><InitialsAvatar name={identity.name} className="cd-avatar" /><div className="cd-staff-copy"><strong>{identity.name || `#${identity.userId}`}</strong><small>{identity.code || `#${identity.userId}`}</small><DotStatusBadge status={assignment.status} /></div>
+                  <div>{assignment.status.toLowerCase() === "active" ? <button type="button" className="cd-unassign" disabled={saving}
                     aria-label={`Unassign ${identity.name || `#${identity.userId}`}`}
-                    onClick={() => {setError(null); setStopping({kind: type, assignment});}}>Unassign</button> : <span className="text-muted">—</span>}</td></tr>;
+                    onClick={() => {setError(null); setStopping({kind: type, assignment});}}>Unassign</button> : <span className="text-muted small">Assignment ended</span>}</div></li>;
               })}
-            </tbody></table></div>}
-    </div>;
+            </ul>}
+    </section>;
   };
   return <>
-    <div className="row g-4">{section("teachers", teachers)}{section("assistants", assistants)}</div>
+    {bothUnavailable && <ReadFailureNotice failures={[{key:'teachers',error:teachers.error},{key:'assistants',error:assistants.error}]} title="Assigned staff information unavailable" description="Assigned teachers and teaching assistants couldn't be loaded." onRetry={onRetry ? keys => Promise.all(keys.filter(key => key === 'teachers' || key === 'assistants').map(key => onRetry(key as 'teachers' | 'assistants'))) : undefined} />}
+    <div className="cd-people-grid">{section("teachers", teachers)}{section("assistants", assistants)}</div>
     {stopping && <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="class-staff-stop-title" tabIndex={-1} style={{backgroundColor: "rgba(0,0,0,0.5)"}}>
       <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable"><ModalSurface className="modal-content border-0 shadow-lg">
         <div className="modal-header"><ModalIcon name="unlink" />
@@ -104,7 +111,7 @@ export default function ClassStaffAssignments({item, teachers, assistants, onSav
         </div>
         <form onSubmit={stop} className="d-flex flex-column overflow-hidden">
           <div className="modal-body">
-            {error && <div className="alert alert-danger" role="alert">{error}</div>}
+            {error && <DataState size="compact" error message={error} />}
             <p className="text-break">Unassign <strong>{"teacherId" in stopping.assignment
               ? stopping.assignment.teacherName || `#${stopping.assignment.teacherId}`
               : stopping.assignment.taName || `#${stopping.assignment.taId}`}</strong> from class <strong>{item.className}</strong>?</p>
@@ -117,25 +124,22 @@ export default function ClassStaffAssignments({item, teachers, assistants, onSav
         </form>
       </ModalSurface></div>
     </div>}
-    {kind && <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="class-staff-title" tabIndex={-1} style={{backgroundColor: "rgba(0,0,0,0.5)"}}>
-      <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable"><ModalSurface className="modal-content border-0 shadow-lg">
-        <div className="modal-header bg-primary text-white"><ModalIcon name="parent" />
+    {kind && <div className="modal show d-block user-selection-modal" role="dialog" aria-modal="true" aria-labelledby="class-staff-title" tabIndex={-1} style={{backgroundColor: "rgba(0,0,0,0.5)"}}>
+      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><ModalSurface className="modal-content border-0 shadow-lg">
+        <div className="modal-header bg-primary text-white"><ModalIcon name={kind === "teachers" ? "user" : "parent"} />
           <h5 id="class-staff-title" className="modal-title fw-bold">Assign {kind === "teachers" ? "Teacher" : "Teaching Assistant"}</h5>
           <button type="button" className="btn-close btn-close-white" aria-label="Close" disabled={saving} onClick={() => setKind(null)} />
         </div>
-        <form onSubmit={save} className="d-flex flex-column overflow-hidden">
+        <form noValidate onSubmit={save} className="d-flex flex-column overflow-hidden">
           <div className="modal-body">
-            <div className="mb-3 text-break"><strong>{item.className}</strong><div className="small text-muted">{item.subjectName || `Subject #${item.subjectId}`}</div></div>
-            {error && <div className="alert alert-danger" role="alert">{error}</div>}
-            {candidates.loading ? <div className="text-muted" role="status">Loading account list...</div>
-              : candidates.error ? <div className="alert alert-danger" role="alert">{candidates.error} <button type="button" className="btn btn-sm btn-outline-danger ms-2" onClick={() => setRetry(value => value + 1)}>Retry</button></div>
-                : candidates.data?.length ? <>
-                  <label htmlFor="class-staff-user" className="form-label fw-semibold">{kind === "teachers" ? "Teacher" : "Teaching Assistant"} <span className="text-danger">*</span></label>
-                  <select id="class-staff-user" name="staffUserId" className="form-select" value={userId} disabled={saving} required onChange={event => {setUserId(event.target.value); setError(null);}}>
-                    <option value="">Select {kind === "teachers" ? "teacher" : "teaching assistant"}</option>
-                    {candidates.data.map(user => <option key={user.userId} value={user.userId}>{user.fullName} ({user.userCode}){user.specialty ? ` — ${user.specialty}` : ""}</option>)}
-                  </select>
-                </> : <p className="text-muted mb-0">No active {kind === "teachers" ? "teachers" : "teaching assistants"} available to assign to this class.</p>}
+            <div className="usp-class-summary"><strong>{item.className}</strong><small>#CLS{item.classId} · {classGradeLabel(item)} · {item.subjectName}</small></div>
+            {error && <DataState size="compact" error message={error} />}
+            <UserSelectionPicker mode="single" users={(candidates.data ?? []).map(user => ({id: user.userId, fullName: user.fullName, code: user.userCode, avatarUrl: user.avatarUrl, secondary: user.specialty}))}
+              selected={userId ? [Number(userId)] : []} onChange={ids => {setUserId(String(ids[0] ?? '')); setError(null);}}
+              label={kind === 'teachers' ? 'Search teachers' : 'Search teaching assistants'}
+              placeholder={kind === 'teachers' ? 'Search teachers by name or code...' : 'Search teaching assistants by name or code...'}
+              loading={candidates.loading} error={candidates.error} onRetry={() => setRetry(value => value + 1)} disabled={saving}
+              emptyMessage={kind === 'teachers' ? 'No active teachers available to assign to this class.' : 'No active teaching assistants available to assign to this class.'} />
           </div>
           <div className="modal-footer bg-light">
             <button type="button" className="btn btn-outline-secondary" disabled={saving} onClick={() => setKind(null)}>Cancel</button>

@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import React from 'react';
 import type { TuitionHistoryItem } from './tuitionData';
 import { TuitionHistoryRow } from './components/TuitionHistoryRow';
@@ -23,9 +24,7 @@ export function TuitionHistorySection({ history = [] }: TuitionHistorySectionPro
         </div>
 
         {history.length === 0 ? (
-          <div className="p-4 text-center text-muted small">
-            No payment transactions recorded yet.
-          </div>
+          <DataState context="tuition" size="section" message="No payment transactions recorded yet." />
         ) : (
           history.map((row) => (
             <TuitionHistoryRow key={row.id} item={row} />

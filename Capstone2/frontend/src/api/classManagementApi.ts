@@ -7,8 +7,8 @@ const endpoints = {students: "studentclasses", teachers: "teacherclasses", assis
   schedules: "classschedules", sessions: "classsessions"} as const;
 export type ClassRelation = keyof typeof endpoints;
 export const classManagementApi = {
-  async getRelation<K extends ClassRelation>(kind: K, classId: number): Promise<ClassDetailData[K]> {
-    const response = await fetch(`${API_BASE_URL}/${endpoints[kind]}`, {headers: {Accept: "application/json", ...getAuthHeaders()}});
+  async getRelation<K extends ClassRelation>(kind: K, classId: number, fresh = false): Promise<ClassDetailData[K]> {
+    const response = await fetch(`${API_BASE_URL}/${endpoints[kind]}`, {cache: fresh ? 'no-store' : 'default', headers: {Accept: "application/json", ...getAuthHeaders()}});
     if (!response.ok) throw await apiError(response, "Failed to load class information.");
     const data: unknown = await response.json();
     if (!Array.isArray(data) || data.some(item => !item || !Number.isInteger(item.classId)))

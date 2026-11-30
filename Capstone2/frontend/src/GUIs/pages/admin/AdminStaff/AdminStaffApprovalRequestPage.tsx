@@ -1,3 +1,4 @@
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo } from "react";
@@ -77,6 +78,7 @@ export default function AdminStaffApprovalRequestPage() {
   const [selectedRequest, setSelectedRequest] =
     useState<ApprovalRequestDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
 
   // New / Edit Request Modal state
   const [showNewModal, setShowNewModal] = useState<boolean>(false);
@@ -91,6 +93,7 @@ export default function AdminStaffApprovalRequestPage() {
   });
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [readRevision, setReadRevision] = useState(0);
   const [creating, setCreating] = useState(false);
 
   // Student search: visible label is name/code, submitted value is verified userId.
@@ -181,9 +184,9 @@ export default function AdminStaffApprovalRequestPage() {
     async function fetchRequests() {
       try {
         setLoading(true);
-        setLoadError(null);
         const res = await feedbackDAL.getAllRequests();
         if (isMounted && res.data) {
+          setLoadError(null);
           // Admin Staff's approval requests: requests initiated by Admin Staff
           setRequests(res.data.filter(isFromAdminStaff));
         }
@@ -204,7 +207,7 @@ export default function AdminStaffApprovalRequestPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [readRevision]);
 
   // Filter & Search logic
   const filteredRequests = useMemo(() => {
@@ -289,8 +292,10 @@ export default function AdminStaffApprovalRequestPage() {
     setLoadingDetail(true);
     try {
       const detail = await feedbackDAL.getRequestById(req.requestId);
+      setDetailReadError(detail ? null : 'Latest record details were not returned.');
       setSelectedRequest(detail || req);
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       setSelectedRequest(req);
     } finally {
       setLoadingDetail(false);
@@ -441,6 +446,14 @@ export default function AdminStaffApprovalRequestPage() {
     }
   };
 
+  if (loadError) return <><PageHeader
+        title="My Approval Requests"
+        breadcrumbItems={[
+          { label: "Admin Staff", path: "/admin-staff" },
+          { label: "My Approval Requests" },
+        ]}
+
+      /><DataState size="page" error context="approvals" message={loadError} onRetry={() => setReadRevision(v => v + 1)} retrying={loading} /></>;
   return (
     <>
       {/* Breadcrumb and Quick Access */}
@@ -479,11 +492,6 @@ export default function AdminStaffApprovalRequestPage() {
         </div>
       )}
 
-      {loadError && (
-        <div className="alert alert-danger" role="alert">
-          Failed to connect to Approval Requests Backend: {loadError}
-        </div>
-      )}
 
       {/* Approval Request Filters */}
       <div className="card user-list-card mb-4 border-0 shadow-sm">
@@ -871,9 +879,7 @@ export default function AdminStaffApprovalRequestPage() {
                                   </button>
                                 ))
                               ) : (
-                                <div className="list-group-item text-muted">
-                                  No matching students found.
-                                </div>
+                                <DataState context="approvals" size="section" message="No matching students found." />
                               )}
                             </div>
                           )}
@@ -891,7 +897,7 @@ export default function AdminStaffApprovalRequestPage() {
                         </small>
                       )}
                       {referenceError && (
-                        <small className="text-danger">{referenceError}</small>
+                        <DataState size="compact" error title="Student or invoice information unavailable" message={referenceError} />
                       )}
                     </div>
                     {requiresInvoice && (
@@ -1057,6 +1063,7 @@ export default function AdminStaffApprovalRequestPage() {
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleViewDetails(selectedRequest)} retrying={loadingDetail} />}
                 {loadingDetail ? (
                   <div className="text-center py-4 text-muted">
                     <div

@@ -160,7 +160,7 @@ async function stopAndReassign(kind,name,id,role,viewport){
 async function subjects(role){
   await send('Page.navigate',{url:origin+`/${role}/classes/100`});
   await until("!!document.querySelector('[role=tablist]')",'class detail');
-  await clickText('Subjects',"document.querySelector('[role=tablist]')");
+  await clickText('People',"document.querySelector('[role=tablist]')");
   await until("[...document.querySelectorAll('button')].filter(n=>n.textContent.trim().startsWith('Phân công ')).length===2",'assignment actions');
 }
 async function scenario(role,viewport){

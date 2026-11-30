@@ -1,6 +1,8 @@
 // One code-native outline family: 24-unit geometry, 20px viewport, true 2px strokes.
 // Reuses the application's existing inline-SVG approach without a font/dependency.
 const paths = {
+  search: 'm21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
+  chevronDown: 'm6 9 6 6 6-6',
   student: 'M2 9 12 4 22 9 12 14 2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v7',
   subject: 'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 0v18M9 7h6M9 11h6M9 15h4',
   parent: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-8a4 4 0 0 1 0 8m6 10v-2a4 4 0 0 0-3-3.87',

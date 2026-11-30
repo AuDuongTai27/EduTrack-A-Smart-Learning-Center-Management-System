@@ -35,7 +35,7 @@ async function getCurrentStaff(userId: number | null) {
   return user;
 }
 
-interface DashboardSections {
+export interface DashboardSections {
   students: DashboardSection<number>;
   tuition: DashboardSection<ReturnType<typeof summarizeTuition>>;
   schedule: DashboardSection<ReturnType<typeof getTodaySessions>>;
@@ -50,36 +50,43 @@ export interface AdminStaffDashboardData extends DashboardSections {
 }
 
 export const adminStaffDashboardDAL = {
-  async getDashboard(userId: number | null, today: string, onUpdate?: (data: AdminStaffDashboardData) => void): Promise<AdminStaffDashboardData> {
+  async getDashboard(userId: number | null, today: string, onUpdate?: (data: AdminStaffDashboardData) => void, previous?: AdminStaffDashboardData, only?: (keyof DashboardSections)[]): Promise<AdminStaffDashboardData> {
     const empty = () => ({ data: null, error: null });
     const data: AdminStaffDashboardData = {
       userId, today, students: empty(), tuition: empty(), schedule: empty(),
       staff: empty(), requests: empty(), incomingPending: empty(),
     };
+    if (previous) Object.assign(data, previous);
+    const selected = new Set<keyof DashboardSections>(previous ? only ?? (Object.keys(previous).filter(key => key in data && typeof previous[key as keyof DashboardSections] === 'object' && previous[key as keyof DashboardSections]?.error) as (keyof DashboardSections)[]) : ['students','tuition','schedule','staff','requests','incomingPending']);
+    if (previous && (selected.has('requests') || selected.has('incomingPending'))) {
+      if (previous.requests.error) selected.add('requests');
+      if (previous.incomingPending.error) selected.add('incomingPending');
+    }
     const sections: DashboardSections = data;
     // Publish each section as it resolves so a slow Payments request cannot hide student data.
     const update = <K extends keyof DashboardSections>(key: K) => (section: DashboardSections[K]) => {
       sections[key] = section;
       onUpdate?.({ ...data });
     };
-    const currentStaff = getCurrentStaff(userId);
+    const needsRequests = selected.has('requests') || selected.has('incomingPending');
+    const currentStaff = selected.has('staff') || needsRequests && !previous?.staff.data ? getCurrentStaff(userId) : Promise.resolve(previous!.staff.data!);
     // One authenticated response supplies both outgoing and incoming dashboard data.
-    const allRequests = currentStaff.then(async () => {
+    const allRequests = needsRequests ? currentStaff.then(async () => {
       const result = await feedbackDAL.getAllRequests();
       if (!Array.isArray(result.data)) throw new Error('Approval Requests API returned invalid data.');
       return result.data;
-    });
+    }) : Promise.resolve([]);
     await Promise.all([
-      loadDashboardSection(userDAL.getAllUsers().then((result) => countActiveStudents(result.data))).then(update("students")),
-      loadDashboardSection(Promise.all([tuitionDAL.getAllInvoices(), tuitionDAL.getAllPayments()])
+      selected.has("students") && loadDashboardSection(userDAL.getAllUsers().then((result) => countActiveStudents(result.data))).then(update("students")),
+      selected.has("tuition") && loadDashboardSection(Promise.all([tuitionDAL.getAllInvoices(), tuitionDAL.getAllPayments()])
         .then(([invoices, payments]) => summarizeTuition(invoices.data, payments.data))).then(update("tuition")),
-      loadDashboardSection(Promise.all([
+      selected.has("schedule") && loadDashboardSection(Promise.all([
         getList<MonitoringSessionDto>("classsessions"),
         getList<TeacherClassAssignmentDto>("teacherclasses"),
       ]).then(([sessions, assignments]) => getTodaySessions(sessions, assignments, today))).then(update("schedule")),
-      loadDashboardSection(currentStaff).then(update("staff")),
-      loadDashboardSection(allRequests.then(requests => getMyRequests(requests, userId!))).then(update("requests")),
-      loadDashboardSection(allRequests.then(countPendingIncomingRequests)).then(update("incomingPending")),
+      selected.has("staff") && loadDashboardSection(currentStaff).then(update("staff")),
+      selected.has("requests") && loadDashboardSection(allRequests.then(requests => getMyRequests(requests, userId!))).then(update("requests")),
+      selected.has("incomingPending") && loadDashboardSection(allRequests.then(countPendingIncomingRequests)).then(update("incomingPending")),
     ]);
     return data;
   },

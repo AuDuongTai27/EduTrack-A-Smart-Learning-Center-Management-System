@@ -1,3 +1,6 @@
+import { useReadQuery } from '../../../hooks/useReadQuery';
+import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
+import { DataState, dataError } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo } from "react";
@@ -50,8 +53,13 @@ function toggleRoleSelection(currentRoles: string[], targetRole: string): string
 
 export default function CenterManagerUserAccountPage() {
   const [users, setUsers] = useState<UserDto[]>([]);
-  const [subjects, setSubjects] = useState<SubjectDto[]>([]);
-  const [grades, setGrades] = useState<GradeDto[]>([]);
+  const subjectQuery = useReadQuery(async () => { const result = await subjectDAL.getAllSubjects(); if (!Array.isArray(result.data)) throw new Error('Invalid subject list.'); return result.data; });
+  const gradeQuery = useReadQuery(() => gradeApi.getAll());
+  const subjects = subjectQuery.data ?? [], grades = gradeQuery.data ?? [];
+  const subjectLookupError = subjectQuery.error, gradeLookupError = gradeQuery.error;
+  const retryReferences = (only: string[]) => Promise.all(Object.entries({subjects:subjectQuery,grades:gradeQuery}).filter(([key,query]) => query.error && only.includes(key)).map(([,query]) => query.reload()));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Filters state
@@ -67,6 +75,7 @@ export default function CenterManagerUserAccountPage() {
   // Detail Modal state (GetById)
   const [selectedUser, setSelectedUser] = useState<UserDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
 
   // Add User Modal state
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -110,22 +119,19 @@ export default function CenterManagerUserAccountPage() {
     async function fetchInitialData() {
       try {
         setLoading(true);
-        const [usersRes, subjectsRes, gradesRes] = await Promise.all([
-          userDAL.getAllUsers(),
-          subjectDAL.getAllSubjects().catch(() => ({ data: [] as SubjectDto[] })),
-          gradeApi.getAll().catch(() => [] as GradeDto[]),
-        ]);
+        const usersRes = await userDAL.getAllUsers();
+        if (!Array.isArray(usersRes.data)) throw new Error('Invalid user list.');
         if (isMounted) {
           if (usersRes.data) {
+            setLoadError(null);
             const staffOnly = usersRes.data.filter((u) =>
               u.roles && u.roles.some((r) => INTERNAL_STAFF_ROLES.includes(r.toLowerCase()))
             );
             setUsers(staffOnly);
           }
-          if (subjectsRes.data) setSubjects(subjectsRes.data);
-          if (gradesRes) setGrades(gradesRes);
         }
       } catch (err) {
+        if (isMounted) setLoadError(dataError(err));
         console.warn("Failed to load user accounts:", err);
       } finally {
         if (isMounted) setLoading(false);
@@ -135,7 +141,7 @@ export default function CenterManagerUserAccountPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadRevision]);
 
   const getUserSpecialtyGroups = (u: UserDto): UserSpecialtyGroupDto[] => {
     if (u.subjectGrades && u.subjectGrades.length > 0) {
@@ -285,8 +291,10 @@ export default function CenterManagerUserAccountPage() {
     setLoadingDetail(true);
     try {
       const detail = await userDAL.getUserById(u.userId);
+      setDetailReadError(detail ? null : 'Latest record details were not returned.');
       setSelectedUser(detail || u);
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       setSelectedUser(u);
     } finally {
       setLoadingDetail(false);
@@ -484,8 +492,18 @@ export default function CenterManagerUserAccountPage() {
     }
   };
 
+  if (loadError) return <><PageHeader
+        title="User Account Management"
+        breadcrumbItems={[
+          { label: "Center Manager", path: "/center-manager" },
+          { label: "User Accounts" },
+        ]}
+
+      /><DataState context="accounts" size="page" error message={loadError} onRetry={() => { setLoadError(null); setLoadRevision(v => v + 1); }} /></>;
+
   return (
     <>
+      <ReadFailureNotice failures={[{key:'subjects',error:subjectLookupError},{key:'grades',error:gradeLookupError}]} title="Account reference information unavailable" description="Some subject or grade lookups couldn't be loaded." onRetry={retryReferences} retrying={subjectQuery.loading || gradeQuery.loading} />
       {/* Breadcrumb and Quick Access */}
       <PageHeader
         title="User Account Management"
@@ -1005,7 +1023,7 @@ export default function CenterManagerUserAccountPage() {
                                         })}
                                       </div>
                                     ) : (
-                                      <div className="text-muted small">No grade levels available.</div>
+                                      <DataState context="grades" size="compact" error={!!gradeLookupError} message={gradeLookupError || "No grade levels available."} onRetry={gradeLookupError ? gradeQuery.reload : undefined} />
                                     )}
                                   </div>
                                 );
@@ -1294,7 +1312,7 @@ export default function CenterManagerUserAccountPage() {
                                         })}
                                       </div>
                                     ) : (
-                                      <div className="text-muted small">No grade levels available.</div>
+                                      <DataState context="grades" size="compact" error={!!gradeLookupError} message={gradeLookupError || "No grade levels available."} onRetry={gradeLookupError ? gradeQuery.reload : undefined} />
                                     )}
                                   </div>
                                 );
@@ -1463,6 +1481,7 @@ export default function CenterManagerUserAccountPage() {
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleViewDetails(selectedUser)} retrying={loadingDetail} />}
                 {loadingDetail ? (
                   <div className="text-center py-4 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />

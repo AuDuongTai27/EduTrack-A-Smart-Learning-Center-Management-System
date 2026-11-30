@@ -1,3 +1,4 @@
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -93,10 +94,9 @@ export default function AdminStaffTeachingMonitoring() {
 
   const refresh = useCallback(async (isMounted: () => boolean = () => true) => {
     setLoading(true);
-    setError(null);
     try {
       const next = await teachingMonitoringApi.getDashboardData();
-      if (isMounted()) setData(next);
+      if (isMounted()) { setData(next); setError(null); }
     } catch (cause) {
       if (isMounted()) {
         setData(EMPTY_DATA);
@@ -125,6 +125,7 @@ export default function AdminStaffTeachingMonitoring() {
     return byId;
   }, [data.sessions]);
 
+  if (error) return <><PageHeader title="Teaching & Class Monitoring" breadcrumbItems={[{label:'Admin Staff',path:'/admin-staff'},{label:'Teaching Monitoring'}]} /><DataState context="classes" size="page" error title="Couldn't load teaching information" message={error} onRetry={() => refresh()} retrying={loading} /></>;
   return (
     <>
       <PageHeader
@@ -138,12 +139,6 @@ export default function AdminStaffTeachingMonitoring() {
       {loading && (
         <div className="alert alert-info d-flex align-items-center gap-2" role="status">
           <span className="spinner-border spinner-border-sm" /> Loading teaching data from Backend...
-        </div>
-      )}
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          <i className="bi bi-exclamation-triangle me-2" />
-          {error} Not displaying sample data when API errors.
         </div>
       )}
 
@@ -192,7 +187,7 @@ export default function AdminStaffTeachingMonitoring() {
                     </tr>
                   ))}
                   {!loading && !error && rows.length === 0 &&
-                    <tr><td colSpan={8} className="text-center text-muted py-4">No active teaching assignments found.</td></tr>}
+                    <tr><td colSpan={8} className="text-center text-muted py-4"><DataState size="section" message="No active teaching assignments found." /></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -216,7 +211,7 @@ export default function AdminStaffTeachingMonitoring() {
                     );
                   })}
                   {!loading && !error && data.schedules.length === 0 &&
-                    <tr><td colSpan={6} className="text-center text-muted py-4">No teaching schedules recorded.</td></tr>}
+                    <tr><td colSpan={6} className="text-center text-muted py-4"><DataState size="section" message="No teaching schedules recorded." /></td></tr>}
                 </tbody>
               </table>
             </div>

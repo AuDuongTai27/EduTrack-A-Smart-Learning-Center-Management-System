@@ -1,3 +1,5 @@
+import { DataState } from '../../components/Common/DataState';
+
 import { toggleMobileSidebar } from '../../hooks/useSidebarToggle';
 import '../../../assets/css/simplified-topbar.css';
 import { NotificationBellDropdown } from '../../components/shared/notifications/NotificationQuickViews';
@@ -8,12 +10,13 @@ import { authApi, getAuthUser, getStaffWorkspaces, switchActiveWorkspace } from 
 
 export function TeachingAssistantTopBar() {
   const navigate = useNavigate();
-  const { user: ta } = useSelectedUser();
+  const { user: ta, loading: accountLoading, error: accountError, reload: retryAccount } = useSelectedUser();
 
   const userCode = ta?.userCode || '--';
-  const displayName = ta?.fullName || 'No account selected';
+  const displayName = ta?.fullName || getAuthUser()?.fullName || (accountLoading ? 'Loading account...' : accountError ? 'Account information unavailable' : 'No account selected');
   const effectiveRoles = ta?.roles?.length ? ta.roles : getAuthUser()?.roles;
   const workspaces = getStaffWorkspaces(effectiveRoles);
+
 
   return (
     <header className="topbar et-simplified-topbar et-unified-topbar">
@@ -31,6 +34,7 @@ export function TeachingAssistantTopBar() {
       <div className="topbar-actions">
         <NotificationBellDropdown />
         <TopbarAccountMenu
+          recovery={accountError ? <DataState size="compact" error message={accountError} onRetry={retryAccount} /> : undefined}
           roleLabel="Teaching Assistant"
           displayName={displayName}
           avatarUrl={ta?.avatarUrl}
@@ -55,6 +59,7 @@ export function TeachingAssistantTopBar() {
           labelWrapperClassName="ntf-account-label"
           chevronClassName="bi bi-chevron-down text-muted flex-shrink-0"
         />
+
       </div>
     </header>
   );

@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -79,6 +80,9 @@ function ManagementPanel({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const [capRetry, setCapRetry] = useState(0), [templateRetry, setTemplateRetry] = useState(0);
+  const [readErrors, setReadErrors] = useState({capabilities: '', templates: ''});
+  const [readBusy, setReadBusy] = useState({capabilities: false, templates: false});
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const mounted = useRef(true);
@@ -113,30 +117,32 @@ function ManagementPanel({
 
   useEffect(() => {
     const abort = new AbortController();
+    setReadBusy(previous => ({...previous, capabilities: true}));
     api
       .capabilities(abort.signal)
       .then((data) => {
-        if (!abort.signal.aborted) setCapabilities(data);
+        if (!abort.signal.aborted) {setCapabilities(data); setReadErrors(previous => ({...previous, capabilities: ''}));}
       })
       .catch((cause) => {
-        if (!abort.signal.aborted) setError(errorText(cause));
-      });
+        if (!abort.signal.aborted) setReadErrors(previous => ({...previous, capabilities: errorText(cause)}));
+      }).finally(() => {if (!abort.signal.aborted) setReadBusy(previous => ({...previous, capabilities: false}));});
     return () => abort.abort();
-  }, [reload]);
+  }, [reload, capRetry]);
 
   useEffect(() => {
     if (!classId) return;
     const abort = new AbortController();
+    setReadBusy(previous => ({...previous, templates: true}));
     api
       .templates(Number(classId), abort.signal)
       .then((data) => {
-        if (!abort.signal.aborted) setTemplates(data);
+        if (!abort.signal.aborted) {setTemplates(data); setReadErrors(previous => ({...previous, templates: ''}));}
       })
       .catch((cause) => {
-        if (!abort.signal.aborted) setError(errorText(cause));
-      });
+        if (!abort.signal.aborted) setReadErrors(previous => ({...previous, templates: errorText(cause)}));
+      }).finally(() => {if (!abort.signal.aborted) setReadBusy(previous => ({...previous, templates: false}));});
     return () => abort.abort();
-  }, [classId, reload]);
+  }, [classId, reload, templateRetry]);
 
   function invalidate() {
     setPreview(null);
@@ -149,6 +155,7 @@ function ManagementPanel({
   function selectClass(value: string) {
     setClassId(value);
     setTemplates(null);
+    setReadErrors(previous => ({...previous, templates: ''}));
     setEditing(null);
     setOperation('create');
     setForm(emptyForm());
@@ -253,7 +260,7 @@ function ManagementPanel({
   const canManage = capabilities?.canManageTemplates === true;
   const canCreate = capabilities?.canCreateSessions === true;
 
-  const content = (
+  const content = readErrors.capabilities ? <DataState size="compact" error title="Schedule configuration unavailable" message={readErrors.capabilities} onRetry={() => { setReadBusy(p => ({...p,capabilities:true})); setCapRetry(v => v + 1); }} retrying={readBusy.capabilities} /> : (
     <div className="schedule-management-inner">
       {/* Notifications / Alerts */}
       {error && (
@@ -305,7 +312,7 @@ function ManagementPanel({
               <i className="bi bi-arrow-up-circle fs-3 d-block mb-1 text-primary" />
               Please select a class above to manage recurring sessions and automatic scheduling.
             </div>
-          ) : (
+          ) : readErrors.templates ? <DataState size="compact" error title="Recurring sessions unavailable" message={readErrors.templates} onRetry={() => {setReadBusy(p => ({...p,templates:true})); setTemplateRetry(v => v + 1); }} retrying={readBusy.templates} /> : (
             <>
               {/* Class Header Banner */}
               <div className="p-3 bg-primary-subtle text-primary-emphasis rounded-3 border border-primary-subtle mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">

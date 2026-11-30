@@ -4,7 +4,7 @@ import { getLocalReadNotificationIds, learningDAL } from '../../../../DAL/learni
 import { learnerNotificationScope, loadLearnerNotificationPreview, type LearnerNotificationScope } from './learnerNotificationPreview';
 import { TopbarNotificationPopover } from './TopbarNotificationPopover';
 import { TopbarNotificationContent } from './TopbarNotificationContent';
-import { quickNotifications } from '../../../../BLL/services/notificationInbox';
+import { nextExpiry, quickNotifications } from '../../../../BLL/services/notificationInbox';
 
 type Preview = Awaited<ReturnType<typeof loadLearnerNotificationPreview>>;
 
@@ -34,6 +34,13 @@ function ScopedBell({ scope, role }: { scope: LearnerNotificationScope | null; r
     window.addEventListener('storage', storage);
     return () => { active = false; window.removeEventListener('notifications-updated', update); window.removeEventListener('focus', update); window.removeEventListener('storage', storage); };
   }, [scope, retry]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const expiry = nextExpiry(preview?.items ?? [], Date.now());
+    if (!Number.isFinite(expiry)) return;
+    const timer = setTimeout(() => tick(value => value + 1), Math.max(1, expiry - Date.now()));
+    return () => clearTimeout(timer);
+  });
   return <TopbarNotificationPopover unreadCount={error ? null : preview?.unreadCount ?? null}>{close =>
     <TopbarNotificationContent
       items={preview ? quickNotifications(preview.items) : null}
@@ -42,20 +49,10 @@ function ScopedBell({ scope, role }: { scope: LearnerNotificationScope | null; r
       retry={() => { setError(null); setRetry(value => value + 1); }}
       basePath={`/${role}/notifications`}
       close={close}
-      onItemClick={(item) => {
-        if (!scope) return;
-        void learningDAL.markNotificationRead(item.notificationId, scope.userId);
-        setPreview((prev) =>
-          prev
-            ? {
-                ...prev,
-                items: prev.items.map((n) =>
-                  n.notificationId === item.notificationId ? { ...n, isRead: true } : n
-                ),
-                unreadCount: Math.max(0, prev.unreadCount - (item.isRead ? 0 : 1)),
-              }
-            : prev
-        );
+      onItemClick={async (item) => {
+        if (!scope) throw new Error('Account context unavailable.');
+        try { await learningDAL.markNotificationRead(item.notificationId, scope.userId); }
+        finally { setRetry(value => value + 1); }
       }}
     />
   }</TopbarNotificationPopover>;

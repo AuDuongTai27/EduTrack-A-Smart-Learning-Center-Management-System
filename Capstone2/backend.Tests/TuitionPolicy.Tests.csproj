@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="ClassOperations/**/*.cs" />
     <Compile Remove="StudentEnrollment/**/*.cs" />
     <Compile Remove="TuitionIntegration/**/*.cs" />
     <Compile Remove="ScheduleRead/**/*.cs" />

@@ -147,3 +147,134 @@ Khi review cả file mới trong staged diff, `git diff --cached --check` nhận
 Kiểm tra byte staged còn phát hiện cơ chế đổi line ending của Git làm blob migration khác file đã duyệt dù working file không đổi. Đã thêm `.gitattributes` với `-text` **chỉ cho file migration đã duyệt**, rồi stage lại để blob Git giữ đúng byte gốc, gồm UTF-8 BOM và CRLF. Không sửa SQL; checkout trên hệ điều hành khác vẫn phải giữ SHA-256 `2f4f1371e913ed1e1224d3d4e7f2a163c0cd9885b4f25530482c5578fa117dd4`.
 
 Lần chạy lại trước commit trên snapshot staged sạch: đủ năm bước frontend đạt (82 test, 0 fail/skip), restore/build Release bằng SDK 8.0.427 và 18 assertion backend đạt. Thay đổi bổ sung sau snapshot này chỉ gồm `.gitattributes`, bảo toàn byte SQL và ghi nhận báo cáo; không thay mã ứng dụng hoặc cấu hình gate CI. GitHub Actions của commit cuối vẫn phải được kiểm chứng sau push.
+
+
+## PR #69 - CI compatibility corrections (2026-11-30)
+
+Starting branch Duy, clean tree, HEAD 04807c92395f77f80c388ab4b7084564d0a49214 (the merge is already committed). This task does not repeat integration or change production behavior. PR #69 is open and mergeable against main 5249418. GitHub Actions run: [46361624790](https://github.com/AuDuongTai27/EduTrack-A-Smart-Learning-Center-Management-System/actions/runs/46361624790).
+
+### Targeted changes
+
+- ScheduleManagement/Program.cs and Notifications/PropagationChecks.cs now supply new ConfigurationBuilder().Build() to LearnerDashboardService. These tests exercise schedule/notification behavior, not configured VNPay behavior; empty explicit configuration avoids loading developer secrets. No service constructor or production code was changed.
+- frontend/tests/notificationInbox.test.mjs registers the mismatched-role subscription cleanup with t.after before asserting. Its old-language assertion still fails, but now failure cannot bypass stop(), leak the polling interval and hang the entire unit-test worker. No assertion, gate or test was deleted, weakened, skipped or force-exited.
+
+### GitHub evidence and local commands
+
+Backend job 141657857771 failed at Build Schedule management policy checks: Program.cs(228,26), CS7036, missing IConfiguration. All earlier Backend steps passed; later Notification/compatibility steps were skipped by GitHub. The same constructor defect in Notifications would have prevented its subsequent build. The downloaded Backend log was inspected directly.
+
+Frontend job 141657858027 was still in progress at the latest inspection, with npm ci, lint and typecheck completed successfully, unit tests running and production build pending. A request for its log returned GitHub 404 BlobNotFound while it was running. **No completed remote Frontend result is claimed.** Local reproduction of the original npm test hung at the notification tests; it was interrupted with Ctrl-C only after the leak was identified, then rerun without force-exit after the cleanup fix.
+
+Local validation uses a fresh git archive plus the three targeted edits under ignored tmp/pr69-ci/checkout to avoid old nested obj files contaminating the root TuitionPolicy harness. All **21** workflow dotnet restore/build/run commands pass, including Release/no-restore/no-build options exactly as specified. Offline counts: TuitionPolicy 27, StudentEnrollment 26, TuitionIntegration 18, ScheduleRead 8, ScheduleManagement 27, Notifications 2, ScheduleCompatibility 13. No --mysql, host, migration or business database mode was run. The isolated/relational branches containing the updated constructors compile but were not executed in this CI-only task. Local .NET SDK is 10.0.301 targeting net8.0, whereas GitHub selects SDK 8; SDK-8 parity remains for the approved CI rerun. Restore emitted vulnerability-feed warnings in the restricted environment, without command failures.
+
+Frontend locked install passes. Typecheck/production build pass in the clean copy. oxlint respects the enclosing repository ignore rules and reports no files under the ignored tmp copy, so the exact lint command is rerun in the real workspace instead; its result is recorded below. The exact npm test command now terminates with exit 1: **254 tests, 213 pass, 41 fail**, rather than hanging. It remains a failing CI gate. The last integration acceptance recorded 249/210/39; the current committed HEAD includes additional tests and has two further failures in unifiedTeachingDashboard.test.mjs (TeachingAssistant actions and teaching notifications). They are listed explicitly below; this task does not conceal them as constructor failures or weaken expectations. Existing local-cache/confirmed-state, translated-text, rendering and module-execution failures remain. Vite also prints a test-server WebSocket-port warning; it does not prevent the corrected run from terminating.
+
+Full diagnostics are ignored under tmp/pr69-ci/: backend-commands.json, backend-results.json, backend-*.log, frontend-failures.json and checkout/frontend-*.log. No generated artifacts belong in commits.
+
+### Exact remaining local Frontend failures
+
+Paths are relative to Capstone2/frontend/.
+
+| Path | Failing test | Diagnostic |
+|---|---|---|
+| tests/adminStaffDashboard.test.mjs | session badges follow actual times and completion status, not row position | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/adminStaffDashboard.test.mjs | approval waiting and in review remain distinct while pending in the database | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/adminStaffDashboard.test.mjs | request type labels map known types to Vietnamese and provide graceful fallback | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/adminStaffDashboard.test.mjs | request content correctly extracts description and reason without losing details | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/adminStaffDashboard.test.mjs | reviewer info distinguishes pending review from completed approval with notes | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/centerManagerDashboard.test.mjs | the list shows at most five while the shared pending collection retains the full total | AssertionError [ERR_ASSERTION]: REQ-1 |
+| tests/classManagement.test.mjs | grade filtering and grouping use explicit IDs, include legacy rows, sort 2 before 10 and never infer names | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/classManagementApi.test.mjs | class GET rejects network errors, malformed lists and wrong detail identity | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/classManagementApi.test.mjs | a successful HTTP response with no saved class cannot become fake success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Phản hồi lớp học/. Input: |
+| tests/classManagementApi.test.mjs | grade catalogue uses the backend, sorts numerically and rejects malformed or duplicate IDs | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/classManagementApi.test.mjs | relationship lists are scoped by actual class ID and malformed data is never an empty success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/classStaff.test.mjs | candidate load failure or malformed users never becomes an empty success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/classStaff.test.mjs | invalid class or user IDs are rejected before sending a command | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /hợp lệ/. Input: |
+| tests/classStaff.test.mjs | HTTP success with an invented or mismatched assignment is never reported as saved | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chưa xác nhận/. Input: |
+| tests/classStaff.test.mjs | deactivation rejects bad IDs without sending and rejects failed or mismatched confirmations | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/gradeManagement.test.mjs | management reads real counts, including zero, and refuses missing or fabricated summaries | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /số lớp/. Input: |
+| tests/gradeManagement.test.mjs | grade commands send only the name and verify server-assigned immutable IDs | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /sai khối/. Input: |
+| tests/gradeManagement.test.mjs | duplicate/in-use errors remain errors and malformed success cannot delete a row in the UI | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chưa xác nhận/. Input: |
+| tests/learnerNotificationPreview.test.mjs | server read flags and per-account local reads both remove unread badge contributions | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/learnerNotificationPreview.test.mjs | zero unread with read history never backfills the Bell; local reads remove rows immediately | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/notificationCompose.test.mjs | notification labels preserve eight API types, five primary roles and legacy Parent display | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/notificationInbox.test.mjs | role mismatch, revoked identity and stale response after logout cannot expose old Inbox | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /vai trò/. Input: |
+| tests/scheduleManagement.test.mjs | capabilities use server roles and earliest future Monday; no client actor | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/scheduleManagement.test.mjs | template lists reject missing/overlapping timeline and wrong class instead of empty success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/scheduleManagement.test.mjs | cross-month proposed weekday finds an existing occurrence planned in preceding month | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/scheduleManagement.test.mjs | occurrence validation rejects malformed origin/week/source and duplicate keys | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không hợp lệ/. Input: |
+| tests/scheduleManagement.test.mjs | mismatched Confirm token, unapproved created rows and wrong template do not report success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /khác Preview/. Input: |
+| tests/scheduleManagement.test.mjs | 401/403/409 and ambiguous network failures never become saved occurrences | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Chưa xác định được kết quả lưu/. Input: |
+| tests/scheduleView.test.mjs | tests\scheduleView.test.mjs | Module execution failure |
+| tests/studentCenterEnrollment.test.mjs | history distinguishes active/completed/dropped and unknown status is not actionable | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/studentCenterEnrollment.test.mjs | server and ambiguous network errors never become enrollment success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Tải lại lớp/. Input: |
+| tests/studentEnrollment.test.mjs | enrollment, validation, transaction and network failures never become student success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /cùng yêu cầu/. Input: |
+| tests/studentEnrollment.test.mjs | invalid success response cannot close the form or create a fabricated student | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chưa xác nhận/. Input: |
+| tests/studentEnrollment.test.mjs | Edit Grade requires backend confirmation of the requested ID instead of UI-only success | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chưa xác nhận khối lớp/. Input: |
+| tests/studentManagement.test.mjs | legacy specialty is retained as a note without silently linking to a real grade | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/studentManagement.test.mjs | deleted or unknown grade IDs never become another grade with the same position/name | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /không còn hợp lệ.*999/. Input: |
+| tests/tuitionMetrics.test.mjs | Vietnam month boundaries are independent of UTC and browser timezone | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: |
+| tests/tuitionMetrics.test.mjs | an invalid paidAt cannot be silently omitted from monthly cash | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /ngày thu/. Input: |
+| tests/unifiedTeachingDashboard.test.mjs | Teacher keeps class actions, filtering, row limit and a single schedule arrow | AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: |
+| tests/unifiedTeachingDashboard.test.mjs | TeachingAssistant keeps class actions, filtering, row limit and a single schedule arrow | AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: |
+| tests/unifiedTeachingDashboard.test.mjs | Teaching notifications preserve unread content, sender, date, count and destination | AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: |
+
+These failures require separate targeted review; no application behavior or approved business rule was changed to satisfy outdated expectations. CI is not reported green. This correction must be reviewed and explicitly approved before commit/push; no remote workflow was rerun or edited.
+
+Final lint rerun in the actual workspace: npm run lint PASS (exit 0), existing warnings only; no ignore rule was changed. Focused notificationInbox run terminates normally: 8 tests, 7 pass / 1 unchanged language assertion fails. Final working tree contains only the two constructor-call fixes, the subscription-teardown test fix and this report; all four are left unstaged and uncommitted. git diff --check passes. GitHub Frontend completion is still pending at hand-off; CI is not green and no rerun was requested.
+
+
+## PR #69 - Complete Frontend CI recovery (2026-11-30)
+
+This section supersedes the prior 254/213/41 failure result. All 41 failures were reviewed within the bounded CI/test task. No production regression requiring an application change was confirmed. Existing constructor fixes and guaranteed notification-test cleanup are preserved. All changes remain limited to tests and this consolidated report.
+
+### Resolution matrix for the original 41 failures
+
+The exact original failing names are listed in the preceding section; this matrix accounts for every one of them.
+
+| Frontend test file | Original failures resolved | Review and correction |
+|---|---:|---|
+| adminStaffDashboard.test.mjs | 5 | English session/request/reviewer labels; Vietnamese user-entered descriptions remain unchanged. |
+| centerManagerDashboard.test.mjs | 1 | Removed request-code presentation stays absent; five-item limit, full eight-item source, title/type/requester/date/status/priority assertions retained. |
+| classManagement.test.mjs | 1 | English Unclassified label; ID grouping, numeric sort and legacy membership unchanged. |
+| classManagementApi.test.mjs | 4 | English validation/identity/response messages; every malformed payload, duplicate-ID and wrong-class rejection case retained. |
+| classStaff.test.mjs | 4 | English eligibility/ID/assignment confirmation errors; no-send and request/response identity checks retained. |
+| gradeManagement.test.mjs | 3 | English count/identity/deletion errors; immutability, confirmed-zero and business rejection assertions unchanged. |
+| learnerNotificationPreview.test.mjs | 2 | Backend read flags alone determine unread counts; stale local IDs cannot hide unread rows. Exact visible IDs and flags asserted. Legacy missing ReadAt behavior and exact five-minute timestamp test remain. |
+| notificationCompose.test.mjs | 1 | English type/role/audience/hint labels, retaining exact API key sets, linked-parent audience distinction and unknown-role semantics. |
+| notificationInbox.test.mjs | 1 | English role rejection text; existing unconditional t.after subscription cleanup preserved; all grace/timer/identity assertions retained. |
+| scheduleManagement.test.mjs | 6 | English malformed timeline/occurrence, confirmation mismatch and uncertain-write messages; added real 401 and 403 cases to the existing 400/409/500 matrix. |
+| scheduleView.test.mjs | 1 | Node native TypeScript import could not resolve the application extensionless auth import. Load actual modules through the existing Vite SSR test approach with cleanup and no watcher/WebSocket. All eight declared tests now execute instead of one module failure. English invalid-response text aligned. |
+| studentCenterEnrollment.test.mjs | 2 | English Active/Completed/Dropped and reconciliation errors; status action restrictions, history and unconfirmed mutation assertions retained. |
+| studentEnrollment.test.mjs | 3 | English same-request retry and server-confirmed grade/result errors; request identity and atomic contract assertions unchanged. |
+| studentManagement.test.mjs | 2 | English grade labels plus intentionally removed legacy note (teammate commit f7b282e). Assert note absence, unchanged specialty and no inferred grade rather than restoring removed functionality. |
+| tuitionMetrics.test.mjs | 2 | English month and invalid payment-date messages; timezone boundary calculations and unavailable-versus-zero assertions unchanged. |
+| unifiedTeachingDashboard.test.mjs | 3 | Teacher and TA preserve all six scrollable session cards including completed sessions, instead of obsolete three-row truncation. Attendance/class links, empty state and single schedule arrow retained. Semantic notification recovery is asserted by safe copy, action, polite announcement and hidden stale content instead of raw error echo. |
+
+No test declarations were removed: the sixteen affected Frontend test files still contain 133 declarations before and after. The suite count increases from 254 (including one failed module entry) to **261 actual passing tests** because all eight scheduleView tests can now run. No skip, only, continue-on-error, force-exit or CI workflow/package-script change was introduced. Regex error assertions retain their rejection semantics in English; malformed/unauthorized inputs were not changed into valid inputs to make them pass.
+
+The two additional unifiedTeachingDashboard failures were verified as stale TA row-limit and notification raw-error expectations, consistent with the already failing Teacher row-limit case. Current source deliberately uses a full scroll area to retain completed sessions; the new assertions require all six cards. KAN-120 intentionally sanitizes error details and provides contextual recovery; the test now checks that full contract. The removed request code and legacy specialty note match incoming teammate changes and were not reintroduced.
+
+### Exact CI command results
+
+| Check | Result |
+|---|---|
+| npm ci | PASS in isolated checkout |
+| npm run lint | PASS |
+| npm run typecheck | PASS |
+| npm test | PASS: **261 tests, 261 pass, 0 fail, 0 skipped**; normal exit, no force-exit |
+| npm run build | PASS |
+| All 21 workflow Backend restore/build/run commands | PASS, existing Release/no-restore/no-build options retained |
+| Backend offline assertions | TuitionPolicy 27; StudentEnrollment 26; TuitionIntegration 18; ScheduleRead 8; ScheduleManagement 27; Notifications 2; ScheduleCompatibility 13 |
+| git diff --check | PASS |
+
+Exact Frontend commands were executed sequentially in an isolated archived checkout overlaid with the targeted edits. An independent temporary Git root lets oxlint use that checkout's ignore boundary rather than the parent repository's tmp exclusion. No commit or remote was created there. Node is v24.19.0 (workflow requests Node 24). The workspace install first encountered a Windows EPERM lock on an existing Rolldown native module; no existing process was stopped. Dependency files affected by that interrupted install were restored from the successful locked install, preserving identical locked native files. The workspace npm test also passes 261/261. The clean-checkout full command sequence is the final evidence.
+
+Backend CI commands ran against the clean source archive plus the two constructor fixes, never against the business database. Local SDK 10.0.301 targets net8.0; GitHub's SDK-8 selection/environment setup is not reproduced locally because SDK 8 is not installed here. This remains an environment-parity limitation, not a claimed completed remote check. No entity, migration, production service, frontend source, dependency manifest/lockfile or workflow file was modified.
+
+### Completed remote run and remaining gates
+
+PR #69's original Frontend job 141657858027 is now completed with conclusion **cancelled**. Its downloaded log shows the unit runner reaching the role-mismatch failure at 05:45:02 UTC and remaining alive until cancellation at 05:59:57 UTC, consistent with the subscription cleanup defect. Backend job 141657857771 remains failed on the original ScheduleManagement CS7036. Neither remote result incorporates these uncommitted corrections; GitHub is not claimed green.
+
+No remaining local test failure or production-code blocker was identified in this bounded CI recovery. An approved commit/push and GitHub SDK-8/Linux rerun are still required to verify remote green checks. No commit, push, workflow rerun, PR mutation, merge, KAN-109 work, durable idempotency architecture, schema change or database mutation was performed. Previously documented academic idempotency limitations remain deferred and are not waived by passing CI.
+
+Evidence (all ignored): tmp/pr69-ci/checkout/recovery-install.log, recovery-lint.log, recovery-typecheck.log, recovery-test.log, recovery-build.log; tmp/pr69-ci/backend-results.json and backend-0.log through backend-20.log; workspace recovery-workspace-final.log; prior failure inventory frontend-failures.json. All pre-existing CI fixes and documentation remain included, unstaged and uncommitted for owner review.

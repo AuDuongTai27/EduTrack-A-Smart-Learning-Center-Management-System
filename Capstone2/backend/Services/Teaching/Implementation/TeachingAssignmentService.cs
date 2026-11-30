@@ -549,6 +549,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
         public async Task<TeachingSubmissionItemDto> GradeSubmissionAsync(int assignmentId, int submissionId, GradeTeachingSubmissionRequestDto request)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await _context.Submissions.FromSqlInterpolated($"SELECT * FROM submissions WHERE submission_id={submissionId} AND assignment_id={assignmentId} FOR UPDATE").LoadAsync();
+
             var sub = await _context.Submissions
                 .Include(s => s.Student)
                 .Include(s => s.Grader)
@@ -562,6 +565,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 throw new KeyNotFoundException($"Không tìm thấy bài nộp ID = {submissionId} của bài tập ID = {assignmentId}.");
             }
 
+            var changed = sub.Status != "graded" || sub.Score != request.Score || sub.Feedback != request.Feedback?.Trim() || sub.GradedBy != (request.GradedBy > 0 ? request.GradedBy : 3);
             sub.Score = request.Score;
             sub.Feedback = request.Feedback?.Trim();
             sub.GradedBy = request.GradedBy > 0 ? request.GradedBy : 3;
@@ -579,7 +583,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 ? $" Comment: {sub.Feedback}"
                 : string.Empty;
 
-            await TeachingLearnerNotificationHelper.NotifyStudentAndParentsAsync(
+            if (changed) await TeachingLearnerNotificationHelper.NotifyStudentAndParentsAsync(
                 _context,
                 sub.StudentId,
                 sub.Assignment?.ClassId ?? 0,
@@ -588,6 +592,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 $"Assignment Graded: {assignmentTitle}",
                 $"Submission for \"{assignmentTitle}\" ({className}) has been graded by {graderName}. Score: {scoreText}.{commentPart}");
 
+            await transaction.CommitAsync();
             return new TeachingSubmissionItemDto
             {
                 SubmissionId = sub.SubmissionId,

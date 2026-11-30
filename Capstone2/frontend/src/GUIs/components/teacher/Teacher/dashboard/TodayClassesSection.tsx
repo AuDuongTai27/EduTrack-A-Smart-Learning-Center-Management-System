@@ -1,3 +1,4 @@
+import { DataState } from '../../../Common/DataState';
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 
@@ -104,7 +105,7 @@ export function TodayClassesSection({
 
       <div className="card-body dashboard-card-body p-3">
         {displayClasses.length === 0 ? (
-          <div className="teaching-calendar-empty"><i className="bi bi-calendar2-check" aria-hidden="true" /><p className="text-muted text-center my-3">No classes scheduled for today.</p></div>
+          <div className="teaching-calendar-empty"><DataState context="classes" size="section" message="No classes scheduled for today." /></div>
         ) : (
           <div ref={listRef} className="today-classes-scroll d-flex flex-column gap-3">
             {displayClasses.map(({ cls, resolvedStatus }, idx) => {

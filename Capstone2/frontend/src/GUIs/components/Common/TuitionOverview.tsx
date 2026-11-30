@@ -1,3 +1,4 @@
+import { DataState } from './DataState';
 import KpiCard from "./KpiCard";
 
 interface TuitionOverviewProps {
@@ -29,7 +30,7 @@ export default function TuitionOverview({
 
   return (
     <>
-      {collectionError && <div className="alert alert-warning mb-3" role="alert">Collected: {collectionError}</div>}
+      {collectionError && <DataState size="compact" error message={collectionError} title="Collected amount unavailable" description="Some payment information could not be verified. Collection totals remain unavailable." />}
       <div className="row g-3 mb-4 tuition-kpis">
         {items.map(item => (
           <div className="col-xl-3 col-md-6" key={item.title}>

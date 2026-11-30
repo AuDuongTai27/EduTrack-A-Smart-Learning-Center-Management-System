@@ -1,3 +1,7 @@
+import { failureResourceKeys } from '../../../components/Common/dataStateModel';
+import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
+import { useReadQuery } from '../../../hooks/useReadQuery';
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -30,14 +34,16 @@ function receiptDateLabel(paidAt: string) {
 
 export default function TuitionManagementPage({ role }: { role: "center-manager" | "admin-staff" }) {
   const roleLabel = role === "center-manager" ? "Center Manager" : "Admin Staff";
-  const [lookupRevision, setLookupRevision] = useState(0);
   const [editError, setEditError] = useState<string | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [externalVerified, setExternalVerified] = useState(false);
-  const { rows: tuitions, payments, now, collectionLabel, invoiceReady, paymentReady, balanceReady, loading, error: paymentDataWarning, refresh, upsertInvoice } = useTuitionData();
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const [classes, setClasses] = useState<ClassDto[]>([]);
-  const [parentLinks, setParentLinks] = useState<ParentStudentDto[]>([]);
+  const { rows: tuitions, invoices, payments, now, collectionLabel, invoiceReady, paymentReady, balanceReady, loading, error: paymentDataWarning, refresh, retryFailed, upsertInvoice } = useTuitionData();
+  const classLookup = useReadQuery(async () => { const result = await classDAL.getAllClasses(); if (!Array.isArray(result.data)) throw new Error('Invalid class list.'); return result.data; });
+  const parentLookup = useReadQuery(async () => { const result = await parentStudentDAL.getAllLinks(); if (!Array.isArray(result.data)) throw new Error('Invalid parent reference list.'); return result.data; });
+  const classes = classLookup.data ?? [];
+  const parentLinks = parentLookup.data ?? [];
+  const lookupError = classLookup.error;
+  const retryReferences = (only?: string[]) => Promise.all(Object.entries({classes:classLookup,parents:parentLookup}).filter(([key, query]) => query.error && (!only || only.includes(key))).map(([, query]) => query.reload()));
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -90,22 +96,13 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
   const editAllowed = !!currentEdit && actionsFor(currentEdit).canEdit;
 
   useEffect(() => {
-    let active = true;
-    classDAL.getAllClasses().then(classRes => {
-      if (active) {
-        setClasses(classRes.data); setLookupError(null);
-        setSelectedClass(previous => previous === "All" || classRes.data.some(c => String(c.classId) === previous) ? previous : "All");
-      }
-    }).catch(cause => { if (active) setLookupError(cause instanceof Error ? cause.message : "Failed to load classes."); });
-    parentStudentDAL.getAllLinks().then(linksRes => {
-      if (active && Array.isArray(linksRes.data)) {
-        setParentLinks(linksRes.data);
-      }
-    }).catch(() => {});
-    const focus = () => setLookupRevision(value => value + 1);
-    window.addEventListener("focus", focus);
-    return () => { active = false; window.removeEventListener("focus", focus); };
-  }, [lookupRevision]);
+    if (classLookup.data) setSelectedClass(previous => previous === 'All' || classLookup.data!.some(c => String(c.classId) === previous) ? previous : 'All');
+  }, [classLookup.data]);
+  useEffect(() => {
+    const focus = () => { void classLookup.reload(); void parentLookup.reload(); };
+    window.addEventListener('focus', focus);
+    return () => window.removeEventListener('focus', focus);
+  }, [classLookup.reload, parentLookup.reload]);
 
   const handleUpdateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,7 +249,7 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
   }, [tuitions, classes, searchTerm, selectedClass, selectedStatus, selectedSort]);
 
   const metrics = useMemo(() => balanceReady ? calculateTuitionMetrics(filteredTuitions, payments.data!, now) : null, [filteredTuitions, payments.data, balanceReady, now]);
-  const invoiceScopeReady = invoiceReady && (selectedStatus === "All" || paymentReady) && !lookupError;
+  const invoiceScopeReady = invoiceReady && (selectedStatus === "All" || paymentReady) && (selectedClass === "All" || !lookupError);
 
   const studentParentsMap = useMemo(() => {
     const map = new Map<number, string[]>();
@@ -291,6 +288,7 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
     }
   };
 
+  if (invoices.error) return <><PageHeader title="Tuition Management" breadcrumbItems={[{label: roleLabel, path: `/${role}`}, {label: 'Tuition Management'}]} /><DataState size="page" error context="tuition" message={invoices.error} onRetry={() => retryFailed(failureResourceKeys([{key:'invoices',error:invoices.error},{key:'payments',error:payments.error}], 'invoices'))} retrying={invoices.loading || payments.loading} /></>;
   return (
     <>
       {/* Breadcrumb and Quick Access */}
@@ -304,6 +302,7 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
           <button
             type="button"
             className="btn btn-primary d-flex align-items-center shadow-sm"
+            disabled={!!lookupError || classLookup.loading}
             onClick={() => {
               setShowGenerateModal(true);
             }}
@@ -331,13 +330,8 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
         </div>
       )}
 
-      {lookupError && <div className="alert alert-warning mb-3" role="alert">{lookupError} <button type="button" className="btn btn-link" onClick={() => setLookupRevision(v => v + 1)}>Reload Classes</button></div>}
-      {paymentDataWarning && (
-        <div className="alert alert-warning" role="alert">
-          <i className="bi bi-exclamation-triangle me-2" />
-          {paymentDataWarning}
-        </div>
-      )}
+      <ReadFailureNotice failures={[{key:'classes',error:lookupError},{key:'parents',error:parentLookup.error}]} title="Tuition reference information unavailable" description="Some class filters or parent information couldn't be loaded." onRetry={retryReferences} retrying={classLookup.loading || parentLookup.loading} />
+      <ReadFailureNotice failures={[{key:'payments',error:payments.error}]} title="Payment information unavailable" description="Invoices are available. Payment balances and collection statistics couldn't be verified." onRetry={retryFailed} retrying={payments.loading} />
 
       <TuitionOverview
         totalDue={invoiceScopeReady ? invoiceTotal(filteredTuitions) : null}
@@ -376,14 +370,14 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
             <div className="col-xl-3 col-lg-3 col-md-6 col-12">
               <select
                 className="form-select"
-                aria-label="Filter by Class"
+                aria-label="Filter by Class" disabled={!!lookupError || classLookup.loading}
                 value={selectedClass}
                 onChange={(e) => {
                   setSelectedClass(e.target.value);
                   setCurrentPage(1);
                 }}
               >
-                <option value="All">All Classes ({classes.length})</option>
+                <option value="All">{lookupError ? 'Class information unavailable' : `All Classes (${classes.length})`}</option>
                 {classes.map((cls) => (
                   <option key={cls.classId} value={String(cls.classId)}>
                     {cls.className}
@@ -396,7 +390,7 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
             <div className="col-xl-3 col-lg-3 col-md-6 col-12">
               <select
                 className="form-select"
-                aria-label="Filter by Tuition Status"
+                aria-label="Filter by Tuition Status" disabled={!paymentReady}
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value);
@@ -992,9 +986,9 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
                         </div>
                       </div>
                     </div>
-                    {detailError && <div role="alert" className="alert alert-danger">{detailError} Paid/remaining amount not verified; close and reload to reconcile.</div>}
+                    {detailError && <DataState size="compact" error message={detailError} title="Payment history unavailable" description="Paid and remaining amounts could not be verified. Close and reopen these details to try again." />}
                     <h6>Payment History</h6>
-                    {detailPayments == null ? <p className="text-muted">Could not load payment history.</p> : detailPayments.length === 0 ? <p>No payment records found.</p> : <ul className="list-group" data-testid="invoice-payment-history">{detailPayments.map(payment => <li key={payment.paymentId} className="list-group-item small">
+                    {detailPayments == null ? !detailError && <p role="status" className="text-muted">Loading payment history...</p> : detailPayments.length === 0 ? <DataState context="tuition" size="section" message="No payment records found." /> : <ul className="list-group" data-testid="invoice-payment-history">{detailPayments.map(payment => <li key={payment.paymentId} className="list-group-item small">
                       <strong>{formatVND(payment.amount)}</strong> · {payment.paymentMethod} · {receiptDateLabel(payment.paidAt)}
                       {payment.transactionCode && <div>Transaction Code: {payment.transactionCode}</div>}{payment.additionalChargeNote && <div>Surcharge: {formatVND(payment.additionalChargeAmount)} — {payment.additionalChargeNote}</div>}
                     </li>)}</ul>}

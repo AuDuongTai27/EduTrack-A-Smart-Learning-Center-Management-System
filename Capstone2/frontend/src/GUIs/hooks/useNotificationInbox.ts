@@ -26,6 +26,6 @@ export function useNotificationInbox() {
     }
   }, [key]);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  return { ...state, store, basePath: `/${prefix}/notifications`, role,
+  return { ...state, store, identityKey: key, basePath: `/${prefix}/notifications`, role,
     manager: role === 'center_manager' || role === 'admin_staff' };
 }

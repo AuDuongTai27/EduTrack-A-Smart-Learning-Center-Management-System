@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import { TopbarNotificationPopover } from './TopbarNotificationPopover';
 import { TopbarNotificationContent } from './TopbarNotificationContent';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,10 +18,10 @@ function TypeIcon({ type }: { type: string }) {
     : 'M3 10v4h4l12 5V5L7 10zM7 14l2 7h4';
   return <svg className="ntf-type-icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d={path} /></svg>;
 }
-function QuickList({ close, dashboard = false, showViewAll = true }: { close?: () => void; dashboard?: boolean; showViewAll?: boolean }) {
+function QuickList({ close, dashboard = false, showViewAll = true, compactErrors = false }: { close?: () => void; dashboard?: boolean; showViewAll?: boolean; compactErrors?: boolean }) {
   const { data, quick, error, loading, store, basePath } = useNotificationInbox();
   return <>
-    {error ? <div role="alert" className="p-3 text-danger">{error} <button type="button" className="btn btn-sm btn-outline-secondary" onClick={store.refresh}>Retry</button></div>
+    {error ? <DataState size={compactErrors ? "compact" : "section"} error context="notifications" message={error} onRetry={store.refresh} retrying={loading} />
       : !data && loading ? <p role="status" className="p-3">Loading notifications...</p>
       : quick.length ? <ul className="ntf-quick-list">{quick.map(n => <li key={n.notificationId}>
         <Link to={`${basePath}?notificationId=${n.notificationId}`} onClick={close} className={`ntf-item ${!n.isRead ? 'ntf-unread' : ''}`}>
@@ -33,20 +34,21 @@ function QuickList({ close, dashboard = false, showViewAll = true }: { close?: (
     {showViewAll && <Link className="ntf-view-all" to={basePath} onClick={close}>View All</Link>}
   </>;
 }
-export function DashboardNotificationsCard({ viewAllInHeader = false }: { viewAllInHeader?: boolean }) {
+export function DashboardNotificationsCard({ viewAllInHeader = false, compactErrors = false }: { viewAllInHeader?: boolean; compactErrors?: boolean }) {
   const { data, basePath } = useNotificationInbox();
   return <section className="ntf-scope card dashboard-card border-0 shadow-sm ntf-dashboard" aria-label="Recent notifications">
     <div className="ntf-heading"><h5>{viewAllInHeader && <svg className="cm-panel-icon" aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>}Recent Notifications</h5>
       {viewAllInHeader ? <div className="cm-panel-actions"><span aria-label="Unread notifications count">{data ? data.unreadCount : '—'}</span><Link className="cm-panel-view-all academy-dashboard-link" to={basePath}>View All <i className="bi bi-arrow-right" aria-hidden="true" /></Link></div>
         : <span aria-label="Unread notifications count">{data ? data.unreadCount : '—'}</span>}
     </div>
-    <QuickList dashboard showViewAll={!viewAllInHeader} />
+    <QuickList dashboard showViewAll={!viewAllInHeader} compactErrors={compactErrors} />
   </section>;
 }
 export function NotificationBellDropdown() {
-  const { data, quick, error, loading, store, basePath } = useNotificationInbox();
+  const { data, quick, error, loading, store, basePath, identityKey } = useNotificationInbox();
   return <TopbarNotificationPopover unreadCount={error ? null : data?.unreadCount ?? null}>{close =>
     <TopbarNotificationContent
+      key={identityKey}
       items={data ? quick : null}
       loading={loading}
       error={error}
@@ -55,14 +57,14 @@ export function NotificationBellDropdown() {
       close={close}
       onItemClick={(item) => {
         if (!item.isRead) {
-          void store.mutate('read', item.notificationId);
+          return store.mutate('read', item.notificationId).then(() => undefined).catch(async (cause) => { await store.refresh(); throw cause; });
         }
       }}
     />
   }</TopbarNotificationPopover>;
 }
 export function AdminAccountDropdown({ centerManager = false, adminStaff = false }: { centerManager?: boolean; adminStaff?: boolean }) {
-  const { user: identity, error, loading } = useSelectedUser();
+  const { user: identity, error, loading, reload } = useSelectedUser();
   const navigate = useNavigate();
   const effectiveRoles = identity?.roles?.length ? identity.roles : getAuthUser()?.roles;
   const workspaces = getStaffWorkspaces(effectiveRoles);
@@ -73,6 +75,7 @@ export function AdminAccountDropdown({ centerManager = false, adminStaff = false
 
   return (
     <TopbarAccountMenu
+      recovery={error ? <DataState size="compact" error message={error} onRetry={reload} /> : undefined}
       roleLabel={roleLabel}
       displayName={displayName}
       avatarUrl={identity?.avatarUrl}
@@ -98,4 +101,5 @@ export function AdminAccountDropdown({ centerManager = false, adminStaff = false
       chevronClassName="bi bi-chevron-down text-muted flex-shrink-0"
     />
   );
+
 }

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { addScheduleDays, calendarHours, dateOnly, emptyScheduleFilters, filterSchedule, mondayOf, placeDaySessions,
-  scheduleStatus, sortSchedule, vietnamClock } from '../src/BLL/services/scheduleViewService.ts';
-import { createScheduleSessionApi } from '../src/api/scheduleSessionApi.ts';
+import test, { after } from 'node:test';
+import { createServer } from 'vite';
+const vite = await createServer({configFile:false,server:{middlewareMode:true,watch:null,ws:false},appType:'custom'});
+after(()=>vite.close());
+const { addScheduleDays, calendarHours, dateOnly, emptyScheduleFilters, filterSchedule, mondayOf, placeDaySessions,
+  scheduleStatus, sortSchedule, vietnamClock } = await vite.ssrLoadModule('/src/BLL/services/scheduleViewService.ts');
+const { createScheduleSessionApi } = await vite.ssrLoadModule('/src/api/scheduleSessionApi.ts');
 
 const row = (patch = {}) => ({sessionId: 1, classId: 100, className: 'Toán 7A', scheduleId: null, subjectId: 30,
   subjectName: 'Toán', sessionDate: '2026-12-28', startTime: '18:00:00', endTime: '20:00:00', room: null,
@@ -68,7 +71,7 @@ test('empty API remains empty; no identity parameters are sent; transport/auth/i
     await assert.rejects(api.getWeek('2026-12-28', '2027-01-04'), /offline/);
     for (const data of [{success: true, data: []}, [row({sessionDate: '2026-02-30'})], [row(), row()], [row({teachers: null})]]) {
       globalThis.fetch = async () => new Response(JSON.stringify(data));
-      await assert.rejects(api.getWeek('2026-12-28', '2027-01-04'), /không hợp lệ/);
+      await assert.rejects(api.getWeek('2026-12-28', '2027-01-04'), /invalid/i);
     }
     globalThis.fetch = async () => new Response(JSON.stringify([row()]));
     assert.equal((await api.getWeek('2026-12-28', '2027-01-04'))[0].room, null);

@@ -1,3 +1,4 @@
+import { DataState, dataError } from '../../components/Common/DataState';
 import React, { useState, useEffect } from 'react';
 import '../../../assets/css/student-academy.css';
 import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
@@ -9,6 +10,9 @@ import { learningDAL, DEFAULT_STUDENT_ID } from '../../../DAL/learningDAL';
 import type { EnrolledClassItem } from '../../components/student/classes/classesData';
 
 export function StudentDashboardPage() {
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryVersion, setRetryVersion] = useState(0);
+
   const [studentName, setStudentName] = useState<string>('');
   const [avatarInitials, setAvatarInitials] = useState<string>('HS');
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(null);
@@ -23,6 +27,7 @@ export function StudentDashboardPage() {
     async function loadDashboard() {
       try {
         setLoading(true);
+      setLoadError(null);
         const dashboardData = await learningDAL.getStudentDashboard(DEFAULT_STUDENT_ID);
 
         if (isMounted && dashboardData) {
@@ -34,6 +39,7 @@ export function StudentDashboardPage() {
           setClasses(dashboardData.classes);
         }
       } catch (err) {
+        if (isMounted) setLoadError(dataError(err));
         console.warn('Lỗi khi tải dữ liệu Dashboard học sinh:', err);
       } finally {
         if (isMounted) {
@@ -47,7 +53,9 @@ export function StudentDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryVersion]);
+
+  if (loadError) return <main className="main-content et-student-academy"><div className="content-container"><StudentPageHeader title="Dashboard" /><DataState context="dashboard" size="page" title={loadError === 'Unable to load this information. Please try again.' ? "Couldn't load your dashboard" : undefined} error message={loadError} onRetry={() => { setLoadError(null); setRetryVersion(v => v + 1); }} /></div></main>;
 
   if (loading) {
     return (

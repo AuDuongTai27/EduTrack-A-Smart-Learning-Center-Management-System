@@ -1,6 +1,5 @@
 import React from 'react';
 import type { EnrolledClassItem } from '../classes/classesData';
-import { MOCK_ENROLLED_CLASSES } from '../classes/classesData';
 import { ClassItem } from '../common/ClassItem';
 import { DashboardClassesCarousel } from './DashboardClassesCarousel';
 import { DashboardClassesHeader } from './DashboardClassesHeader';
@@ -11,7 +10,7 @@ export interface DashboardClassesSectionProps {
 }
 
 export function DashboardClassesSection({
-  classes = MOCK_ENROLLED_CLASSES,
+  classes = [],
   loading = false,
 }: DashboardClassesSectionProps) {
   if (loading) {

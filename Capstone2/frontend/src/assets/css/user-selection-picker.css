@@ -1,0 +1,31 @@
+.user-selection-picker { min-width: 0; }
+.usp-search { margin-bottom: 12px; }
+/* Keep one ring instead of also drawing the brand's important focus outline. */
+.edu-modal .user-selection-picker .usp-search:is(:focus, :focus-visible) { outline:none !important; border-color:var(--edu-modal-primary, #078444); box-shadow:0 0 0 3px rgb(7 132 68 / 15%); }
+.usp-results { max-height: min(360px, 40dvh); min-height: 100px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scrollbar-gutter: stable; }
+.usp-row { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 12px; border: 1px solid #dcebe3; border-radius: 10px; background: #fff; cursor: pointer; transition: background-color .15s, border-color .15s; overflow-wrap: anywhere; }
+.usp-row:not(.is-disabled):hover { background: #f3fbf7; border-color: #b4d8c5; }
+.usp-row.is-selected { background: #eaf8f1; border-color: #70b894; }
+.usp-row.is-selected:not(.is-disabled):hover { background: #def3e8; }
+.usp-row input { accent-color: #078444; flex: 0 0 18px; width: 18px; height: 18px; margin: 0; }
+.usp-row input { appearance: none; border: 1px solid #8a9f94; border-radius: 4px; background: white; }
+.usp-row input[type='radio'] { border-radius: 50%; }
+.usp-row input:checked { background-color: #078444; border-color: #078444; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4 9 3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.usp-row input[type='radio']:checked { background-image: radial-gradient(circle, white 0 3px, transparent 3.5px); }
+.usp-row input:disabled { border-color: #c3d1ca; background-color: #edf2ef; }
+.usp-row input:checked:disabled { background-color: #82aa96; }
+.edu-modal .usp-row input:focus-visible { outline: none !important; }
+.usp-row:has(input:focus-visible) { outline: 3px solid #57a981; outline-offset: 1px; box-shadow: 0 0 0 5px #eaf8f1; }
+.usp-row.is-disabled { color: #64748b; background: #f7f9f8; cursor: default; }
+.usp-row.is-disabled .initials-avatar { opacity: .6; }
+.usp-copy { min-width: 0; flex: 1; color: #142238; }
+.usp-copy strong { display: block; font-size: 14px; font-weight: 600; }
+.usp-copy small { display: block; color: #64748b; font-size: 12px; margin-top: 3px; }
+.usp-copy .usp-reason { color: #765b38; }
+.usp-count, .usp-message { color: #64748b; font-size: 13px; margin: 10px 0 0; }
+.user-selection-modal .modal-dialog { width: min(740px, calc(100% - 24px)); max-width: 740px; margin-inline: auto; }
+.usp-class-summary { padding: 12px 14px; margin-bottom: 16px; border: 1px solid #dcebe3; border-radius: 10px; background: #f8fcfa; overflow-wrap: anywhere; }
+.usp-class-summary strong, .usp-class-summary small { display: block; }
+.usp-class-summary small { color: #64748b; margin-top: 4px; }
+@media (max-width: 575px) { .user-selection-modal .modal-dialog { width: 100%; } .usp-row { gap: 9px; padding: 10px; } .usp-results { max-height: min(320px, 38dvh); } }
+@media (prefers-reduced-motion: reduce) { .usp-row { transition: none; } }

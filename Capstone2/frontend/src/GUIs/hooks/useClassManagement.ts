@@ -1,12 +1,10 @@
+import { useReadQuery, useReadRecovery } from './useReadQuery';
 import { useCallback, useEffect, useState } from "react";
 import classDAL from "../../DAL/classDAL";
 import subjectDAL from "../../DAL/subjectDAL";
 import { classManagementApi } from "../../api/classManagementApi";
 import { classError } from "../../BLL/services/classManagementService";
 import type { ClassQuery, ClassDetailData } from "../../BLL/models/ClassManagement";
-import type { ClassDto } from "../../BLL/models/ClassDto";
-import type { SubjectDto } from "../../BLL/models/SubjectDto";
-import type { GradeDto } from "../../BLL/models/GradeDto";
 import { gradeApi } from "../../api/gradeApi";
 
 const initial = <T>(): ClassQuery<T> => ({data: null, loading: true, error: null});
@@ -15,30 +13,24 @@ async function read<T>(request: () => Promise<T>): Promise<ClassQuery<T>> {
   catch (cause) { return {data: null, loading: false, error: classError(cause)}; }
 }
 export function useClassManagement() {
-  const [classes, setClasses] = useState<ClassQuery<ClassDto[]>>(initial);
-  const [subjects, setSubjects] = useState<ClassQuery<SubjectDto[]>>(initial);
-  const [grades, setGrades] = useState<ClassQuery<GradeDto[]>>(initial);
-  const [revision, setRevision] = useState(0);
-  const refresh = useCallback(() => setRevision(value => value + 1), []);
-  useEffect(() => {
-    let active = true;
-    setClasses(initial()); setSubjects(initial()); setGrades(initial());
-    void read(() => gradeApi.getAll()).then(result => {if (active) setGrades(result);});
-    void read(async () => (await classDAL.getAllClasses()).data).then(result => {if (active) setClasses(result);});
-    void read(async () => {
-      const result = await subjectDAL.getAllSubjects();
-      if (!Array.isArray(result.data)) throw new Error("Invalid subject list.");
-      return result.data;
-    }).then(result => {if (active) setSubjects(result);});
-    return () => {active = false;};
-  }, [revision]);
-  return {classes, subjects, grades, refresh};
+  const classes = useReadQuery(async () => (await classDAL.getAllClasses()).data);
+  const subjects = useReadQuery(async () => {
+    const result = await subjectDAL.getAllSubjects();
+    if (!Array.isArray(result.data)) throw new Error('Invalid subject list.');
+    return result.data;
+  });
+  const grades = useReadQuery(() => gradeApi.getAll());
+  const reloadClasses = classes.reload, reloadSubjects = subjects.reload, reloadGrades = grades.reload;
+  const refresh = useCallback(() => Promise.all([reloadClasses(), reloadSubjects(), reloadGrades()]), [reloadClasses, reloadSubjects, reloadGrades]);
+  const retryFailed = (only?: string[]) => Promise.all(Object.entries({classes, subjects, grades}).filter(([key, query]) => query.error && (!only || only.includes(key))).map(([, query]) => query.reload()));
+  return { classes, subjects, grades, refresh, retryFailed };
 }
 
 type DetailState = {[K in keyof ClassDetailData]: ClassQuery<ClassDetailData[K]>};
 const detailInitial = (): DetailState => ({overview: initial(), students: initial(), teachers: initial(),
   assistants: initial(), schedules: initial(), sessions: initial()});
 export function useClassDetails(classId: number) {
+  const recover = useReadRecovery(String(classId));
   const [state, setState] = useState<{id: number; sections: DetailState}>(() => ({id: classId, sections: detailInitial()}));
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
@@ -62,5 +54,8 @@ export function useClassDetails(classId: number) {
     });
     return () => {active = false;};
   }, [classId, revision]);
-  return {sections: Object.is(state.id, classId) ? state.sections : detailInitial(), refresh};
+  const retryRelation = (kind: 'students' | 'teachers' | 'assistants' | 'schedules' | 'sessions') => recover(kind, () => classManagementApi.getRelation(kind, classId), data => {
+    setState(previous => previous.id === classId ? {...previous,sections:{...previous.sections,[kind]:{data,error:null,loading:false}}} : previous);
+  }, cause => { setState(previous => previous.id === classId ? {...previous,sections:{...previous.sections,[kind]:{...previous.sections[kind],error:classError(cause),loading:false}}} : previous); });
+  return {sections: Object.is(state.id, classId) ? state.sections : detailInitial(), refresh, retryRelation};
 }

@@ -6,6 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { getManagerPendingRequests } from '../src/BLL/services/centerManagerDashboardService.ts';
+import { dataStateModule } from './helpers/dataStateModules.mjs';
 
 const request = (id, overrides = {}) => ({ requestId: id, requestCode: `REQ-${id}`, title: `Request ${id}`, requestType: 'class_transfer', requestedBy: 42, requesterName: 'Staff Member', requesterRole: 'admin_staff', priority: 'medium', status: 'pending', createdAt: '2026-11-18T08:00:00', ...overrides });
 
@@ -38,6 +39,7 @@ for (const specifier of ['react/jsx-runtime', 'react-router-dom']) {
   for (const quote of ['"', "'"]) compiled = compiled.replaceAll(`${quote}${specifier}${quote}`, JSON.stringify(import.meta.resolve(specifier)));
 }
 compiled = compiled.replace("'../../../../BLL/services/centerManagerDashboardService'", JSON.stringify(new URL('../src/BLL/services/centerManagerDashboardService.ts', import.meta.url).href));
+compiled = compiled.replace(/['"]\.\.\/\.\.\/Common\/DataState['"]/g, JSON.stringify(dataStateModule()));
 // Vite resolves decorative SVG imports; the Node rendering harness uses their local URLs.
 compiled = compiled.replace(/import (\w+) from ['"]([^'"]+\.svg)['"];?/g,
   (_, binding, specifier) => `const ${binding} = ${JSON.stringify(new URL(specifier, componentUrl).href)};`);
@@ -49,8 +51,8 @@ test('loading, empty and failed states are distinct and include View All', () =>
   assert.doesNotMatch(render({ loading: true }), /No pending/);
   assert.match(render({}), /No pending approval requests/);
   const error = render({ error: 'HTTP 403' });
-  assert.match(error, /Unable to load/);
-  assert.match(error, /Retry/);
+  assert.match(error, /Access denied/);
+  assert.doesNotMatch(error, /Try Again/);
   assert.doesNotMatch(error, /No pending/);
   assert.match(error, /href="\/center-manager\/approval-requests"/);
 });
@@ -67,8 +69,8 @@ test('the list shows at most five while the shared pending collection retains th
   assert.equal(requests.length, 8);
   const html = render({ requests });
   assert.equal((html.match(/<li>/g) || []).length, 5);
-  assert.doesNotMatch(html, /REQ-6/);
-  for (const value of ['REQ-1', 'Request 1', 'Class Transfer', 'Staff Member', 'Submitted:', 'Pending', 'Medium priority']) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(html, /Request 6|REQ-/);
+  for (const value of ['Request 1', 'Class Transfer', 'Staff Member', 'Submitted:', 'Pending', 'Medium priority']) assert.ok(html.includes(value), value);
 });
 
 test('long titles remain complete and HTML content is escaped', () => {

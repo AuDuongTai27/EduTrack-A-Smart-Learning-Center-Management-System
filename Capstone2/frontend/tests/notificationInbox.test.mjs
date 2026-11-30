@@ -54,12 +54,13 @@ test('failed mutation preserves confirmed read/delete state and reports real err
   await assert.rejects(store.mutate('read', 1), /HTTP 500/);
   assert.equal(store.getSnapshot().data.unreadCount, 1); assert.equal(store.getSnapshot().data.inbox[0].readAt, null); off();
 });
-test('role mismatch, revoked identity and stale response after logout cannot expose old Inbox', async () => {
+test('role mismatch, revoked identity and stale response after logout cannot expose old Inbox', async t => {
   globals(); let resolve;
   const store = new NotificationInboxStore('center_manager', { snapshot: () => new Promise(r => { resolve = r; }) });
   const off = store.subscribe(() => {}); off(); resolve(snapshot([row(1)])); await flush(); assert.equal(store.getSnapshot().data, null);
   const wrong = new NotificationInboxStore('teacher', { snapshot: async () => snapshot([row(1)]) });
-  const stop = wrong.subscribe(() => {}); await flush(); assert.equal(wrong.getSnapshot().data, null); assert.match(wrong.getSnapshot().error, /vai trò/); stop();
+  const stop = wrong.subscribe(() => {}); t.after(stop);
+  await flush(); assert.equal(wrong.getSnapshot().data, null); assert.match(wrong.getSnapshot().error, /required role/i); stop();
 });
 test('server confirmation synchronizes counts/trash and next restore keeps elapsed grace', async () => {
   globals(); const old = new Date(origin - 300001).toISOString(); let rows = [row(1, { isRead: true, readAt: old })];

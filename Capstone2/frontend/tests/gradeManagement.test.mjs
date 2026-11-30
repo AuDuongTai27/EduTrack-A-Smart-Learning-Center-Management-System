@@ -32,7 +32,7 @@ test("management reads real counts, including zero, and refuses missing or fabri
   assert.equal((await api.getAll())[0].totalClasses, 0);
   for (const totalClasses of [undefined, -1, 1.5, "2"]) {
     globalThis.fetch = async () => Response.json([{gradeId: 13, gradeName: "Luyện thi", totalClasses}]);
-    await assert.rejects(api.getAll(), /số lớp/);
+    await assert.rejects(api.getAll(), /class count/i);
   }
 });
 test("grade commands send only the name and verify server-assigned immutable IDs", async () => {
@@ -41,7 +41,7 @@ test("grade commands send only the name and verify server-assigned immutable IDs
   assert.equal((await api.create("Luyện thi")).gradeId, 13);
   assert.deepEqual(JSON.parse(request.options.body), {gradeName: "Luyện thi"});
   assert.equal(request.url, "/api/grades");
-  await assert.rejects(api.rename(7, "Luyện thi"), /sai khối/);
+  await assert.rejects(api.rename(7, "Luyện thi"), /wrong grade level/i);
 });
 test("duplicate/in-use errors remain errors and malformed success cannot delete a row in the UI", async () => {
   globalThis.fetch = async () => Response.json({message: "Tên khối lớp đã tồn tại."}, {status: 409});
@@ -49,5 +49,5 @@ test("duplicate/in-use errors remain errors and malformed success cannot delete 
   globalThis.fetch = async () => Response.json({message: "Khối lớp có Class liên kết."}, {status: 409});
   await assert.rejects(api.delete(7), /liên kết/);
   globalThis.fetch = async () => Response.json({success: false});
-  await assert.rejects(api.delete(7), /chưa xác nhận/);
+  await assert.rejects(api.delete(7), /has not confirmed/i);
 });

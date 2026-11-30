@@ -7,7 +7,7 @@ import { AppRoutes } from './routes';
 export function App() {
   useEffect(() => {
     if (getAuthToken()) {
-      void authApi.getMe();
+      void authApi.getMe().catch(error => console.warn('Unable to refresh current account.', error));
     }
   }, []);
 

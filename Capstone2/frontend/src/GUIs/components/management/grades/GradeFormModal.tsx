@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState } from "react";
@@ -44,7 +45,7 @@ export default function GradeFormModal({id, onClose, onSaved}: {
       <form onSubmit={submit} noValidate>
         <div className="modal-body p-4">
           {loading && <div className="text-muted" role="status">Loading grade...</div>}
-          {error && <div className="alert alert-danger" role="alert">{error}{id !== undefined && !name && <button type="button" className="btn btn-sm btn-outline-danger ms-2" onClick={() => {setLoading(true); setError(null); setRevision(v => v + 1);}}>Retry</button>}</div>}
+          {error && <DataState size="compact" error message={error} />}
           {!loading && <div><label htmlFor="grade-name" className="form-label fw-semibold">Grade Name <span className="text-danger">*</span></label>
             <input id="grade-name" name="gradeName" className={`form-control${fieldError ? " is-invalid" : ""}`} value={name} maxLength={50} required
               placeholder="e.g., Grade 10, University Prep" disabled={saving || (id !== undefined && !!error && !name)}

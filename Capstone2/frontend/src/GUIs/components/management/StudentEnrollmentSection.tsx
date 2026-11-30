@@ -1,3 +1,4 @@
+import { DataState } from '../Common/DataState';
 import { useEffect, useId, useRef } from "react";
 import type { useStudentEnrollment } from "../../hooks/useStudentEnrollment";
 
@@ -21,10 +22,7 @@ export default function StudentEnrollmentSection({ enrollment, disabled }: Props
         {enrollment.loading ? (
           <div className="small text-muted" role="status"><span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />Loading classes...</div>
         ) : enrollment.error ? (
-          <div className="alert alert-danger py-2 mb-0" role="alert">
-            <div>{enrollment.error}</div>
-            <button type="button" className="btn btn-sm btn-outline-danger mt-2" disabled={disabled} onClick={enrollment.retry}>Reload class list</button>
-          </div>
+          <DataState size="compact" error title="Enrollment classes unavailable" message={enrollment.error} onRetry={enrollment.retry} retrying={disabled} />
         ) : enrollment.classes.length === 0 ? (
           <div className="small text-muted" role="status">{enrollment.gradeId == null ? "Select a grade to view available classes to enroll." : "Selected grade has no classes eligible for enrollment."}</div>
         ) : (

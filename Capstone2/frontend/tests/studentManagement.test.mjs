@@ -10,16 +10,17 @@ test("student grade label uses actual ID and latest catalogue name, never specia
   assert.equal(studentGradeLabel(student,[{gradeId:70, gradeName:"Khối được đổi tên"}]),"Khối được đổi tên");
   assert.equal(studentGradeLabel({gradeId:13}, grades),"Luyện thi mới");
 });
-test("legacy specialty is retained as a note without silently linking to a real grade", () => {
+test("legacy specialty never implies a grade or restores the removed legacy note", () => {
   const legacy={gradeId:null, specialty:"Class 7"};
-  assert.equal(studentGradeLabel(legacy,grades),"Chưa liên kết khối");
-  assert.equal(legacyStudentGradeNote(legacy),"Dữ liệu cũ: Class 7");
+  assert.equal(studentGradeLabel(legacy,grades),"Unassigned Grade");
+  assert.equal(legacyStudentGradeNote(legacy),null);
+  assert.equal(legacy.specialty,"Class 7", "Presentation leaves the original record intact");
   assert.equal(matchesStudentGrade(legacy,"70",grades),false);
   assert.equal(matchesStudentGrade(legacy,"unassigned",grades),true);
   assert.equal(legacyStudentGradeNote({...legacy,gradeId:70}),null);
 });
 test("deleted or unknown grade IDs never become another grade with the same position/name", () => {
-  assert.match(studentGradeLabel({gradeId:999,gradeName:"Khối 7"},grades),/không còn hợp lệ.*999/);
+  assert.match(studentGradeLabel({gradeId:999,gradeName:"Khối 7"},grades),/Invalid grade.*999/i);
   assert.equal(matchesStudentGrade({gradeId:999},"invalid",grades),true);
   assert.equal(matchesStudentGrade({gradeId:70},"7",grades),false);
   assert.equal(matchesStudentGrade({gradeId:70},"70",grades),true);

@@ -333,6 +333,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
         public async Task<TeachingStudentEvaluationItemDto?> CreateStudentEvaluationAsync(int classId, int studentId, CreateTeachingEvaluationRequest request, int authorId)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+
             var rating = (request.Rating ?? string.Empty).Trim().ToLowerInvariant();
             var evalType = (request.EvaluationType ?? string.Empty).Trim().ToLowerInvariant();
 
@@ -404,6 +406,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 $"New Teacher Feedback: {className}",
                 $"[{typeLabel}] {authorName} sent feedback in {className}: {rawContent}{suggestionPart}");
 
+            await transaction.CommitAsync();
             return new TeachingStudentEvaluationItemDto
             {
                 Id = entity.NoteId,

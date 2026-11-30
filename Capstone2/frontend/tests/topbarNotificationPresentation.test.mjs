@@ -20,9 +20,9 @@ test('all six role empty views keep the shared compact empty state and correct V
   }
 });
 test('loading, scope wait and error stay distinct from successful empty state, with View All retained', () => {
-  for (const [props, message] of [[{ items: null, loading: true }, 'Loading notifications...'], [{ items: null }, 'waiting for your account context'], [{ items: null, error: 'HTTP 503 unavailable' }, 'HTTP 503 unavailable']]) {
+  for (const [props, message] of [[{ items: null, loading: true }, 'Loading notifications...'], [{ items: null }, 'waiting for your account context'], [{ items: null, error: 'HTTP 503 unavailable' }, 'load notifications']]) {
     const html = render(props);assert(html.includes(message));assert.doesNotMatch(html, /all caught up|No unread/);assert.match(html, /ntf-view-all/);
-    if (props.error) { assert.match(html, /role="alert"/);assert.match(html, /Retry/); }
+    if (props.error) { assert.match(html, /aria-live="polite"/);assert.match(html, /Retry/);assert.match(html, /et-state-compact/);assert.doesNotMatch(html, /et-state-art/); }
   }
 });
 test('notification row preserves full text, timestamp, unread marker and existing navigation query', () => {

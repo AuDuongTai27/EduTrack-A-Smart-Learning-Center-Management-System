@@ -1,3 +1,4 @@
+import { DataState, dataError } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo } from "react";
@@ -12,6 +13,8 @@ import type { SubjectDto } from "../../../../BLL/models/SubjectDto";
 
 export default function CenterManagerSubjectPage() {
   const [subjects, setSubjects] = useState<SubjectDto[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Filters state
@@ -26,6 +29,7 @@ export default function CenterManagerSubjectPage() {
   // Detail Modal state (GetById)
   const [selectedSubject, setSelectedSubject] = useState<SubjectDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
 
   // Add Subject Modal state
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -57,11 +61,13 @@ export default function CenterManagerSubjectPage() {
     async function fetchSubjects() {
       try {
         setLoading(true);
+        setLoadError(null);
         const res = await subjectDAL.getAllSubjects();
         if (isMounted && res.data) {
           setSubjects(res.data);
         }
       } catch (err) {
+        if (isMounted) setLoadError(dataError(err));
         console.warn("Failed to load subject list for center manager:", err);
       } finally {
         if (isMounted) setLoading(false);
@@ -71,7 +77,7 @@ export default function CenterManagerSubjectPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadRevision]);
 
   // Filter & Search logic
   const filteredSubjects = useMemo(() => {
@@ -109,8 +115,10 @@ export default function CenterManagerSubjectPage() {
     setLoadingDetail(true);
     try {
       const res = await subjectDAL.getSubjectById(sub.subjectId);
+      setDetailReadError(res.data ? null : 'Latest record details were not returned.');
       setSelectedSubject(res.data || sub);
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       setSelectedSubject(sub);
     } finally {
       setLoadingDetail(false);
@@ -214,6 +222,15 @@ export default function CenterManagerSubjectPage() {
       setSubjectToDelete(null);
     }
   };
+
+  if (loadError) return <><PageHeader
+        title="Subject Management"
+        breadcrumbItems={[
+          { label: "Center Manager", path: "/center-manager" },
+          { label: "Subjects Management" },
+        ]}
+
+      /><DataState context="subjects" size="page" error message={loadError} onRetry={() => { setLoadError(null); setLoadRevision(v => v + 1); }} /></>;
 
   return (
     <>
@@ -368,7 +385,7 @@ export default function CenterManagerSubjectPage() {
                       </td>
                       <td className="text-center">
                         <span className="badge bg-secondary-subtle text-secondary px-3 py-1">
-                          {sub.totalClasses || 0} classes
+                          {sub.totalClasses ?? '\u2014'} classes
                         </span>
                       </td>
                       <td>
@@ -606,7 +623,7 @@ export default function CenterManagerSubjectPage() {
                   <div className="d-flex align-items-center gap-2">
                     <span className="badge bg-secondary font-monospace">#{subjectToDelete.subjectCode}</span>
                     <DotStatusBadge status={subjectToDelete.status || "active"} />
-                    <small className="text-muted">Currently has {subjectToDelete.totalClasses || 0} classes</small>
+                    <small className="text-muted">Currently has {subjectToDelete.totalClasses ?? '\u2014'} classes</small>
                   </div>
                 </div>
                 <div className="alert alert-info py-2 mb-0 small">
@@ -672,6 +689,7 @@ export default function CenterManagerSubjectPage() {
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleViewDetails(selectedSubject)} retrying={loadingDetail} />}
                 {loadingDetail ? (
                   <div className="text-center py-4 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
@@ -693,7 +711,7 @@ export default function CenterManagerSubjectPage() {
 
                     <div className="mb-3">
                       <small className="text-muted d-block mb-1">Active Classes Count</small>
-                      <strong className="text-primary">{selectedSubject.totalClasses || 0} classes</strong>
+                      <strong className="text-primary">{selectedSubject.totalClasses ?? '\u2014'} classes</strong>
                     </div>
 
                     <div className="mb-3">

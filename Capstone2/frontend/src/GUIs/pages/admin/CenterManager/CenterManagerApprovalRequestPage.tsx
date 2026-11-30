@@ -1,3 +1,4 @@
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo } from "react";
@@ -48,6 +49,7 @@ export default function CenterManagerApprovalRequestPage() {
   const [requests, setRequests] = useState<ApprovalRequestDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [readRevision, setReadRevision] = useState(0);
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -63,6 +65,7 @@ export default function CenterManagerApprovalRequestPage() {
   const [selectedRequest, setSelectedRequest] =
     useState<ApprovalRequestDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailReadError, setDetailReadError] = useState<string | null>(null);
   const [submittingReview, setSubmittingReview] = useState<boolean>(false);
   const [reviewNotes, setReviewNotes] = useState<string>("");
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
@@ -72,9 +75,9 @@ export default function CenterManagerApprovalRequestPage() {
     async function fetchRequests() {
       try {
         setLoading(true);
-        setLoadError(null);
         const res = await feedbackDAL.getAllRequests();
         if (isMounted && res.data) {
+          setLoadError(null);
           // Only show approval requests submitted by Admin Staff
           setRequests(res.data.filter(isFromAdminStaff));
         }
@@ -98,7 +101,7 @@ export default function CenterManagerApprovalRequestPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [readRevision]);
 
   // Filter & Search logic
   const filteredRequests = useMemo(() => {
@@ -149,11 +152,13 @@ export default function CenterManagerApprovalRequestPage() {
     setLoadingDetail(true);
     try {
       const detail = await feedbackDAL.getRequestById(req.requestId);
+      setDetailReadError(detail ? null : 'Latest record details were not returned.');
       if (detail) {
         setSelectedRequest(detail);
         setReviewNotes(detail.reviewNotes || "");
       }
-    } catch {
+    } catch (cause) {
+      setDetailReadError(cause instanceof Error ? cause.message : 'Latest record details could not be loaded.');
       // Fallback to row data if detail fetch fails
     } finally {
       setLoadingDetail(false);
@@ -259,6 +264,13 @@ export default function CenterManagerApprovalRequestPage() {
     selectedRequest != null &&
     selectedRequest.status?.toLowerCase() !== "pending";
 
+  if (loadError) return <><PageHeader
+        title="Approval Requests"
+        breadcrumbItems={[
+          { label: "Center Manager", path: "/center-manager/dashboard" },
+          { label: "Approval Requests" },
+        ]}
+      /><DataState size="page" error context="approvals" message={loadError} onRetry={() => setReadRevision(v => v + 1)} retrying={loading} /></>;
   return (
     <>
       {/* Breadcrumb */}
@@ -287,12 +299,6 @@ export default function CenterManagerApprovalRequestPage() {
         </div>
       )}
 
-      {loadError && (
-        <div className="alert alert-danger mb-4 shadow-sm" role="alert">
-          <i className="bi bi-exclamation-triangle-fill me-2" />
-          {loadError}
-        </div>
-      )}
 
       {/* Approval Request List */}
       <div className="card user-list-card border-0 shadow-sm">
@@ -519,6 +525,7 @@ export default function CenterManagerApprovalRequestPage() {
               </div>
 
               <div className="modal-body p-4">
+                {detailReadError && <DataState size="compact" error title="Latest details unavailable" message={detailReadError} description="Showing the loaded list record. Try again to retrieve the latest details." onRetry={() => handleReviewRequest(selectedRequest)} retrying={loadingDetail} />}
                 {loadingDetail && (
                   <div className="alert alert-light border py-2 mb-3 d-flex align-items-center gap-2 text-muted small">
                     <div

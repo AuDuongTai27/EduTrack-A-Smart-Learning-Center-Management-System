@@ -1,3 +1,4 @@
+import { DataState } from '../../../Common/DataState';
 import React from "react";
 import { Link } from "react-router-dom";
 import type { ClassDto } from "../../../../../BLL/models/ClassDto";
@@ -36,6 +37,7 @@ export function ClassListTable({
                 ? item.taName || item.partnerName || "Unassigned"
                 : item.teacherName || item.partnerName || "Unassigned";
 
+
               return (
                 <tr key={cls.classId}>
                   <td>
@@ -49,7 +51,7 @@ export function ClassListTable({
                   <td>
                     <span className="text-secondary small">
                       <i className="bi bi-geo-alt me-1 text-muted" />
-                      {cls.room || "Room 201"}
+                      {cls.room || "Not provided"}
                     </span>
                   </td>
                   <td>
@@ -82,9 +84,7 @@ export function ClassListTable({
             })
           ) : (
             <tr>
-              <td colSpan={6} className="text-center py-4 text-muted">
-                <i className="bi bi-search fs-3 d-block mb-1 text-secondary" />
-                No classes found matching the keywords or filters.
+              <td colSpan={6} className="text-center py-4 text-muted"><DataState context="classes" size="section" message="No classes assigned yet" description="Assigned classes matching your search and filters will appear here." />
               </td>
             </tr>
           )}

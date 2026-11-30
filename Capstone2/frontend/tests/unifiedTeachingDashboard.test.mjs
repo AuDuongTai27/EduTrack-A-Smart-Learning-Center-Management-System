@@ -76,7 +76,7 @@ for (const role of ['Teacher', 'TeachingAssistant']) {
     } finally { globalThis.Date = RealDate; }
   });
 
-  test(`${role} keeps class actions, filtering, row limit and a single schedule arrow`, () => {
+  test(`${role} keeps class actions, all scrollable sessions and a single schedule arrow`, () => {
     const RealDate = globalThis.Date;
     globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : ['2026-11-20T12:00:00+07:00'])); } };
     try {
@@ -86,8 +86,11 @@ for (const role of ['Teacher', 'TeachingAssistant']) {
       assert.match(html, new RegExp(`href="${prefix}/schedule"`));
       assert.match(html, new RegExp(`href="${prefix}/classes/1/attendance\\?sessionId=101"`));
       assert.match(html, new RegExp(`href="${prefix}/classes/2"`));
-      assert.ok(html.includes('Take Attendance') && html.includes('View Class') && html.includes('2 more class'));
-      assert.doesNotMatch(html, /Completed class|Class 4|Class 5|→/);
+      assert.ok(html.includes('Take Attendance') && html.includes('View Class'));
+      for (const name of ['Completed class', 'Class 4', 'Class 5']) assert.ok(html.includes(name), name);
+      assert.equal((html.match(/today-class-card(?: |")/g) || []).length, 6);
+      assert.match(html, /today-classes-scroll/);
+      assert.doesNotMatch(html, /2 more class|→/);
       assert.equal((html.match(/class="bi bi-arrow-right"/g) || []).length, 1);
       const empty = render(Classes, { classes: [] });
       assert.ok(empty.includes('No classes scheduled for today.') && empty.includes('teaching-calendar-empty'));
@@ -108,7 +111,7 @@ test('Teaching notifications preserve unread content, sender, date, count and de
   assert.doesNotMatch(html, /Read notice|Hidden by/);
   assert.equal((html.match(/class="bi bi-arrow-right"/g) || []).length, 1);
   globalThis.__teachingVisualInbox.error = 'Inbox unavailable';
-  assert.ok(render(Notifications).includes('Inbox unavailable'));
+  const failure=render(Notifications);assert.match(failure,/load notifications/);assert.match(failure,/Try Again/);assert.match(failure,/aria-live="polite"/);assert.doesNotMatch(failure,/Unread teaching notice/);
   globalThis.__teachingVisualInbox = { ...globalThis.__teachingVisualInbox, error: null, data: null, loading: true };
   assert.ok(render(Notifications).includes('Loading notifications...'));
 });

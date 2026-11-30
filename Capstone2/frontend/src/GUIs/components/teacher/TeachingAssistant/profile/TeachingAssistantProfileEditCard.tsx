@@ -1,3 +1,4 @@
+import UserAvatar from "../../../Common/UserAvatar";
 import React, { useRef, useState } from 'react';
 import type { TeacherProfileDto, UpdateTeacherProfilePayload } from '../../../../../BLL/models/teaching/TeachingProfileDto';
 import { teachingDAL } from '../../../../../DAL/teachingDAL';
@@ -25,12 +26,12 @@ export function TeachingAssistantProfileEditCard({
     }
     return profile.dateOfBirth;
   });
-  const [gender, setGender] = useState(profile.gender || 'Nam');
+  const [gender, setGender] = useState(profile.gender || '');
   const [specialty, setSpecialty] = useState(profile.specialty || '');
   const [phone, setPhone] = useState(profile.phone || '');
   const [email, setEmail] = useState(profile.email || '');
-  const [address, setAddress] = useState(profile.address || '123 Nguyen Van Cu, District 5, Ho Chi Minh City');
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '/assets/img/profiles/avatar-27.jpg');
+  const [address] = useState(profile.address || '');
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '');
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -81,7 +82,6 @@ export function TeachingAssistantProfileEditCard({
       dateOfBirth,
       gender,
       specialty: specialty.trim(),
-      address: address.trim(),
       avatarUrl: avatarUrl.trim(),
     });
   };
@@ -121,15 +121,7 @@ export function TeachingAssistantProfileEditCard({
             className="profile-avatar-wrap border border-2 border-primary"
             style={{ width: 80, height: 80 }}
           >
-            <img
-              src={avatarUrl}
-              alt={fullName}
-              className="profile-avatar-img"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/assets/img/profiles/avatar-27.jpg';
-              }}
-            />
+            <UserAvatar name={fullName} avatarUrl={avatarUrl} className="profile-avatar-img d-flex align-items-center justify-content-center bg-primary-subtle text-primary fw-bold" style={{ width: "100%", height: "100%", fontSize: 24 }} />
           </div>
           <div className="flex-grow-1">
             <div className="small text-muted mb-2">
@@ -298,7 +290,8 @@ export function TeachingAssistantProfileEditCard({
               className="form-control border-start-0 ps-0"
               placeholder="123 Nguyen Van Cu, District 5, Ho Chi Minh City"
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              disabled
+              title="Address editing is currently unavailable"
             />
           </div>
         </div>

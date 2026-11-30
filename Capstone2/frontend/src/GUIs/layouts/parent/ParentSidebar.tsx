@@ -37,7 +37,7 @@ export function ParentSidebar() {
       </div>
 
       {/* Navigation Menu */}
-      <ParentNavMenu />
+      <ParentNavMenu collapsed={collapsed} />
     </aside>
   );
 };

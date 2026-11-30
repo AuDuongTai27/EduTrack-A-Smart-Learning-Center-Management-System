@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { DataState } from '../../components/Common/DataState';
 import { LearnerPageLoader } from '../../components/student/common/LearnerPageLoader';
 import { TuitionPageHeader } from '../../components/student/tuition/TuitionPageHeader';
 import { TuitionBillCard } from '../../components/student/tuition/TuitionBillCard';
@@ -15,12 +16,18 @@ export function StudentTuitionPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadTuition = async () => {
+  const pending = useRef<Promise<void> | null>(null);
+  const loadTuition = () => {
+    if (pending.current) return pending.current;
+    const task = fetchTuition().finally(() => { pending.current = null; });
+    pending.current = task; return task;
+  };
+  const fetchTuition = async () => {
     setLoading(true);
-    setErrorMsg(null);
     try {
       const vm = await learningDAL.getStudentTuition(DEFAULT_STUDENT_ID);
       if (vm) {
+        setErrorMsg(null);
         setBill(vm.bill);
         setHistory(vm.history);
       }
@@ -36,7 +43,7 @@ export function StudentTuitionPage() {
     void loadTuition();
   }, []);
 
-  if (loading && !bill) {
+  if (loading && !bill && !errorMsg) {
     return (
       <LearnerPageLoader
         title="Loading tuition information..."
@@ -52,23 +59,9 @@ export function StudentTuitionPage() {
         {/* 1. Breadcrumbs & Page Header */}
         <TuitionPageHeader />
 
-        {errorMsg && (
-          <div className="alert alert-danger rounded-4 border-0 shadow-xs mb-4 d-flex align-items-center justify-content-between">
-            <div>
-              <i className="bi bi-exclamation-triangle-fill me-2" />
-              {errorMsg}
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-danger rounded-pill px-3"
-              onClick={() => void loadTuition()}
-            >
-              Retry
-            </button>
-          </div>
-        )}
+        {errorMsg && <DataState context="tuition" size="page" error message={errorMsg} onRetry={loadTuition} retrying={loading} />}
 
-        {bill && (
+        {!errorMsg && bill && (
           <>
             {/* 2. Bill Card (2-Column Grid) */}
             <TuitionBillCard bill={bill} />

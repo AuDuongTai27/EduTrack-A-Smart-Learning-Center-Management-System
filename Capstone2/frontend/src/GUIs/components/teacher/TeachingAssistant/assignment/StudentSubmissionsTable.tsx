@@ -1,7 +1,7 @@
 import ModalIcon from '../../../Common/ModalIcon';
 import ModalSurface from '../../../Common/ModalSurface';
 import UserAvatar from '../../../Common/UserAvatar';
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SubmissionDto } from "../../../../../BLL/models/SubmissionDto";
 import type { TeachingSubmissionItemDto } from "../../../../../BLL/models/teaching/TeachingAssignmentDto";
 import teachingDAL, { DEFAULT_TA_ID } from "../../../../../DAL/teachingDAL";
@@ -22,6 +22,7 @@ function StudentSubmissionsTable({
   const [selectedSub, setSelectedSub] = useState<any | null>(null);
 
   // Grade Modal State
+  const gradePending = useRef(false);
   const [gradeScore, setGradeScore] = useState<number | string>("");
   const [gradeFeedback, setGradeFeedback] = useState<string>("");
   const [submittingGrade, setSubmittingGrade] = useState<boolean>(false);
@@ -57,7 +58,7 @@ function StudentSubmissionsTable({
 
   const handleSaveGrade = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSub) return;
+    if (!selectedSub || gradePending.current) return;
 
     const numScore = Number(gradeScore);
     if (isNaN(numScore) || numScore < 0 || numScore > 10) {
@@ -66,6 +67,7 @@ function StudentSubmissionsTable({
     }
 
     try {
+      gradePending.current = true;
       setSubmittingGrade(true);
       setGradeError(null);
       const res = await teachingDAL.gradeSubmission(assignmentId, selectedSub.submissionId, {
@@ -82,8 +84,9 @@ function StudentSubmissionsTable({
         setSelectedSub(null);
       }, 1000);
     } catch (err: any) {
-      setGradeError(err?.message || "Failed to grade submission.");
+      setGradeError((err?.status >= 400 && err?.status < 500) ? err.message : "The grading outcome could not be confirmed. Refresh the assignment submissions to verify the saved grade before submitting again.");
     } finally {
+      gradePending.current = false;
       setSubmittingGrade(false);
     }
   };

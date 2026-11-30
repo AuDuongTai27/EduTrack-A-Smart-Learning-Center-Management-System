@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using static EduTrack.API.Services.Schedule.ScheduleManagementPolicy;
 using static EduTrack.API.Services.Schedule.ScheduleTimeline;
@@ -225,7 +226,7 @@ try
         Check((await new TeachingScheduleService(db).GetMyScheduleAsync(502)).Any(s => s.ClassId == 810 && s.DayOfWeek == "Thursday" && s.Room == "CURRENT VERSION"), "Teacher/TA schedule adapter reads effective version, not stale root columns");
         Check((await new ClassScheduleService(new ClassScheduleRepository(db)).GetClassScheduleByIdAsync(210))!.DayOfWeek == "Thursday", "Legacy query adapter uses version at listing date");
         Check((await new TeachingMyClassService(db).GetMyClassesAsync(502)).Single(c=>c.ClassId==810).ScheduleSummary!.Contains("13:00"),"Teacher/TA My Classes adapter uses effective version summary");
-        Check((await new LearnerDashboardService(db).GetStudentScheduleAsync(504)).Any(s=>s.ClassId==810 && s.StartH==13 && s.Room=="CURRENT VERSION"),"Student legacy timetable adapter reads effective version while keeping its DTO/UI contract");
+        Check((await new LearnerDashboardService(db, new ConfigurationBuilder().Build()).GetStudentScheduleAsync(504)).Any(s=>s.ClassId==810 && s.StartH==13 && s.Room=="CURRENT VERSION"),"Student legacy timetable adapter reads effective version while keeping its DTO/UI contract");
         Check((await new ScheduleReadService(db).GetSessions(SelectedUser(504),new(){From="2027-01-04",ToExclusive="2027-01-11"})).Any(s => s.SessionId == 9001 && s.ScheduleVersionId == 301), "Enrolled Student reads actual Session with source provenance");
         Check(await db.Attendances.CountAsync() == 1 && (await db.Attendances.SingleAsync()).SessionId == 9001, "Attendance SessionId and row unchanged after all version/generation operations");
         Check(await db.StudentClasses.CountAsync() == 2 && !await db.TuitionInvoices.AnyAsync() && !await db.Payments.AnyAsync() && (await db.Classes.SingleAsync(c => c.ClassId == 801)).TuitionFee == 800000, "Tuition monthly policy and enrollment untouched");

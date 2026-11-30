@@ -17,8 +17,8 @@ function respond(body, status = 200) {globalThis.fetch = async () => Response.js
 test("class GET rejects network errors, malformed lists and wrong detail identity", async () => {
   respond({message: "Unavailable"}, 503);
   await assert.rejects(classes.getAll(), /503/);
-  respond({data: []}); await assert.rejects(classes.getAll(), /không hợp lệ/);
-  respond({...item, classId: 20}); await assert.rejects(classes.getById(17), /sai lớp/);
+  respond({data: []}); await assert.rejects(classes.getAll(), /invalid/i);
+  respond({...item, classId: 20}); await assert.rejects(classes.getById(17), /wrong class/i);
   respond(item); assert.equal((await classes.getById(17)).classId, 17);
 });
 test("ASP.NET validation errors survive POST/PUT and failed deletion", async () => {
@@ -29,8 +29,8 @@ test("ASP.NET validation errors survive POST/PUT and failed deletion", async () 
   await assert.rejects(commands.deleteClass(17), /học viên/);
 });
 test("a successful HTTP response with no saved class cannot become fake success", async () => {
-  respond({success: true}); await assert.rejects(commands.createClass({}), /Phản hồi lớp học/);
-  respond({...item, classId: 20}); await assert.rejects(commands.updateClass(17, {}), /không đúng lớp/);
+  respond({success: true}); await assert.rejects(commands.createClass({}), /Invalid class response/i);
+  respond({...item, classId: 20}); await assert.rejects(commands.updateClass(17, {}), /does not match class/i);
 });
 test("only server-confirmed class data is returned and the request preserves scalar fields", async () => {
   let sent;
@@ -46,13 +46,13 @@ test("grade catalogue uses the backend, sorts numerically and rejects malformed 
   respond([{gradeId: 13, gradeName: "Luyện thi"}]); assert.equal((await grades.getAll())[0].gradeId, 13);
   for (const body of [{data: []}, [{gradeId: 0, gradeName: "Bad"}], [{gradeId: 2147483648, gradeName: "Bad"}],
     [{gradeId: 7, gradeName: ""}], [{gradeId: 7, gradeName: "Khối 7"}, {gradeId: 7, gradeName: "Duplicate"}]]) {
-    respond(body); await assert.rejects(grades.getAll(), /không hợp lệ/);
+    respond(body); await assert.rejects(grades.getAll(), /invalid/i);
   }
   respond({message: "Offline grades"}, 503); await assert.rejects(grades.getAll(), /503/);
 });
 test("relationship lists are scoped by actual class ID and malformed data is never an empty success", async () => {
   respond([{classId: 17, studentId: 5}, {classId: 20, studentId: 6}]);
   assert.deepEqual(await relations.getRelation("students", 17), [{classId: 17, studentId: 5}]);
-  respond({students: []}); await assert.rejects(relations.getRelation("students", 17), /không hợp lệ/);
+  respond({students: []}); await assert.rejects(relations.getRelation("students", 17), /invalid/i);
   respond({message: "Offline"}, 502); await assert.rejects(relations.getRelation("teachers", 17), /502/);
 });

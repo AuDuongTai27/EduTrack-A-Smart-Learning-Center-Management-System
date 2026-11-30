@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+// Every API is intercepted. This suite never contacts a Backend or database.
+const before=Boolean(process.env.CLASS_DETAIL_BEFORE);
+const output=path.resolve(process.env.CLASS_DETAIL_ARTIFACT_ROOT || '../../tmp/class-detail-redesign/'+(before?'before':'after'));
+fs.mkdirSync(output, { recursive: true });
+const dist = path.resolve(process.env.CLASS_DETAIL_DIST_ROOT || 'dist');
+const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2' };
+const server = http.createServer((req, res) => {
+  const requested = path.resolve(dist, '.' + new URL(req.url, 'http://localhost').pathname);
+  if (!requested.startsWith(dist + path.sep)) return res.writeHead(403).end();
+  const file = fs.existsSync(requested) && fs.statSync(requested).isFile() ? requested : path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
+  res.end(fs.readFileSync(file));
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+let browser, socket, session, sequence = 0, actor, mode = 'empty', actionMode = '', scriptId;
+let failures = new Set(), responseDelay = 0, failureStatus = 502; const reads = [];
+const pending = new Map(), results = [], writes = [], exceptions = [], interceptionErrors = [], consoleErrors = [];
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function send(method, params = {}, target = session) {
+  return new Promise((resolve, reject) => {
+    const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(Error('CDP timeout: ' + method)); }, 20000);
+    pending.set(id, { resolve, reject, timer });
+    socket.send(JSON.stringify({ id, method, params, ...(target ? { sessionId: target } : {}) }));
+  });
+}
+async function evaluate(expression) {
+  const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
+  return response.result.value;
+}
+async function until(expression, label) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) { if (await evaluate('Boolean(' + expression + ')')) return; await delay(40); }
+  throw Error('Timeout: ' + label + '\n' + await evaluate('document.body.innerText'));
+}
+let savedName='English 8 · Evening', assignedTeacher=false, endedTeacher=false, writeFailure=false;
+const classItem=()=>({classId:41,className:savedName,gradeId:8,gradeName:'Grade 8',subjectId:1,subjectName:'English',subjectCode:'ENG',room:'Room A204',tuitionFee:1500000,startDate:'2026-11-01',endDate:'2027-05-31',status:'active'});
+const teacher=()=>({teacherClassId:11,teacherId:703,teacherName:'Olivia Nguyen',teacherCode:'TCH003',classId:41,assignedAt:'2026-11-01',status:endedTeacher?'inactive':'active'});
+const assistant=()=>({taClassId:12,taId:704,taName:'Minh Tran',taCode:'TA004',classId:41,assignedAt:'2026-11-01',status:'active'});
+const text = () => evaluate('document.body.innerText');
+const profile = () => ({ userId: actor.userId, userCode: 'REAL' + actor.userId, fullName: actor.fullName, role: actor.primaryRole, roleTitle: actor.primaryRole, email: '', phone: '', dateOfBirth: '', address: '', specialty: '', activeClassesCount: 0, totalStudentsCount: 0 });
+const cls = () => ({ classId: 41, className: 'API Class 41', subjectId: 1, subjectName: 'Science', status: 'active', studentCount: 0, totalLessons: 0, attendedLessons: 0, myRoleInClass: actor.primaryRole, teacherName: '', taName: '' });
+const assignment = () => ({ assignmentId: 51, classId: 41, title: 'API Assignment 51', className: 'API Class 41', dueDate: '2026-12-01T12:00:00Z', maxScore: 10, description: '', submission: actionMode === 'has-submission' ? { submissionId: 71, assignmentId: 51, studentId: actor.userId, fileName: 'persisted.pdf', fileUrl: '/uploads/persisted.pdf', submittedAt: '2026-11-27T03:00:00Z' } : null });
+const child = id => ({ id, code: 'CHILD' + id, name: 'API Child ' + id, avatar: 'CH', grade: '', school: '', dob: '', phone: '', classesCount: 1, attendanceRate: 0, averageScore: 0, unpaidAmount: 0, classes: [{ id: 41, name: 'API Class 41', subject: 'Science', subjectClass: '', badge: 'Science', teacher: '', teacherInitials: 'TC', schedule: '', room: '', attendedLessons: 0, totalLessons: 0, notes: '' }] });
+function fixture(url) {
+  const p = url.pathname;
+  if(p==='/api/classes/41')return classItem();
+  if(p==='/api/classes')return [classItem()];
+  if(p==='/api/grades')return [{gradeId:8,gradeName:'Grade 8',status:'active'}];
+  if(p==='/api/teacherclasses')return mode==='empty'?[]:[teacher(),...(assignedTeacher?[{...teacher(),teacherClassId:13,teacherId:705,teacherName:'Linh Pham',teacherCode:'TCH005',status:'active'}]:[])];
+  if(p==='/api/taclasses')return mode==='empty'?[]:[assistant()];
+  if(p==='/api/studentclasses')return mode==='empty'?[]:[{scId:21,studentId:801,studentCode:'ST801',studentName:'An Nguyen',classId:41,status:'active',enrolledDate:'2026-11-02'}, {scId:22,studentId:802,studentCode:'ST802',studentName:'Bao Tran',classId:41,status:'active',enrolledDate:'2026-11-03'}, {scId:23,studentId:803,studentCode:'ST803',studentName:'Chi Le',classId:41,status:'dropped',enrolledDate:'2026-11-03'}, {scId:24,studentId:804,studentName:'Other Class Student',studentCode:'ST804',classId:99,status:'active'}];
+  if(p==='/api/classschedules')return mode==='empty'?[]:[{scheduleId:31,classId:41,dayOfWeek:'Monday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}, {scheduleId:32,classId:41,dayOfWeek:'Wednesday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}];
+  if(p==='/api/classsessions')return mode==='empty'?[]:[{sessionId:91,classId:41,sessionDate:'2026-12-01',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'scheduled'}, {sessionId:92,classId:41,sessionDate:'2026-12-03',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'scheduled'}, {sessionId:93,classId:41,sessionDate:'2026-11-20',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'completed'}];
+  if(p==='/api/users')return [actor,{userId:703,userCode:'TCH003',fullName:'Olivia Nguyen',roles:['teacher'],status:'active'}, {userId:704,userCode:'TA004',fullName:'Minh Tran',roles:['teaching_assistant'],status:'active'}, {userId:705,userCode:'TCH005',fullName:'Linh Pham',roles:['teacher'],status:'active'}, {userId:706,userCode:'TA006',fullName:'Trang Vu',roles:['teaching_assistant'],status:'active'}];
+  if(p==='/api/schedule/management/capabilities')return {canManageTemplates:mode!=='readonly',canCreateSessions:mode!=='readonly',classes:mode==='ineligible'?[]:[{...classItem(),teachers:[],teachingAssistants:[]}],earliestEffectiveFrom:'2026-11-30'};
+  if(p==='/api/schedule/management/templates')return [];
+  if (p === '/api/schedule/classes') return mode === 'empty' ? [] : [{classId:41,className:'API Class 41',startDate:'2026-01-01',endDate:'2027-12-31',status:'active'}];
+  if (p === '/api/schedule/management/capabilities') return {canManageTemplates:true,canCreateSessions:true,classes:mode==='empty'?[]:[{classId:41,className:'API Class 41',startDate:'2026-01-01',endDate:'2027-12-31',status:'active'}],earliestEffectiveFrom:'2026-11-30'};
+  if (p === '/api/schedule/sessions') return mode === 'empty' ? [] : [{sessionId:91,classId:41,className:'API Class 41',subjectId:1,subjectName:'Science',sessionDate:url.searchParams.get('from'),startTime:'18:00:00',endTime:'20:00:00',room:'R1',status:'scheduled',hasAttendance:false,teachers:[],teachingAssistants:[]}];
+  if (p === '/api/management/notifications/sent') return mode === 'empty' ? [] : [{notificationId:91,title:'Confirmed sent notification',content:'Confirmed API content',type:'system',isRead:true,createdAt:'2026-11-28T01:00:00Z',recipientCount:1}];
+  if (p === '/api/users') return mode === 'empty' ? [] : [actor,{...actor,userId:801,userCode:'FIXTURE801',fullName:'Fixture Student',roles:['student'],primaryRole:'student'}];
+  if (/^\/api\/users\/\d+$/.test(p)) return actor;
+  if (/^\/api\/classes\/\d+$/.test(p)) return {...cls(),gradeId:1,gradeName:'Grade 1',tuitionFee:1000,startDate:'2026-01-01'};
+  if (p === '/api/classes') return mode === 'empty' ? [] : [{...cls(),gradeId:1,gradeName:'Grade 1',tuitionFee:1000,startDate:'2026-01-01',studentCount:1}];
+  if (p === '/api/grades') return mode === 'empty' ? [] : [{gradeId:1,gradeName:'Grade 1',classCount:1,totalClasses:1,studentCount:1}];
+  if (p === '/api/subjects/1') return {subjectId:1,subjectName:'Science',subjectCode:'SCI',status:'active'};
+  if (p === '/api/subjects') return mode === 'empty' ? [] : [{subjectId:1,subjectName:'Science',subjectCode:'SCI',status:'active'}];
+  if (p === '/api/tuitioninvoices') return mode === 'empty' ? [] : [{invoiceId:71,studentId:801,studentName:'Fixture Student',studentCode:'FIXTURE801',classId:41,className:'API Class 41',amountDue:1000,periodMonth:11,periodYear:2026,dueDate:'2026-12-31',status:'unpaid'}];
+  if (p === '/api/auth/me') return { success: true, user: actor };
+  if (p === '/api/user-selection') return [actor];
+  if (p === '/api/centersettings') return [];
+  if (p.includes('/notifications/inbox/snapshot')) return { identity: { ...actor, email: null, avatarUrl: null }, serverNowUtc: new Date().toISOString(), inbox: [], trash: [], unreadCount: 0 };
+  if (p.endsWith('/children-overview')) return { success: true, data: mode === 'empty' ? [] : [child(801), child(802)] };
+  if (p.includes('/learning/feedback/')) return { success: true, data: [] };
+  if (p.includes('/learning/') && p.endsWith('/dashboard')) return { success: true, data: { studentId: actor.userId, studentCode: actor.userCode, fullName: actor.fullName, enrolledClassesCount: mode === 'data' ? 1 : 0, pendingAssignmentsCount: 0, classes: mode === 'data' ? [cls()] : [] } };
+  if (p.endsWith('/teaching/dashboard')) return { success: true, data: { profile: profile(), kpis: { activeAssignments: 0, activeClasses: 0, totalStudents: 0, pendingAttendance: 0 }, todayClasses: [], notifications: [] } };
+  if (p.includes('/learning/') && /\/classes\/41$/.test(p)) return { success: true, data: { ...cls(), materials: [], assignments: [], sessions: [], attendedLessons: 0, totalLessons: 0, latestTeacherNote: '' } };
+  if (p.includes('/learning/') && /\/assignment\/51$/.test(p)) return { success: true, data: assignment() };
+  if (p.endsWith('/profile') || /\/teaching\/profile\/\d+$/.test(p)) return { success: true, data: profile() };
+  if (p.includes('/learning/') && p.endsWith('/progress')) return { success: true, data: { studentId: actor.userId, studentName: actor.fullName, currentClasses: [], overallAttendanceRate: 0, totalSessionsCount: 0, attendedSessionsCount: 0 } };
+  if (p.includes('/tuition/')) return { success: true, data: { studentId: 801, studentName: 'API Child 801', totalUnpaidAmount: 0, unpaidInvoices: [], paymentHistory: [], period: 'Current term', dueDate: '' } };
+  if (p.endsWith('/my-classes')) return { success: true, data: mode === 'empty' ? [] : [cls()] };
+  if (p.endsWith('/progress-detail')) return { success: true, data: { studentId: 801, studentCode: 'CHILD801', fullName: 'API Child 801', className: 'API Class 41', subjectName: 'Science', presentDays: 0, absentDays: 0, totalDays: 0, attendancePercentage: 0, assignments: [], evaluations: [] } };
+  if (p.endsWith('/attendance/sheet')) return { success: true, data: { ...cls(), students: [], currentSession: null, availableSessions: [], stats: { totalStudents: 0, presentCount: 0, absentCount: 0, lateCount: 0, excusedCount: 0, attendanceRate: 0 } } };
+  if (/\/teaching\/assignments\/51$/.test(p)) return { success: true, data: assignment() };
+  if (p.startsWith('/api/teaching/') || p.startsWith('/api/learning/')) return { success: true, data: [] };
+  return [];
+}
+async function paused(event) {
+  const url = new URL(event.request.url), p = url.pathname, method = event.request.method;
+  const fulfill = (body, status = 200, type = 'application/json') => send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: status, responseHeaders: [{ name: 'content-type', value: type }], body: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)).toString('base64') }, event.sessionId);
+  if (url.origin !== origin) {
+    if (p.endsWith('/bootstrap.min.css')) return fulfill(fs.readFileSync('src/assets/css/bootstrap.min.css', 'utf8'), 200, 'text/css');
+    return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'BlockedByClient' }, event.sessionId);
+  }
+  if (!p.startsWith('/api/') && !p.startsWith('/uploads/')) return send('Fetch.continueRequest', { requestId: event.requestId }, event.sessionId);
+  if (method === 'GET') { reads.push(p); if (responseDelay) await delay(responseDelay); if (failures.has('*feature') && !['/api/auth/me','/api/user-selection','/api/centersettings'].includes(p) || failures.has(p) || failures.has('*learning') && (p.startsWith('/api/learning/') || p.startsWith('/api/teaching/'))) return fulfill({message:'HTTP Error '+failureStatus+': Controlled failure http://internal.example/private'},failureStatus); }
+  if (method !== 'GET') {
+    writes.push({ path: p, method, body: event.request.postData });
+    if(writeFailure)return fulfill({message:'Controlled save failure'},500);
+    if(method==='PUT'&&p==='/api/classes/41'){const body=JSON.parse(event.request.postData);savedName=body.className;return fulfill({...classItem(),...body,gradeName:'Grade 8',subjectName:'English',subjectCode:'ENG'});}
+    if(method==='POST'&&p==='/api/classes/41/teachers'){assignedTeacher=true;return fulfill({...teacher(),teacherClassId:13,teacherId:705,teacherName:'Linh Pham',teacherCode:'TCH005',status:'active'});}
+    if(method==='PATCH'&&p==='/api/classes/41/teachers/11/deactivate'){endedTeacher=true;return fulfill(teacher());}
+    if (actionMode === 'writes-ok') {
+      if (p.endsWith('/upload')) return fulfill({ success: true, fileUrl: '/uploads/confirmed.pdf', fileName: 'homework.pdf' });
+      if (p.endsWith('/submissions')) return fulfill({ success: true, data: { submissionId: 72, assignmentId: 51, studentId: actor.userId, fileName: 'homework.pdf', fileUrl: '/uploads/confirmed.pdf', submittedAt: new Date().toISOString() } });
+      if (p.endsWith('/evaluations')) return fulfill({ success: true, data: { ...JSON.parse(event.request.postData), id: 73, createdAt: '27/11/2026' } });
+      if (method === 'DELETE') return fulfill({ success: true });
+    }
+    if (actionMode === 'upload-ok-submit-fail' && p.endsWith('/upload')) return fulfill({ success: true, fileUrl: '/uploads/confirmed.pdf', fileName: 'homework.pdf' });
+    return fulfill({ success: false, message: 'Controlled write failure' }, 500);
+  }
+  if (mode.startsWith('management-') && /^\/api\/(users|classes|subjects|grades)(\/|$)/.test(p)) {
+    const failure = mode.slice('management-'.length);
+    if (failure === 'network') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'ConnectionFailed' }, event.sessionId);
+    return fulfill({ message: 'Controlled failure (HTTP ' + failure + ')' }, Number(failure));
+  }
+  if (mode === 'partial' && p.includes('/notifications/inbox/snapshot')) return fulfill({ message: 'Controlled section failure (HTTP 500)' }, 500);
+  if (mode === 'account-failure' && (p.endsWith('/user-selection') || p.endsWith('/center-settings') || p.endsWith('/my-classes'))) return fulfill({ success: false }, 500);
+  if (mode !== 'partial' && mode !== 'account-failure' && mode !== 'data' && mode !== 'empty' && (p.startsWith('/api/teaching/') || p.startsWith('/api/learning/'))) {
+    if (mode === 'network') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'ConnectionFailed' }, event.sessionId);
+    return fulfill({ success: false }, Number(mode));
+  }
+  return fulfill(fixture(url));
+}
+async function setActor(role, id) {
+  actor = { userId: id, userCode: 'REAL' + id, fullName: 'Current ' + role + ' ' + id, primaryRole: role.replaceAll('-', '_'), roles: [role.replaceAll('-', '_')], status: 'active', redirectPath: '/' + role + '/dashboard' };
+  if (scriptId) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: scriptId });
+  const source = `localStorage.clear();localStorage.setItem('edutrack_auth_token','fixture-token');localStorage.setItem('edutrack_auth_user',${JSON.stringify(JSON.stringify(actor))});window.confirm=()=>true;`;
+  ({ identifier: scriptId } = await send('Page.addScriptToEvaluateOnNewDocument', { source }));
+}
+async function visit(route, nextMode = 'data') {
+  mode = nextMode;
+  const before = exceptions.length;
+  await send('Page.navigate', { url: origin + route });
+  await until(`location.pathname === ${JSON.stringify(route.split('?')[0])} && document.querySelector('.app-container, .main-wrapper, .admin-layout, .sidebar, main') && document.body.innerText.length > 50`, route);
+  await delay(170);
+  const body = await text();
+  assert.doesNotMatch(body, /\[MOCK\]|Lê Văn An|STU001|Hoang Quoc Viet|Hoàng Quốc Việt|Au Duong Tai|Âu Dương Tài|Room 201|Aug 11, 2026|Individual evaluation recorded/i, route);
+  assert.equal(exceptions.length, before, route + ' runtime exceptions: ' + exceptions.slice(before).join('\n'));
+  return body;
+}
+async function button(label) {
+  const expression = `Array.from(document.querySelectorAll('button')).findLast(b => (b.getAttribute('aria-label') || b.textContent.trim()).replace(/ \u2304$/, '') === ${JSON.stringify(label)})`;
+  assert.ok(await evaluate('Boolean(' + expression + ')'), 'Button: ' + label);
+  await evaluate(expression + '.click()');
+}
+try {
+  const ws = await new Promise((resolve, reject) => {
+    browser = spawn(process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-extensions', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + path.join(output, 'profile-' + Date.now()), 'about:blank'], { windowsHide: true, stdio: ['ignore','ignore','pipe'] });
+    const timer = setTimeout(() => reject(Error('Chrome startup timeout')), 10000);
+    browser.on('error', reject);
+    browser.stderr.on('data', chunk => { const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/); if (match) { clearTimeout(timer); resolve(match[1]); } });
+  });
+  socket = new WebSocket(ws); await new Promise(resolve => socket.addEventListener('open', resolve, { once: true }));
+  socket.addEventListener('message', event => {
+    const m = JSON.parse(event.data);
+    if (m.id) { const task = pending.get(m.id); if (task) { clearTimeout(task.timer); pending.delete(m.id); if (m.error) task.reject(Error(JSON.stringify(m.error))); else task.resolve(m.result); } }
+    else if (m.method === 'Fetch.requestPaused') paused({ ...m.params, sessionId: m.sessionId }).catch(error => interceptionErrors.push(error.message));
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push(m.params.args.map(arg => arg.value ?? arg.description ?? '').join(' '));
+    else if (m.method === 'Runtime.exceptionThrown') exceptions.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  });
+  const target = await send('Target.createTarget', { url: 'about:blank' }, null);
+  ({ sessionId: session } = await send('Target.attachToTarget', { targetId: target.targetId, flatten: true }, null));
+  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+
+
+  async function shot(name) {
+    await delay(300);
+    const {cssContentSize}=await send('Page.getLayoutMetrics');
+    const result = await send('Page.captureScreenshot', { format: 'png',captureBeyondViewport:true,clip:{x:0,y:0,width:cssContentSize.width,height:cssContentSize.height,scale:1} });
+    fs.writeFileSync(path.join(output, name + '.png'), Buffer.from(result.data, 'base64'));
+  }
+  async function state(kind) { await until("document.querySelector('[data-state=" + kind + "]')", kind + ' state'); }
+
+
+  async function selectTab(name){await evaluate("Array.from(document.querySelectorAll('[role=tab]')).find(b=>b.textContent.trim().startsWith("+JSON.stringify(name)+")).click()");await delay(150);}
+  async function input(selector,value){await evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(value)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()");}
+  for(const role of ['center-manager','admin-staff']){
+    await setActor(role,1001);await visit('/'+role+'/classes/41','data');await until("document.querySelector('[role=tablist]')",'class ready');await delay(150);
+    for(const name of ['Overview',before?'Subjects':'People','Students','Schedule']){await selectTab(name);await shot(role+'-'+name.toLowerCase()+'-1440');if(!before){assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'desktop overflow');assert.doesNotMatch(await text(),/subject-specific|not assumed|linked to class|Currently the class|Enrolled Subjects|Other Class Student/i);}}
+    if(before)continue;
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[role=tab]')).map(e=>e.textContent.trim().replace(/[0-9]+$/,''))"),['Overview','People','Students','Schedule']);
+    await selectTab('Overview');assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.cd-stat strong')).map(e=>e.textContent)"),['2','1','1','2']);
+    assert.match(await text(),/English/);assert.match(await text(),/Grade 8/);assert.match(await text(),/1.500.000|1,500,000/);
+    await selectTab('Students');await input('input[type=search]','Bao');await until("document.querySelectorAll('.cd-table tbody tr').length===1",'search one student');assert.match(await evaluate("document.querySelector('.cd-table tbody').innerText"),/Bao Tran/);await input('input[type=search]','missing');await until("document.body.innerText.includes('No matching students')",'search empty');await button('Clear search');assert.equal(await evaluate("document.querySelectorAll('.cd-table tbody tr').length"),3);
+    assert.equal(await evaluate("document.querySelector('.cd-panel-heading button').textContent.includes('Enroll Students')"),true);
+    await selectTab('Schedule');assert.equal(await evaluate("document.querySelector('.cd-panel-heading a').getAttribute('href')"),'/'+role+'/schedule?classId=41');assert.equal(writes.length,0,'schedule navigation performs no mutation');await shot(role+'-schedule-navigation');
+    for(const name of ['Overview','People','Students','Schedule']){await visit('/'+role+'/classes/41','empty');await selectTab(name);assert.equal(await evaluate("document.querySelectorAll('.class-detail [data-state=error]').length"),0,'empty success');await shot(role+'-empty-'+name.toLowerCase()+'-1440');}
+    failures=new Set(['/api/teacherclasses','/api/taclasses']);await visit('/'+role+'/classes/41','data');await selectTab('People');assert.equal(await evaluate("document.querySelectorAll('.cd-people-grid .et-state-art').length"),0,'aggregated staff error compact');await shot(role+'-people-error');failures.clear();await button('Retry');await until("document.querySelector('.cd-staff-list')",'staff recovery');
+    failures=new Set(['/api/studentclasses']);await visit('/'+role+'/classes/41','data');assert.equal(await evaluate("document.querySelector('.cd-stat strong').textContent"),'—');assert.match(await text(),/Olivia Nguyen/);assert.doesNotMatch(await text(),/No students enrolled yet/);await selectTab('Students');await shot(role+'-students-error');failures.clear();await button('Retry');await until("document.querySelector('.cd-table tbody')",'students retry');
+    failures=new Set(['/api/classes/41']);await visit('/'+role+'/classes/41','data');assert.equal(await evaluate("document.querySelectorAll('.et-state-page').length"),1);assert.equal(await evaluate("!!document.querySelector('.class-detail')"),false);failures.clear();await button('Try Again');await until("document.querySelector('.cd-hero')",'primary recovery');
+    for(const restriction of ['readonly','ineligible']){await visit('/'+role+'/classes/41',restriction);await selectTab('Schedule');assert.equal(await evaluate("Array.from(document.querySelectorAll('.cd-tab-content a')).some(b=>/Manage Schedule/.test(b.textContent))"),false,'respect '+restriction+' capabilities');assert.match(await text(),/Monday/i);}
+    failures=new Set(['/api/schedule/management/capabilities']);await visit('/'+role+'/classes/41','data');await selectTab('Schedule');assert.match(await text(),/Schedule management unavailable/);assert.match(await text(),/Monday/i);assert.equal(await evaluate("!!Array.from(document.querySelectorAll('.cd-tab-content a')).find(b=>b.textContent.includes('Manage Schedule'))"),false);failures.clear();await button('Retry');await until("Array.from(document.querySelectorAll('.cd-tab-content a')).some(b=>b.textContent.includes('Manage Schedule'))",'capability recovery');
+    results.push(role+' populated/empty/partial error/recovery/navigation/capability gates');
+  }
+  if(!before){
+    await setActor('center-manager',1001);await visit('/center-manager/classes/41','data');await selectTab('People');await button('Assign Teacher');await until("document.querySelector('.usp-row input')",'eligible candidates');await evaluate("document.querySelector('[aria-label=\"Select Linh Pham\"]').click()");await button('Save Assignment');await until("document.querySelector('.cd-staff-list')?.innerText.includes('Linh Pham')",'confirmed teacher assigned');
+    assert.equal(await evaluate("document.querySelector('[role=tab][aria-selected=true]').textContent.trim()"),'People','assignment keeps selected tab');
+    await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')==='Unassign Olivia Nguyen').click()");await button('Confirm Unassign');await until("document.querySelector('.cd-staff-list')?.innerText.includes('Assignment ended')",'deactivation confirmed');
+    await button('Edit Class');await until("document.querySelector('#class-className')",'class editor');await input('#class-className','English 8 · Updated');await button('Save Changes');await until("document.querySelector('#class-name')?.textContent==='English 8 · Updated'",'class update confirmed');assert.equal(writes.length,3,'only explicitly tested existing commands');
+    results.push('existing staff assign/unassign and class edit confirmed; tab preserved');
+    for(const width of [1920,1280,768,390,360]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height:width<=390?844:1000,deviceScaleFactor:1,mobile:false});await visit('/center-manager/classes/41','data');for(const name of ['Overview','People','Students','Schedule']){await selectTab(name);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,name+' '+width+' overflow');if(width===390||width===768)await shot(name.toLowerCase()+'-'+width);}
+      results.push('responsive all tabs '+width);
+    }
+    await evaluate("document.querySelector('#class-tab-Overview').focus();document.querySelector('#class-tab-Overview').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");assert.equal(await evaluate("document.activeElement.id"),'class-tab-People');assert.equal(await evaluate("document.activeElement.getAttribute('aria-selected')"),'true');assert.notEqual(await evaluate("getComputedStyle(document.activeElement).outlineStyle"),'none');results.push('keyboard tabs and focus');
+  }
+  assert.deepEqual(exceptions,[]);assert.deepEqual(interceptionErrors,[]);
+  fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({before,results,reads,writes,exceptions,interceptionErrors,consoleErrors},null,2));console.log('PASS Class Detail redesign '+results.length+' groups');
+}catch(error){const shot=await send('Page.captureScreenshot',{format:'png'}).catch(()=>null);if(shot)fs.writeFileSync(path.join(output,'failure.png'),Buffer.from(shot.data,'base64'));fs.writeFileSync(path.join(output,'failure.json'),JSON.stringify({message:error.message,results,exceptions,interceptionErrors,writes},null,2));throw error;}
+finally{if(socket?.readyState===1){await send('Browser.close',{},null).catch(()=>{});socket.close();}browser?.kill();for(const p of pending.values())clearTimeout(p.timer);server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

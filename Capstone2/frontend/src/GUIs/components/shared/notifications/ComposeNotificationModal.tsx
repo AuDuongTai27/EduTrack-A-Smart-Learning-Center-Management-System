@@ -1,3 +1,4 @@
+import { DataState } from '../../Common/DataState';
 import ModalIcon from '../../Common/ModalIcon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { classApi } from '../../../../api/classApi';
@@ -94,11 +95,11 @@ export default function ComposeNotificationModal({ open, onSent, onClose }: { op
             <strong>{notificationRecipientRoles.student}</strong><br />{studentParentNotificationHint}
           </p>}
           {scope === 'user' && <RecipientCombobox value={recipient} onChange={row => { setRecipient(row); setError(''); }} disabled={busy} />}
-          {scope === 'class' && (lookupBusy ? <p role="status">Loading classes...</p> : lookupError ? <p role="alert" className="text-danger">{lookupError} <button type="button" className="btn btn-link" onClick={() => { setLookupBusy(true); setLookupError(''); setRetry(n => n + 1); }}>Retry</button></p>
-            : !classes.length && <p role="status">No active or upcoming classes available.</p>)}
+          {scope === 'class' && (lookupBusy ? <p role="status">Loading classes...</p> : lookupError ? <DataState size="compact" error message={lookupError} onRetry={() => { setLookupBusy(true); setLookupError(''); setRetry(n => n + 1); }} />
+            : !classes.length && <DataState size="compact" message="No active or upcoming classes available." />)}
           <p className="ntf-audience-hint">When a student receives a notification, parents with an active and linked account will also receive it. Senders can track it in Sent.</p>
         </fieldset>
-        {error && <p role="alert" className="alert alert-danger">{error}</p>}
+        {error && <DataState size="compact" error message={error} />}
       </div>
       <footer className="ntf-compose-footer"><button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={close}>Cancel</button>
         <button type="submit" className="btn btn-primary" disabled={busy || !valid}>{busy ? 'Sending...' : 'Send Notification'}</button></footer>

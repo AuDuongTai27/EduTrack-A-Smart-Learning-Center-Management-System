@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { StaffWorkspaceOption } from '../../../api/authApi';
@@ -5,6 +6,7 @@ import { announceTopbarPanel, useTopbarDismiss } from '../../hooks/useTopbarDism
 import CenterManagerTopbarAvatar from '../admin/CenterManager/CenterManagerTopbarAvatar';
 
 export interface TopbarAccountMenuProps {
+  recovery?: ReactNode;
   roleLabel: string;
   displayName: string;
   avatarUrl?: string | null;
@@ -29,6 +31,7 @@ export interface TopbarAccountMenuProps {
  * Teacher, and Teaching Assistant portals.
  */
 export function TopbarAccountMenu({
+  recovery,
   roleLabel,
   displayName,
   avatarUrl,
@@ -103,6 +106,7 @@ export function TopbarAccountMenu({
           role="region"
           aria-label={`${roleLabel} account options`}
         >
+          {recovery}
           <div className="learner-account-summary">
             <strong>{displayName}</strong>
             {email && <span>{email}</span>}

@@ -91,8 +91,8 @@ test("Vietnam month boundaries are independent of UTC and browser timezone", () 
   ];
   assert.equal(collectedInMonth(payments, now), 5400);
   assert.equal(calculateTuitionMetrics([invoice()], payments, now).monthlyCollected, 5400);
-  assert.equal(currentCollectionLabel(new Date("2026-10-31T17:00:00Z")), "Tháng 11/2026");
-  assert.equal(currentCollectionLabel(new Date("2026-11-30T17:00:00Z")), "Tháng 12/2026");
+  assert.equal(currentCollectionLabel(new Date("2026-10-31T17:00:00Z")), "Month 11/2026");
+  assert.equal(currentCollectionLabel(new Date("2026-11-30T17:00:00Z")), "Month 12/2026");
 });
 
 test("collection rates use receipts for the same invoice cohort, independent of payment date", () => {
@@ -127,10 +127,10 @@ test("empty successful results are real zero amounts but have no defined percent
 });
 
 test("an invalid paidAt cannot be silently omitted from monthly cash", () => {
-  assert.throws(() => collectedInMonth([payment(1_000_000, {paidAt: "invalid"})], now), /ngày thu/);
+  assert.throws(() => collectedInMonth([payment(1_000_000, {paidAt: "invalid"})], now), /payment date/i);
   const metrics = calculateTuitionMetrics([invoice()], [payment(1_000_000, {paidAt: "invalid"})], now);
   assert.equal(metrics.monthlyCollected, null);
-  assert.match(metrics.monthlyCollectionError, /ngày thu/);
+  assert.match(metrics.monthlyCollectionError, /payment date/i);
   assert.equal(metrics.collected, 1_000_000);
   assert.equal(metrics.outstanding, 2_000_000);
   assert.equal(invoiceTotal([invoice()]), 3_000_000);

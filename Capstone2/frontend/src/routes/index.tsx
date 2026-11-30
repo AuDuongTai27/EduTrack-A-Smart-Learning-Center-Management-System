@@ -1,5 +1,8 @@
 import React from "react";
-import { useRoutes } from "react-router-dom";
+import { useNavigate, useRoutes } from "react-router-dom";
+import { StateRecoveryContext } from '../GUIs/components/Common/DataState';
+import { authApi, getAuthUser } from '../api/authApi';
+import { resolveDashboardPath } from './RoleRouteGuard';
 import type { RouteObject } from "react-router-dom";
 import { landingRoutes } from "./landing.routes";
 import { studentRoutes } from "./student.routes";
@@ -25,7 +28,15 @@ export const routes: RouteObject[] = [
 ];
 
 export const AppRoutes: React.FC = () => {
-  return useRoutes(routes);
+  const content = useRoutes(routes);
+  const navigate = useNavigate();
+  return <StateRecoveryContext.Provider value={{
+    signIn: { label: 'Sign In', onClick: () => { authApi.logout(); navigate('/'); } },
+    dashboard: { label: 'Back to Dashboard', onClick: () => {
+      const user = getAuthUser();
+      navigate(user ? user.redirectPath || resolveDashboardPath(user.primaryRole) : '/');
+    } },
+  }}>{content}</StateRecoveryContext.Provider>;
 };
 
 export default AppRoutes;

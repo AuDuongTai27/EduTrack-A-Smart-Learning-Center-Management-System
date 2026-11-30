@@ -17,40 +17,42 @@ export function useTuitionData() {
   const [payments, setPayments] = useState<QueryState<PaymentDto>>(initialQuery);
   const [now, setNow] = useState(() => new Date());
   const mounted = useRef(false);
-  const generation = useRef(0);
-
-  const refresh = useCallback(async () => {
-    const request = ++generation.current;
-    const active = () => mounted.current && request === generation.current;
-    if (active()) {
-      setInvoices(previous => ({ ...previous, loading: true, error: null }));
-      setPayments(previous => ({ ...previous, loading: true, error: null }));
-      setNow(new Date());
-    }
-    async function read<T>(fetch: () => Promise<{ data: T[] }>, set: (state: QueryState<T>) => void) {
+  const epochs = useRef({ invoices: 0, payments: 0 });
+  const pending = useRef(new Map<string, Promise<unknown>>());
+  const read = useCallback(<T,>(key: 'invoices' | 'payments', fetch: () => Promise<{ data: T[] }>, set: (state: QueryState<T>) => void, markLoading: () => void): Promise<QueryState<T>> => {
+    const current = pending.current.get(key);
+    if (current) return current as Promise<QueryState<T>>;
+    const request = ++epochs.current[key];
+    if (mounted.current) markLoading();
+    const task = (async () => {
       let next: QueryState<T>;
       try {
         const result = await fetch();
-        if (!Array.isArray(result.data)) throw new Error("Tuition API returned invalid data.");
+        if (!Array.isArray(result.data)) throw new Error('Tuition API returned invalid data.');
         next = { data: result.data, error: null, loading: false };
-      } catch (cause) {
-        next = { data: null, error: cause instanceof Error ? cause.message : "Failed to load tuition data.", loading: false };
-      }
-      if (active()) set(next);
+      } catch (cause) { next = { data: null, error: cause instanceof Error ? cause.message : 'Failed to load tuition data.', loading: false }; }
+      if (mounted.current && epochs.current[key] === request) set(next);
+      if (epochs.current[key] === request) pending.current.delete(key);
       return next;
-    }
-    const [invoiceResult, paymentResult] = await Promise.all([
-      read(() => tuitionDAL.getAllTuitions(), setInvoices),
-      read(() => tuitionDAL.getAllPayments(), setPayments),
-    ]);
-    return { invoices: invoiceResult, payments: paymentResult };
+    })();
+    pending.current.set(key, task); return task;
   }, []);
-
+  const loadInvoices = useCallback(() => read('invoices', () => tuitionDAL.getAllTuitions(), setInvoices,
+    () => setInvoices(previous => ({ ...previous, loading: true }))), [read]);
+  const loadPayments = useCallback(() => read('payments', () => tuitionDAL.getAllPayments(), setPayments,
+    () => setPayments(previous => ({ ...previous, loading: true }))), [read]);
+  const refresh = useCallback(async () => {
+    setNow(new Date());
+    const [invoiceResult, paymentResult] = await Promise.all([loadInvoices(), loadPayments()]);
+    return { invoices: invoiceResult, payments: paymentResult };
+  }, [loadInvoices, loadPayments]);
+  const retryFailed = useCallback((only?: string[]) => Promise.all([
+    ...(invoices.error && (!only || only.includes('invoices')) ? [loadInvoices()] : []), ...(payments.error && (!only || only.includes('payments')) ? [loadPayments()] : []),
+  ]), [invoices.error, payments.error, loadInvoices, loadPayments]);
   useEffect(() => {
-    mounted.current = true;
-    void refresh();
+    mounted.current = true; void refresh();
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => { mounted.current = false; generation.current++; window.clearInterval(timer); };
+    return () => { mounted.current = false; epochs.current.invoices++; epochs.current.payments++; pending.current.clear(); window.clearInterval(timer); };
   }, [refresh]);
 
   const invoiceReady = !invoices.loading && invoices.data != null && !invoices.error;
@@ -75,7 +77,7 @@ export function useTuitionData() {
   }, []);
 
   return {
-    invoices, payments, rows, now, invoiceReady, paymentReady, balanceReady, refresh, upsertInvoice,
+    invoices, payments, rows, now, invoiceReady, paymentReady, balanceReady, refresh, retryFailed, reloadPayments: loadPayments, upsertInvoice,
     loading: invoices.loading,
     error: [invoices.error && `Invoices: ${invoices.error}`, payments.error && `Payments: ${payments.error}`].filter(Boolean).join(" ") || null,
     monthlyCollected: monthly.amount,

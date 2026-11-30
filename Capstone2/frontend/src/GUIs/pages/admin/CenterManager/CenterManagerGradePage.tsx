@@ -1,3 +1,4 @@
+import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,10 +30,10 @@ export default function CenterManagerGradePage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const deleteLock = useRef(false);
-  const refresh = () => {setLoading(true); setError(null); setRevision(value => value + 1);};
+  const refresh = () => {setLoading(true); setRevision(value => value + 1);};
   useEffect(() => {
     let active = true;
-    gradeManagementApi.getAll().then(data => {if (active) setItems(data);})
+    gradeManagementApi.getAll().then(data => {if (active) {setItems(data); setError(null);}})
       .catch(cause => {if (active) {setItems([]); setError(classError(cause));}})
       .finally(() => {if (active) setLoading(false);});
     return () => {active = false;};
@@ -59,11 +60,11 @@ export default function CenterManagerGradePage() {
     catch (cause) {setDeleteError(classError(cause));}
     finally {deleteLock.current = false; setDeletingBusy(false);}
   };
+  if (error) return <><PageHeader title="Grade Management" breadcrumbItems={[{label:'Center Manager',path:'/center-manager'},{label:'Grades'}]} /><DataState context="grades" size="page" error message={error} onRetry={refresh} retrying={loading} /></>;
   return <>
     <PageHeader title="Grade Management" breadcrumbItems={[{label: "Center Manager", path: "/center-manager"}, {label: "Grades"}]}
       action={<button type="button" className="btn btn-primary d-flex align-items-center shadow-sm" onClick={() => {setSuccess(null); setEditor("new");}}><i className="bi bi-plus-square me-2" />Add Grade</button>} />
     {success && <div className="alert alert-success alert-dismissible" role="status">{success}<button type="button" className="btn-close" aria-label="Close notification" onClick={() => setSuccess(null)} /></div>}
-    {error && <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm btn-outline-danger" onClick={refresh}>Retry</button></div>}
     <div className="card user-list-card border-0 shadow-sm">
       <div className="card-header user-list-header bg-white py-3 border-bottom"><div className="row g-3 align-items-center">
         <div className="col-12 col-lg-6"><div className="user-search position-relative"><i className="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted" />
@@ -79,7 +80,6 @@ export default function CenterManagerGradePage() {
       <div className="table-responsive"><table className="table user-table align-middle mb-0 table-hover" aria-label="Grade list">
         <thead className="table-light"><tr><th>No.</th><th>Grade Name</th><th className="text-center">Total Classes</th><th>Status</th><th className="text-center">Action</th></tr></thead>
         <tbody>{loading ? <tr><td colSpan={5} className="text-center py-5 text-muted" role="status">Loading grades...</td></tr>
-          : error ? <tr><td colSpan={5} className="text-center py-5 text-danger">Failed to load grades.</td></tr>
             : !visible.length ? <tr><td colSpan={5} className="text-center py-5 text-muted">{items.length ? "No matching grades found." : "No grades available."}</td></tr>
               : visible.map((item, index) => <tr key={item.gradeId}>
                 <td>{(page - 1) * entries + index + 1}</td>

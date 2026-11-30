@@ -182,7 +182,7 @@ export function installAuthFetchInterceptor(): void {
     const response = await originalFetch(input, nextInit);
 
     const isMeEndpoint = requestUrl.includes('/api/auth/me');
-    if (response.status === 401 && isMeEndpoint && token) {
+    if (response.status === 401 && isMeEndpoint && token && getAuthToken() === token) {
       clearAuthSession();
     }
 
@@ -319,6 +319,9 @@ export const authApi = {
       },
     });
 
+    // A refresh belongs to the session that started it, including a late 401.
+    if (getAuthToken() !== token) return null;
+
     if (!response.ok) {
       if (response.status === 401) {
         clearAuthSession();
@@ -327,8 +330,10 @@ export const authApi = {
     }
 
     const user = (await response.json()) as AuthUserDto;
+    if (getAuthToken() !== token) return null;
     if (user && user.userId > 0) {
       const current = getAuthUser();
+      if (current && current.userId !== user.userId) return null;
       const mergedUser: AuthUserDto =
         current && current.userId === user.userId && current.primaryRole
           ? {
