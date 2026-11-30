@@ -57,12 +57,13 @@ export function StudentProfilePage() {
     setIsEditing(true);
   };
 
-  const handleSave = async () => {
-    if (!formData || isSaving) return;
+  const handleSave = async (dataOverride?: StudentProfileData) => {
+    const dataToSave = dataOverride ?? formData;
+    if (!dataToSave || isSaving) return;
     setIsSaving(true);
     setSaveError(null);
     try {
-      const updated = await learningDAL.updateStudentProfile(formData, DEFAULT_STUDENT_ID);
+      const updated = await learningDAL.updateStudentProfile(dataToSave, DEFAULT_STUDENT_ID);
       setProfile(updated);
       setFormData(updated);
       setIsEditing(false);
