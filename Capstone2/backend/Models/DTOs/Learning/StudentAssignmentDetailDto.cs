@@ -12,6 +12,8 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string? FileUrl { get; set; }
         public string DueDate { get; set; } = string.Empty;
         public decimal MaxScore { get; set; } = 10.0m;
+        public bool IsClosed { get; set; }
+        public string? ClosedAt { get; set; }
         public bool IsAiGradingEnabled { get; set; } = true;
         public string? RubricJson { get; set; }
         public StudentSubmissionDetailDto? Submission { get; set; }

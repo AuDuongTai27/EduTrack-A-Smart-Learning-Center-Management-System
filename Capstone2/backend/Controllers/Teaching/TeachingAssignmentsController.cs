@@ -197,6 +197,68 @@ namespace EduTrack.API.Controllers.Teaching
         }
 
         /// <summary>
+        /// Đóng bài tập đã hết hạn (chỉ dành cho Teacher)
+        /// PATCH /api/teaching/assignments/{id}/close
+        /// </summary>
+        [HttpPatch("{id:int}/close")]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
+        public async Task<IActionResult> CloseAssignment(int id)
+        {
+            if (id <= 0)
+            {
+                return BadRequest(new { success = false, message = "Mã bài tập không hợp lệ." });
+            }
+
+            try
+            {
+                var updated = await _assignmentService!.CloseAssignmentAsync(id);
+                return Ok(new
+                {
+                    success = true,
+                    message = "Đã đóng bài tập thành công!",
+                    data = updated
+                });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { success = false, message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Mở lại bài tập đã đóng (chỉ dành cho Teacher)
+        /// PATCH /api/teaching/assignments/{id}/reopen
+        /// </summary>
+        [HttpPatch("{id:int}/reopen")]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
+        public async Task<IActionResult> ReopenAssignment(int id)
+        {
+            if (id <= 0)
+            {
+                return BadRequest(new { success = false, message = "Mã bài tập không hợp lệ." });
+            }
+
+            try
+            {
+                var updated = await _assignmentService!.ReopenAssignmentAsync(id);
+                return Ok(new
+                {
+                    success = true,
+                    message = "Đã mở lại bài tập thành công!",
+                    data = updated
+                });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
         /// Lấy danh sách bài nộp của học sinh cho bài tập
         /// GET /api/teaching/assignments/{id}/submissions
         /// </summary>

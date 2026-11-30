@@ -23,9 +23,9 @@ export function ClassAssignmentRow({ assignment: asg }: ClassAssignmentRowProps)
       color: '#047857',
       border: '1px solid #A7F3D0',
     };
-  } else if (asg.status === 'Quá hạn') {
+  } else if (asg.isClosed || asg.status === 'Quá hạn') {
     statusClass = 'asg-status-quahan';
-    icon = 'bi-x-circle';
+    icon = asg.isClosed ? 'bi-lock-fill' : 'bi-x-circle';
     iconBoxStyle = {
       backgroundColor: '#FEF2F2',
       color: '#B91C1C',
@@ -52,7 +52,13 @@ export function ClassAssignmentRow({ assignment: asg }: ClassAssignmentRowProps)
       <span className={`asg-status-badge ${statusClass}`}>
         <i className={`bi ${icon}`}></i>
         <span>
-          {asg.status === 'Đã nộp' ? 'Submitted' : asg.status === 'Quá hạn' ? 'Overdue' : 'Not Submitted'}
+          {asg.status === 'Đã nộp'
+            ? 'Submitted'
+            : asg.isClosed
+            ? 'Closed'
+            : asg.status === 'Quá hạn'
+            ? 'Overdue'
+            : 'Not Submitted'}
         </span>
       </span>
       <i className="bi bi-chevron-right asg-chevron"></i>

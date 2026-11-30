@@ -1,4 +1,4 @@
-export type SubmissionStatus = 'not-submitted' | 'submitted' | 'overdue';
+export type SubmissionStatus = 'not-submitted' | 'submitted' | 'overdue' | 'closed';
 
 export interface AssignmentDetailItem {
   id?: number;
@@ -9,6 +9,8 @@ export interface AssignmentDetailItem {
   classId: number;
   score?: string;
   maxScore?: number;
+  isClosed?: boolean;
+  closedAt?: string | null;
   description?: string | null;
   fileUrl?: string | null;
 }

@@ -27,11 +27,16 @@ function AssignmentOverviewCard({
     ? new Date(assignment.dueDate).toLocaleString()
     : "Not provided");
 
+  const isClosed = Boolean(assignment?.isClosed || assignment?.status === "closed");
+  const isPastDue = Boolean(assignment?.dueDate && new Date(assignment.dueDate).getTime() < Date.now());
+
   // Modal states
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
+  const [statusModalAction, setStatusModalAction] = useState<"close" | "reopen" | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
+  const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Edit form states
@@ -175,6 +180,29 @@ function AssignmentOverviewCard({
     }
   };
 
+  const handleStatusActionConfirm = async () => {
+    if (!assignment?.assignmentId || !statusModalAction) return;
+    try {
+      setUpdatingStatus(true);
+      setErrorMsg(null);
+      const updated =
+        statusModalAction === "close"
+          ? await teachingDAL.closeAssignment(assignment.assignmentId)
+          : await teachingDAL.reopenAssignment(assignment.assignmentId);
+      setStatusModalAction(null);
+      if (onAssignmentUpdated) {
+        onAssignmentUpdated(updated);
+      }
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message ||
+          `Failed to ${statusModalAction === "close" ? "close" : "reopen"} assignment.`
+      );
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   return (
     <>
       <div className="card class-list-card border-0 mb-4 shadow-sm">
@@ -182,9 +210,16 @@ function AssignmentOverviewCard({
           {/* Header Top Row */}
           <div className="d-flex align-items-start justify-content-between flex-wrap gap-3">
             <div>
-              <span className="badge bg-primary-subtle text-primary fw-medium mb-2 px-2 py-1">
-                {displayClass}
-              </span>
+              <div className="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <span className="badge bg-primary-subtle text-primary fw-medium px-2 py-1">
+                  {displayClass}
+                </span>
+                {isClosed && (
+                  <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle fw-medium px-2 py-1 d-inline-flex align-items-center gap-1">
+                    <i className="bi bi-lock-fill" /> Closed
+                  </span>
+                )}
+              </div>
               <h3 className="mb-1 text-dark fw-bold">
                 {title}
               </h3>
@@ -204,7 +239,31 @@ function AssignmentOverviewCard({
               </div>
             </div>
             {!readOnly && (
-              <div className="d-flex align-items-center gap-2 flex-shrink-0">
+              <div className="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                {!isClosed && isPastDue && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setStatusModalAction("close");
+                    }}
+                    className="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1 rounded-2 px-3"
+                  >
+                    <i className="bi bi-lock" /> Close
+                  </button>
+                )}
+                {isClosed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setStatusModalAction("reopen");
+                    }}
+                    className="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1 rounded-2 px-3"
+                  >
+                    <i className="bi bi-unlock" /> Reopen
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowEditModal(true)}
@@ -600,6 +659,82 @@ function AssignmentOverviewCard({
                     <>
                       <i className="bi bi-trash" />
                       <span>Yes, Delete</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </ModalSurface>
+          </div>
+        </div>
+      )}
+
+      {/* Close / Reopen Confirmation Modal */}
+      {statusModalAction && (
+        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
+          <div className="modal-dialog modal-dialog-centered modal-sm">
+            <ModalSurface className="modal-content">
+              <div className="modal-header border-bottom-0 pb-0">
+                <h5 className={`modal-title fw-bold ${statusModalAction === "close" ? "text-warning-emphasis" : "text-success"}`}>
+                  <ModalIcon name={statusModalAction === "close" ? "warning" : "file"} />{" "}
+                  {statusModalAction === "close" ? "Close Assignment" : "Reopen Assignment"}
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setStatusModalAction(null)}
+                  disabled={updatingStatus}
+                />
+              </div>
+              <div className="modal-body p-4 text-center">
+                <i
+                  className={`bi ${
+                    statusModalAction === "close"
+                      ? "bi-lock-fill text-warning"
+                      : "bi-unlock-fill text-success"
+                  } fs-1 d-block mb-3`}
+                />
+                <p className="text-dark fw-medium mb-1">
+                  {statusModalAction === "close"
+                    ? <>Are you sure you want to close <strong>"{title}"</strong>?</>
+                    : <>Are you sure you want to reopen <strong>"{title}"</strong>?</>}
+                </p>
+                <p className="text-muted small mb-0">
+                  {statusModalAction === "close"
+                    ? "Students will no longer be able to submit, resubmit, or delete submissions for this assignment."
+                    : "Students will be able to submit or update their submissions again."}
+                </p>
+                {errorMsg && (
+                  <div className="alert alert-danger py-2 small mt-3">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer border-top-0 pt-0 justify-content-center pb-4">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm px-4"
+                  onClick={() => setStatusModalAction(null)}
+                  disabled={updatingStatus}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm px-4 d-inline-flex align-items-center gap-1 ${
+                    statusModalAction === "close" ? "btn-warning text-dark" : "btn-success"
+                  }`}
+                  onClick={handleStatusActionConfirm}
+                  disabled={updatingStatus}
+                >
+                  {updatingStatus ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm" role="status" />
+                      <span>{statusModalAction === "close" ? "Closing..." : "Reopening..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className={`bi ${statusModalAction === "close" ? "bi-lock" : "bi-unlock"}`} />
+                      <span>{statusModalAction === "close" ? "Yes, Close" : "Yes, Reopen"}</span>
                     </>
                   )}
                 </button>

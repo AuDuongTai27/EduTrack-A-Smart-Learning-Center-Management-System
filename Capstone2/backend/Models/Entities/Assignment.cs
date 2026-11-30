@@ -52,6 +52,12 @@ namespace EduTrack.API.Models.Entities
         [Column("is_ai_grading_enabled")]
         public bool IsAiGradingEnabled { get; set; } = true;
 
+        [Column("is_closed")]
+        public bool IsClosed { get; set; } = false;
+
+        [Column("closed_at")]
+        public DateTime? ClosedAt { get; set; }
+
         // Navigation Properties
         [ForeignKey("ClassId")]
         public virtual Class Class { get; set; } = null!;

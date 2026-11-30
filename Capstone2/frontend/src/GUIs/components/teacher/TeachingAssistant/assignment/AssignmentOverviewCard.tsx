@@ -14,15 +14,24 @@ function AssignmentOverviewCard({ assignment, className }: AssignmentOverviewCar
     ? new Date(assignment.dueDate).toLocaleString()
     : "Not provided");
 
+  const isClosed = Boolean(assignment?.isClosed || assignment?.status === "closed");
+
   return (
     <div className="card class-list-card border-0 mb-4 shadow-sm">
       <div className="card-body p-4">
         {/* Header Top Row */}
         <div className="d-flex align-items-start justify-content-between flex-wrap gap-3">
           <div>
-            <span className="badge bg-primary-subtle text-primary fw-medium mb-2 px-2 py-1">
-              {displayClass}
-            </span>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-2">
+              <span className="badge bg-primary-subtle text-primary fw-medium px-2 py-1">
+                {displayClass}
+              </span>
+              {isClosed && (
+                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle fw-medium px-2 py-1 d-inline-flex align-items-center gap-1">
+                  <i className="bi bi-lock-fill" /> Closed
+                </span>
+              )}
+            </div>
             <h3 className="mb-1 text-dark fw-bold">
               {title}
             </h3>

@@ -319,6 +319,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     a.Title,
                     a.DueDate,
                     a.MaxScore,
+                    a.IsClosed,
                     Submission = a.Submissions
                         .Where(s => s.StudentId == studentId)
                         .Select(s => new { s.Score })
@@ -382,6 +383,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     Title = a.Title,
                     DueDate = a.DueDate.ToString("dd/MM/yyyy"),
                     Status = a.Submission != null ? "Đã nộp" : "Chưa nộp",
+                    IsClosed = a.IsClosed,
                     Score = a.Submission?.Score,
                     AiScore = null,
                     MaxScore = a.MaxScore
@@ -477,6 +479,8 @@ namespace EduTrack.API.Services.Learning.Implementation
                 FileUrl = NormalizeFileUrl(assignment.FileUrl, "teaching"),
                 DueDate = assignment.DueDate.ToString("dd/MM/yyyy"),
                 MaxScore = assignment.MaxScore,
+                IsClosed = assignment.IsClosed,
+                ClosedAt = assignment.ClosedAt?.ToString("dd/MM/yyyy HH:mm"),
                 IsAiGradingEnabled = assignment.IsAiGradingEnabled,
                 RubricJson = assignment.RubricJson,
                 Submission = subDto
@@ -491,7 +495,12 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             if (assignment == null)
             {
-                throw new InvalidOperationException($"Không tìm thấy bài tập có ID = {request.AssignmentId}");
+                throw new KeyNotFoundException($"Không tìm thấy bài tập có ID = {request.AssignmentId}");
+            }
+
+            if (assignment.IsClosed)
+            {
+                throw new InvalidOperationException("Bài tập đã bị đóng bởi giáo viên và không còn nhận bài nộp.");
             }
 
             string cleanFileName = !string.IsNullOrWhiteSpace(request.FileName)
@@ -548,11 +557,17 @@ namespace EduTrack.API.Services.Learning.Implementation
         public async Task<bool> DeleteSubmissionAsync(int assignmentId, int studentId)
         {
             var existingSubmission = await _context.Submissions
+                .Include(s => s.Assignment)
                 .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId);
 
             if (existingSubmission == null)
             {
                 return false;
+            }
+
+            if (existingSubmission.Assignment?.IsClosed == true)
+            {
+                throw new InvalidOperationException("Bài tập đã bị đóng bởi giáo viên, không thể xóa bài nộp.");
             }
 
             _context.Submissions.Remove(existingSubmission);

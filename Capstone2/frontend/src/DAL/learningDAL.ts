@@ -617,6 +617,7 @@ export const learningDAL = {
           title: a.title,
           dueDate: a.dueDate,
           status: (a.status as 'Chưa nộp' | 'Đã nộp' | 'Quá hạn') || 'Chưa nộp',
+          isClosed: Boolean(a.isClosed),
         }))
         : [];
 
@@ -894,7 +895,12 @@ export const learningDAL = {
     if (apiData) {
       const sub = apiData.submission;
       const hasSubmitted = Boolean(sub);
-      const status: SubmissionStatus = hasSubmitted ? 'submitted' : 'not-submitted';
+      const isClosed = Boolean(apiData.isClosed);
+      const status: SubmissionStatus = hasSubmitted
+        ? 'submitted'
+        : isClosed
+        ? 'closed'
+        : 'not-submitted';
 
       let scoreText: string | undefined;
       if (sub?.score !== null && sub?.score !== undefined) {
@@ -914,6 +920,8 @@ export const learningDAL = {
         classId: apiData.classId,
         score: scoreText,
         maxScore: apiData.maxScore,
+        isClosed,
+        closedAt: apiData.closedAt ?? null,
         description: apiData.description ?? '',
         fileUrl: apiData.fileUrl,
       };
@@ -933,7 +941,7 @@ export const learningDAL = {
   /**
    * Tải tệp bài làm học sinh lên máy chủ (POST /api/learning/submissions/upload)
    */
-  async uploadSubmissionFile(file: File): Promise<{
+  async uploadSubmissionFile(file: File, assignmentId?: number): Promise<{
     success: boolean;
     message: string;
     fileUrl: string;
@@ -941,7 +949,7 @@ export const learningDAL = {
     fileSize: number;
     uploadedAt: string;
   }> {
-    return confirmedUpload(await learningApi.uploadSubmissionFile(file));
+    return confirmedUpload(await learningApi.uploadSubmissionFile(file, assignmentId));
   },
 
   /**

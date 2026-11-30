@@ -39,6 +39,7 @@ export interface AssignmentItem {
   title: string;
   dueDate: string;
   status: 'Chưa nộp' | 'Đã nộp' | 'Quá hạn';
+  isClosed?: boolean;
 }
 
 export const CLASSES_DATA: ClassDetailItem[] = [

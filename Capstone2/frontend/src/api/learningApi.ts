@@ -280,7 +280,8 @@ export const learningApi = {
       body: JSON.stringify(finalPayload),
     });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status} while submitting assignment`);
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err?.message || `HTTP ${response.status} while submitting assignment`);
     }
     const json = await response.json();
     return realRecord(json, ["submissionId","submittedAt","fileUrl"]);
@@ -289,7 +290,7 @@ export const learningApi = {
   /**
    * Tải tệp bài nộp của học sinh lên máy chủ (POST /api/learning/submissions/upload)
    */
-  async uploadSubmissionFile(file: File): Promise<{
+  async uploadSubmissionFile(file: File, assignmentId?: number): Promise<{
     success: boolean;
     message: string;
     fileUrl: string;
@@ -299,6 +300,9 @@ export const learningApi = {
   }> {
     const formData = new FormData();
     formData.append('file', file);
+    if (assignmentId && assignmentId > 0) {
+      formData.append('assignmentId', String(assignmentId));
+    }
     const res = await fetch(`${API_BASE_URL}/learning/submissions/upload`, {
       method: 'POST',
       headers: {
@@ -326,7 +330,8 @@ export const learningApi = {
       }
     );
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status} while deleting submission`);
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err?.message || `HTTP ${response.status} while deleting submission`);
     }
     const confirmation = await response.json();
     if (confirmation?.success !== true) throw new Error('Deletion was not confirmed.');
