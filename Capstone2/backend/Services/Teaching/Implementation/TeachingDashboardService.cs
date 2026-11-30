@@ -42,10 +42,12 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .Where(r => r != null)
                 .ToList();
 
-            bool isTa = roleNames.Contains("teaching_assistant") || roleNames.Contains("ta");
+            bool hasTeacherRole = roleNames.Contains("teacher");
+            bool hasTaRole = roleNames.Contains("teaching_assistant") || roleNames.Contains("ta");
+            bool isTa = !hasTeacherRole && hasTaRole;
 
             // Nếu user_roles chưa gán rõ, kiểm tra tiếp trong bảng phân công
-            if (!isTa && !roleNames.Contains("teacher"))
+            if (!hasTeacherRole && !hasTaRole)
             {
                 bool hasTaClass = await _context.TaClasses.AnyAsync(tac => tac.TaId == userId);
                 bool hasTeacherClass = await _context.TeacherClasses.AnyAsync(tc => tc.TeacherId == userId);
@@ -63,9 +65,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 FullName = user.FullName,
                 Email = user.Email,
                 Phone = user.Phone,
-                Specialty = user.Specialty ?? (isTa ? "Teaching Assistant" : "Giảng dạy chuyên môn"),
+                Specialty = user.Specialty ?? (isTa ? "Teaching Assistant" : "Teaching Specialist"),
                 AvatarUrl = user.AvatarUrl ?? "/assets/img/profiles/avatar-27.jpg",
-                RoleTitle = isTa ? "Trợ giảng chuyên môn" : "Giáo viên chuyên môn",
+                RoleTitle = isTa ? "Teaching Assistant" : "Teacher",
                 Role = isTa ? "teaching_assistant" : "teacher"
             };
 
