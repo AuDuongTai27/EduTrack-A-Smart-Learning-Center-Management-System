@@ -14,7 +14,7 @@ export function ParentClassItem({ classItem: cls }: ParentClassItemProps) {
   const attendanceRate =
     cls.totalLessons > 0
       ? Math.round((cls.attendedLessons / cls.totalLessons) * 100)
-      : 100;
+      : null;
 
   return (
     <Link
@@ -66,13 +66,13 @@ export function ParentClassItem({ classItem: cls }: ParentClassItemProps) {
               className="small fw-bold text-primary"
               style={{ fontSize: '12px', color: '#2563EB' }}
             >
-              {attendanceRate}% {cls.totalLessons ? `(${cls.attendedLessons}/${cls.totalLessons})` : ''}
+              {attendanceRate == null ? '—' : `${attendanceRate}%`} {cls.totalLessons ? `(${cls.attendedLessons}/${cls.totalLessons})` : ''}
             </span>
           </div>
           <div className="progress" style={{ height: 6, backgroundColor: '#eef2f6', borderRadius: 4 }}>
             <div
               className="progress-bar bg-primary"
-              style={{ width: `${attendanceRate}%`, borderRadius: 4, backgroundColor: '#2563EB' }}
+              style={{ width: `${attendanceRate ?? 0}%`, borderRadius: 4, backgroundColor: '#2563EB' }}
               role="progressbar"
             />
           </div>
