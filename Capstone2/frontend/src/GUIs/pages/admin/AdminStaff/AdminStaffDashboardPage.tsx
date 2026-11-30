@@ -123,9 +123,7 @@ export default function AdminStaffDashboardPage() {
   });
 
   if (blocked) return <>
-    <PageHeader title="Admin Staff Dashboard" breadcrumbItems={[
-      { label: 'Admin Staff', path: '/admin-staff' }, { label: 'Dashboard' },
-    ]} />
+    <PageHeader title="Admin Staff Dashboard" />
     <DataState context="dashboard" size="page" error message={dashboardFailureMessage(primaryResources.map(resource => resource.error))}
       onRetry={() => retryFailed()} retrying={retrying} />
   </>;
@@ -133,13 +131,7 @@ export default function AdminStaffDashboardPage() {
   return (
     <div className="staff-dashboard">
       {/* Breadcrumb and Quick Access */}
-      <PageHeader
-        title="Admin Staff Dashboard"
-        breadcrumbItems={[
-          { label: "Admin Staff", path: "/admin-staff" },
-          { label: "Dashboard" },
-        ]}
-      />
+      <PageHeader title="Admin Staff Dashboard" />
 
       {(loading || selectionLoading) && (
         <div className="alert alert-info py-2 px-3 mb-3 d-flex align-items-center gap-2" role="status">

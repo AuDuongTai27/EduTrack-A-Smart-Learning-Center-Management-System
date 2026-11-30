@@ -95,9 +95,7 @@ export default function CenterManagerDashboardPage() {
   const tuitionMetrics = useMemo(() => balanceReady ? calculateTuitionMetrics(tuitions, payments.data!, now) : null, [tuitions, payments.data, balanceReady, now]);
 
   if (blocked) return <>
-    <PageHeader title="Center Manager Dashboard" breadcrumbItems={[
-      { label: 'Center Manager', path: '/center-manager' }, { label: 'Dashboard' },
-    ]} />
+    <PageHeader title="Center Manager Dashboard" />
     <DataState context="dashboard" size="page" error
       message={dashboardFailureMessage(primaryResources.map(resource => resource.error))}
       onRetry={() => retryDashboard()} />
@@ -106,13 +104,7 @@ export default function CenterManagerDashboardPage() {
   return (
     <div className="cm-dashboard">
       {/* Breadcrumb and Quick Access */}
-      <PageHeader
-        title="Center Manager Dashboard"
-        breadcrumbItems={[
-          { label: "Center Manager", path: "/center-manager" },
-          { label: "Dashboard" },
-        ]}
-      />
+      <PageHeader title="Center Manager Dashboard" />
 
 
       {/* Success Notification Alert */}
