@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import type { UserDto } from "../../../../../BLL/models/UserDto";
 import type { AttendanceDto } from "../../../../../BLL/models/ProgressDto";
@@ -172,26 +173,27 @@ export default function ProgressTable({
   return (
     <>
       {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          className="position-fixed top-0 start-50 translate-middle-x p-3"
-          style={{ zIndex: 1090, marginTop: "16px" }}
-        >
-          <div className="toast show align-items-center text-bg-success border-0 shadow" role="alert">
-            <div className="d-flex">
-              <div className="toast-body d-flex align-items-center gap-2">
-                <i className="bi bi-check-circle-fill fs-6" />
-                <span>{toastMessage}</span>
+      {toastMessage &&
+        createPortal(
+          <div
+            style={{ position: "fixed", zIndex: 2000, top: "72px", right: "24px", left: "auto", width: "auto" }}
+          >
+            <div className="toast show align-items-center text-bg-success border-0 shadow" role="alert">
+              <div className="d-flex">
+                <div className="toast-body d-flex align-items-center gap-2">
+                  <i className="bi bi-check-circle-fill fs-6" />
+                  <span>{toastMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white me-2 m-auto"
+                  onClick={() => setToastMessage(null)}
+                />
               </div>
-              <button
-                type="button"
-                className="btn-close btn-close-white me-2 m-auto"
-                onClick={() => setToastMessage(null)}
-              />
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Toolbar */}
       <div className="table-toolbar d-flex align-items-center justify-content-end flex-wrap gap-2 px-3 py-2 border-bottom">
