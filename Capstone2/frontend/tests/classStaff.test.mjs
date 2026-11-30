@@ -24,7 +24,7 @@ test("only active accounts with the correct role can be selected; active assignm
 });
 test("candidate load failure or malformed users never becomes an empty success", async () => {
   for (const body of [{users: []}, [null], [{...user(1), roles: [null]}], [{...user(1), userId: 0}]]) {
-    respond(body); await assert.rejects(dal.getCandidates("teachers", []), /không hợp lệ/);
+    respond(body); await assert.rejects(dal.getCandidates("teachers", []), /invalid/i);
   }
   respond({message: "Offline"}, 502); await assert.rejects(dal.getCandidates("teachers", []), /502/);
   respond([]); assert.deepEqual(await dal.getCandidates("teachers", []), []);
@@ -32,7 +32,7 @@ test("candidate load failure or malformed users never becomes an empty success",
 test("invalid class or user IDs are rejected before sending a command", async () => {
   let calls = 0; globalThis.fetch = async () => {calls++; throw Error("Should not send");};
   for (const [classId, userId] of [[0, 8], [17, 0], [17, NaN], [1.5, 8]])
-    await assert.rejects(api.assign("teachers", classId, userId), /hợp lệ/);
+    await assert.rejects(api.assign("teachers", classId, userId), /valid/i);
   assert.equal(calls, 0);
 });
 test("assignment command preserves class, role and selected user and returns the confirmed relationship", async () => {
@@ -55,7 +55,7 @@ test("HTTP success with an invented or mismatched assignment is never reported a
   const saved = {teacherClassId: 91, teacherId: 8, classId: 17, status: "active"};
   for (const body of [null, {success: true}, {...saved, classId: 20}, {...saved, teacherId: 9},
     {...saved, teacherClassId: 0}, {...saved, status: "inactive"}, {taClassId: 91, taId: 8, classId: 17, status: "active"}]) {
-    respond(body); await assert.rejects(api.assign("teachers", 17, 8), /chưa xác nhận/);
+    respond(body); await assert.rejects(api.assign("teachers", 17, 8), /has not confirmed/i);
   }
 });
 test("deactivation is scoped to the selected class, role and relationship ID", async () => {
@@ -70,7 +70,7 @@ test("deactivation is scoped to the selected class, role and relationship ID", a
 test("deactivation rejects bad IDs without sending and rejects failed or mismatched confirmations", async () => {
   let calls = 0; globalThis.fetch = async () => {calls++; throw Error("Should not send");};
   for (const ids of [[0, 91, 8], [17, -1, 8], [17, 91, NaN]])
-    await assert.rejects(api.deactivate("teachers", ...ids), /không hợp lệ/);
+    await assert.rejects(api.deactivate("teachers", ...ids), /invalid/i);
   assert.equal(calls, 0);
   for (const status of [400, 404, 409, 500]) {
     respond({message: "Không ngừng được phân công"}, status);
@@ -79,6 +79,6 @@ test("deactivation rejects bad IDs without sending and rejects failed or mismatc
   const saved = {teacherClassId: 91, teacherId: 8, classId: 17, status: "inactive"};
   for (const body of [null, {success: true}, {...saved, classId: 20}, {...saved, teacherId: 9},
     {...saved, teacherClassId: 92}, {...saved, status: "active"}]) {
-    respond(body); await assert.rejects(api.deactivate("teachers", 17, 91, 8), /chưa xác nhận/);
+    respond(body); await assert.rejects(api.deactivate("teachers", 17, 91, 8), /has not confirmed/i);
   }
 });

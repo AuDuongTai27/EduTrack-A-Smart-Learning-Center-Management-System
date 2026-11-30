@@ -6,6 +6,7 @@ using EduTrack.API.Services.Learning.Implementation;
 using EduTrack.API.Services.Management.Implementation;
 using EduTrack.API.Services.Notifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 static class PropagationChecks
 {
@@ -82,7 +83,7 @@ static class PropagationChecks
             "Parent read/delete never changes sibling parent state");
         check((await db.NotificationRecipients.AsNoTracking().SingleAsync(r => r.NotificationId == direct && r.UserId == 507)).ReadAt == studentRead,
             "Parent read/delete never changes student's original ReadAt");
-        var learner = new LearnerDashboardService(db); var countBefore = await db.Notifications.CountAsync();
+        var learner = new LearnerDashboardService(db, new ConfigurationBuilder().Build()); var countBefore = await db.Notifications.CountAsync();
         check(!(await learner.GetStudentNotificationsAsync(507)).Any(n => n.NotificationId == direct)
             && !(await learner.GetParentNotificationsAsync(601, 508)).Any(n => n.NotificationId == direct), "Legacy learning endpoints respect own soft delete");
         check(!await learner.MarkNotificationAsReadAsync(direct, 509), "Legacy mark-read cannot invent recipients");

@@ -69,8 +69,8 @@ test('the list shows at most five while the shared pending collection retains th
   assert.equal(requests.length, 8);
   const html = render({ requests });
   assert.equal((html.match(/<li>/g) || []).length, 5);
-  assert.doesNotMatch(html, /REQ-6/);
-  for (const value of ['REQ-1', 'Request 1', 'Class Transfer', 'Staff Member', 'Submitted:', 'Pending', 'Medium priority']) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(html, /Request 6|REQ-/);
+  for (const value of ['Request 1', 'Class Transfer', 'Staff Member', 'Submitted:', 'Pending', 'Medium priority']) assert.ok(html.includes(value), value);
 });
 
 test('long titles remain complete and HTML content is escaped', () => {

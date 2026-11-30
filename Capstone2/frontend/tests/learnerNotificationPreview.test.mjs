@@ -40,10 +40,10 @@ test('unverified or unavailable child scope never issues a child notification re
     }));
   }
 });
-test('server read flags and per-account local reads both remove unread badge contributions', async () => {
+test('confirmed server flags determine unread counts despite stale local read IDs', async () => {
   const rows = [row(1), row(2, true), row(3)];
   const result = await loadLearnerNotificationPreview({ role: 'student', userId: 417 }, new Set([1]), { getStudentNotifications: async () => rows });
-  assert.equal(result.unreadCount, 1); assert.deepEqual(result.items.map(n => n.isRead), [true, true, false]);
+  assert.equal(result.unreadCount, 2); assert.deepEqual(result.items.map(n => n.isRead), [false, true, false]);
   assert.equal(rows[0].isRead, false, 'No mutation of API state');
 });
 test('network failure propagates without invented notifications; empty API inbox has zero unread', async () => {
@@ -67,14 +67,14 @@ test('Bell keeps five newest unread rows, counts all unread and preserves read h
   assert(!result.items.some(n => n.notificationId === 100), 'Deleted row is ineligible');
 });
 
-test('zero unread with read history never backfills the Bell; local reads remove rows immediately', async () => {
+test('legacy read history without timestamps stays out of preview; local IDs cannot hide confirmed unread rows', async () => {
   for (const rows of [[], [row(1, true), row(2, true)]]) {
     const result = await loadLearnerNotificationPreview({ role: 'student', userId: 417 }, new Set(), { getStudentNotifications: async () => rows });
     assert.equal(result.unreadCount, 0); assert.deepEqual(quickNotifications(result.items), []);
     assert.equal(result.items.length, rows.length);
   }
   const result = await loadLearnerNotificationPreview({ role: 'parent', userId: 417 }, new Set([1, 2]), { getParentNotifications: async () => [row(1), row(2)] });
-  assert.equal(result.unreadCount, 0); assert.deepEqual(quickNotifications(result.items), []);
+  assert.equal(result.unreadCount, 2); assert.deepEqual(quickNotifications(result.items).map(n => n.notificationId), [2, 1]);
 });
 
 test('confirmed learner read timestamp retains grace without counting as unread or accepting local overrides',async()=>{

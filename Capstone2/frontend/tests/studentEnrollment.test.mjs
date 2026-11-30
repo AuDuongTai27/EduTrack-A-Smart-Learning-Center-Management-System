@@ -54,17 +54,17 @@ test("enrollment, validation, transaction and network failures never become stud
   globalThis.fetch = async () => Response.json({message: "Transaction chưa xác nhận, thử lại"}, {status: 503});
   await assert.rejects(api.createStudent(request), /thử lại/);
   globalThis.fetch = async () => {throw new TypeError("Network error");};
-  await assert.rejects(api.createStudent(request), /cùng yêu cầu/);
+  await assert.rejects(api.createStudent(request), /same request/i);
 });
 test("invalid success response cannot close the form or create a fabricated student", async () => {
   for (const result of [{}, {...user, userCode: "OTHER"}, {...user, userId: 0}, {...user, roles: []}, {...user, gradeId: null}]) {
     globalThis.fetch = async () => Response.json(result);
-    await assert.rejects(api.createStudent(request), /chưa xác nhận/);
+    await assert.rejects(api.createStudent(request), /has not confirmed/i);
   }
 });
 test("Edit Grade requires backend confirmation of the requested ID instead of UI-only success", async () => {
   globalThis.fetch = async () => Response.json({...user, gradeId: 70});
-  await assert.rejects(api.updateUser(101, {fullName: "Synthetic", gradeId: 80}), /chưa xác nhận khối lớp/);
+  await assert.rejects(api.updateUser(101, {fullName: "Synthetic", gradeId: 80}), /has not confirmed the saved grade level/i);
   globalThis.fetch = async () => Response.json({...user, gradeId: 80});
   assert.equal((await api.updateUser(101, {fullName: "Synthetic", gradeId: 80})).gradeId, 80);
 });

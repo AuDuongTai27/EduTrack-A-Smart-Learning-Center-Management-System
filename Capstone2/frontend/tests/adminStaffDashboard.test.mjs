@@ -96,7 +96,7 @@ test("no materialized lesson means no session even when a weekly slot may exist"
 test("session badges follow actual times and completion status, not row position", () => {
   assert.equal(getSessionStatus(session(), new Date("2026-11-06T10:59:00Z")), "Upcoming");
   assert.equal(getSessionStatus(session(), new Date("2026-11-06T11:00:00Z")), "Ongoing");
-  assert.equal(getSessionStatus(session(), new Date("2026-11-06T13:00:00Z")), "Chưa cập nhật");
+  assert.equal(getSessionStatus(session(), new Date("2026-11-06T13:00:00Z")), "Not updated");
   assert.equal(getSessionStatus(session({ status: "completed" }), new Date("2026-11-06T13:00:00Z")), "Completed");
 });
 
@@ -113,7 +113,7 @@ test("personal requests are filtered before counting, sorting and limiting the p
 
 test("approval waiting and in review remain distinct while pending in the database", () => {
   assert.equal(getRequestStatus({ status: "pending", reviewedBy: null }), "Waiting");
-  assert.equal(getRequestStatus({ status: "pending", reviewedBy: 7 }), "Đang xem xét giải quyết");
+  assert.equal(getRequestStatus({ status: "pending", reviewedBy: 7 }), "In Review");
   assert.equal(getRequestStatus({ status: "approved", reviewedBy: 7 }), "approved");
   assert.equal(getRequestStatus({ status: "rejected", reviewedBy: 7 }), "rejected");
 });
@@ -129,20 +129,20 @@ test("API failure stays distinct from an empty successful response; other sectio
   assert.equal(tuition.data.outstanding, 900_000);
 });
 
-test("request type labels map known types to Vietnamese and provide graceful fallback", () => {
-  assert.equal(formatRequestType("tuition_adjustment"), "Điều chỉnh học phí");
-  assert.equal(formatRequestType("refund_request"), "Yêu cầu hoàn phí");
-  assert.equal(formatRequestType("due_date_extension"), "Gia hạn hạn nộp");
-  assert.equal(formatRequestType("student_information_change"), "Thay đổi thông tin HV");
-  assert.equal(formatRequestType("class_transfer"), "Chuyển lớp học");
-  assert.equal(formatRequestType(null), "Khác");
+test("request type labels map known types to the English UI and preserve unknown values", () => {
+  assert.equal(formatRequestType("tuition_adjustment"), "Tuition Adjustment");
+  assert.equal(formatRequestType("refund_request"), "Refund Request");
+  assert.equal(formatRequestType("due_date_extension"), "Due Date Extension");
+  assert.equal(formatRequestType("student_information_change"), "Student Information Change");
+  assert.equal(formatRequestType("class_transfer"), "Class Transfer");
+  assert.equal(formatRequestType(null), "Other");
   assert.equal(formatRequestType("custom_unknown_type"), "custom_unknown_type");
 });
 
 test("request content correctly extracts description and reason without losing details", () => {
   assert.equal(
     getRequestContent({ description: "Gia hạn nộp phí", reason: "Phụ huynh đang đi công tác" }),
-    "Gia hạn nộp phí\n\nLý do: Phụ huynh đang đi công tác",
+    "Gia hạn nộp phí\n\nReason: Phụ huynh đang đi công tác",
   );
   assert.equal(
     getRequestContent({ description: "Đề xuất giảm 10%", reason: "Đề xuất giảm 10%" }),
@@ -154,7 +154,7 @@ test("request content correctly extracts description and reason without losing d
   );
   assert.equal(
     getRequestContent({ description: "", reason: "" }),
-    "Không có nội dung thêm.",
+    "No additional content.",
   );
 });
 
@@ -163,7 +163,7 @@ test("reviewer info distinguishes pending review from completed approval with no
     status: "pending",
     reviewedBy: null,
   });
-  assert.equal(pendingNoReviewer.reviewerText, "Đang chờ Giám đốc duyệt");
+  assert.equal(pendingNoReviewer.reviewerText, "Pending Director Approval");
   assert.equal(pendingNoReviewer.isReviewed, false);
   assert.equal(pendingNoReviewer.reviewNotes, null);
 
