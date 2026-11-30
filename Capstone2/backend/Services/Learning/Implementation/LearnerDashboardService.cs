@@ -1978,11 +1978,19 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             if (schedules == null || schedules.Count == 0)
             {
-                return $"Khai giảng: {startDate:dd/MM/yyyy}";
+                return $"Starts: {startDate:dd/MM/yyyy}";
             }
 
             var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate));
-            if (orderedSchedules.Count == 0) return $"Khai gi?ng: {startDate:dd/MM/yyyy}";
+            if (orderedSchedules.Count == 0)
+            {
+                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today());
+            }
+            if (orderedSchedules.Count == 0)
+            {
+                return $"Starts: {startDate:dd/MM/yyyy}";
+            }
+
             var days = orderedSchedules
                 .Select(s => MapDayOfWeek(s.DayOfWeek))
                 .Distinct()
@@ -1991,9 +1999,7 @@ namespace EduTrack.API.Services.Learning.Implementation
             var first = orderedSchedules.First();
             string timeRange = $"{first.StartTime:hh\\:mm} - {first.EndTime:hh\\:mm}";
 
-            bool hasOnlyChunhat = days.Count == 1 && days[0] == "CN";
-            string dayPrefix = hasOnlyChunhat ? "Chủ Nhật" : $"Thứ {string.Join(", ", days)}";
-            return $"{dayPrefix} ({timeRange})";
+            return $"{string.Join(", ", days)} ({timeRange})";
         }
 
         private static string MapDayOfWeek(string? dayOfWeek)
@@ -2001,14 +2007,14 @@ namespace EduTrack.API.Services.Learning.Implementation
             var normalized = (dayOfWeek ?? string.Empty).Trim().ToLowerInvariant();
             return normalized switch
             {
-                "monday" => "2",
-                "tuesday" => "3",
-                "wednesday" => "4",
-                "thursday" => "5",
-                "friday" => "6",
-                "saturday" => "7",
-                "sunday" => "CN",
-                _ => dayOfWeek ?? "2"
+                "monday" => "Mon",
+                "tuesday" => "Tue",
+                "wednesday" => "Wed",
+                "thursday" => "Thu",
+                "friday" => "Fri",
+                "saturday" => "Sat",
+                "sunday" => "Sun",
+                _ => dayOfWeek ?? "Mon"
             };
         }
 
