@@ -643,6 +643,50 @@ export const teachingApi = {
   },
 
   /**
+   * PATCH /api/teaching/assignments/{id}/close
+   * Đóng bài tập đã hết hạn
+   */
+  async closeAssignment(id: number): Promise<TeachingAssignmentItemDto> {
+    const res = await fetch(`${API_BASE_URL}/teaching/assignments/${id}/close`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${res.status} while closing assignment #${id}`);
+    }
+
+    const body = await res.json();
+    return body.data;
+  },
+
+  /**
+   * PATCH /api/teaching/assignments/{id}/reopen
+   * Mở lại bài tập đã đóng
+   */
+  async reopenAssignment(id: number): Promise<TeachingAssignmentItemDto> {
+    const res = await fetch(`${API_BASE_URL}/teaching/assignments/${id}/reopen`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${res.status} while reopening assignment #${id}`);
+    }
+
+    const body = await res.json();
+    return body.data;
+  },
+
+  /**
    * GET /api/teaching/assignments/{id}/submissions
    * Lấy danh sách bài nộp của học sinh
    */

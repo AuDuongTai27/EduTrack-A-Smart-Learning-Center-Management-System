@@ -16,6 +16,7 @@ export interface ClassAssignmentItemApiDto {
   title: string;
   dueDate: string;
   status: 'Chưa nộp' | 'Đã nộp' | 'Quá hạn';
+  isClosed?: boolean;
   score?: number | null;
   aiScore?: number | null;
   maxScore: number;

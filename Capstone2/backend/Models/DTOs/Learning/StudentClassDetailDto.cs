@@ -53,6 +53,7 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string Title { get; set; } = string.Empty;
         public string DueDate { get; set; } = string.Empty;
         public string Status { get; set; } = "Chưa nộp";
+        public bool IsClosed { get; set; }
         public decimal? Score { get; set; }
         public decimal? AiScore { get; set; }
         public decimal MaxScore { get; set; } = 10.0m;

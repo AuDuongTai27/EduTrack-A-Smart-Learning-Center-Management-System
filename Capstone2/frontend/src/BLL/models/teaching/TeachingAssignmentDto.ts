@@ -58,7 +58,9 @@ export interface TeachingAssignmentItemDto {
   assignmentType: string;
   submissionCount: number;
   gradedCount: number;
-  status: 'active' | 'overdue' | 'graded' | string;
+  status: 'active' | 'overdue' | 'closed' | 'graded' | string;
+  isClosed?: boolean;
+  closedAt?: string | null;
   isAiGradingEnabled: boolean;
   createdAt: string;
 }

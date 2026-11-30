@@ -78,11 +78,11 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public int Id { get; set; }
         public string EvaluatorName { get; set; } = string.Empty;
         public string? EvaluatorAvatarUrl { get; set; }
-        public string EvaluatorRole { get; set; } = "Giáo viên";
+        public string EvaluatorRole { get; set; } = "Teacher";
         public string EvaluationType { get; set; } = "attitude";
-        public string TypeLabel { get; set; } = "Thái độ & Tinh thần học tập";
+        public string TypeLabel { get; set; } = "Learning Attitude & Spirit";
         public string Rating { get; set; } = "good";
-        public string RatingLabel { get; set; } = "Tốt / Đạt yêu cầu";
+        public string RatingLabel { get; set; } = "Good / Satisfactory";
         public string Content { get; set; } = string.Empty;
         public string? Suggestions { get; set; }
         public string CreatedAt { get; set; } = string.Empty;
@@ -120,11 +120,11 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public int StudentId { get; set; }
         public string EvaluatorName { get; set; } = string.Empty;
         public string? EvaluatorAvatarUrl { get; set; }
-        public string EvaluatorRole { get; set; } = "Giáo viên";
+        public string EvaluatorRole { get; set; } = "Teacher";
         public string EvaluationType { get; set; } = "attitude";
-        public string TypeLabel { get; set; } = "Thái độ & Tinh thần học tập";
+        public string TypeLabel { get; set; } = "Learning Attitude & Spirit";
         public string Rating { get; set; } = "good";
-        public string RatingLabel { get; set; } = "Tốt / Đạt yêu cầu";
+        public string RatingLabel { get; set; } = "Good / Satisfactory";
         [Required]
         public string Content { get; set; } = string.Empty;
         public string? Suggestions { get; set; }

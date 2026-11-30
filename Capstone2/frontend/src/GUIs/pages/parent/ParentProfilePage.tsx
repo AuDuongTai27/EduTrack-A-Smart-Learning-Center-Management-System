@@ -12,7 +12,6 @@ interface ParentProfileState {
   fullName: string;
   phone: string;
   email: string;
-  address: string;
   relationship: string;
   avatarUrl?: string | null;
 }
@@ -94,7 +93,6 @@ export function ParentProfilePage() {
         fullName: dto.fullName || 'Parent',
         phone: dto.phone || '',
         email: dto.email || '',
-        address: dto.address || '',
         relationship: dto.relationship || 'Parent',
         avatarUrl: dto.avatarUrl,
       };
@@ -168,7 +166,6 @@ export function ParentProfilePage() {
           fullName: trimmedName,
           phone: trimmedPhone,
           email: trimmedEmail,
-          address: formData.address.trim(),
         },
         currentParentId
       );
@@ -176,7 +173,6 @@ export function ParentProfilePage() {
         fullName: updated.fullName || trimmedName,
         phone: updated.phone ?? trimmedPhone,
         email: updated.email ?? trimmedEmail,
-        address: updated.address ?? formData.address.trim(),
         relationship: formData.relationship,
       };
       setParentInfo(nextInfo);
@@ -337,22 +333,6 @@ export function ParentProfilePage() {
                       </p>
                     </div>
                   </div>
-
-                  <div className="profile-section-item">
-                    <div className="profile-info-icon-box">
-                      <i className="bi bi-geo-alt-fill"></i>
-                    </div>
-                    <div className="flex-grow-1">
-                      <div className="profile-info-label-group">
-                        <span className="profile-info-label">Contact Address</span>
-                      </div>
-                      <p className="profile-info-value">
-                        {parentInfo.address || (
-                          <span className="text-muted fst-italic fw-normal">Not provided</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSave} noValidate className="d-flex flex-column gap-3">
@@ -446,22 +426,6 @@ export function ParentProfilePage() {
                         {fieldErrors.email}
                       </div>
                     )}
-                  </div>
-
-                  <div className="form-field-group">
-                    <label className="form-field-label" htmlFor="parentInputAddress">Contact Address</label>
-                    <div className="input-icon-wrap">
-                      <i className="bi bi-geo-alt"></i>
-                      <input
-                        type="text"
-                        id="parentInputAddress"
-                        className="et-form-input"
-                        value={formData.address}
-                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                        placeholder="Enter contact address"
-                        disabled={isSaving}
-                      />
-                    </div>
                   </div>
 
                   <div className="d-flex align-items-center justify-content-end gap-2 mt-2 pt-3 border-top">

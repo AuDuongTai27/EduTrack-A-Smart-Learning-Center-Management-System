@@ -3,6 +3,7 @@ import type { StudentSubmissionDetailApiDto } from '../../../../../api/learningA
 
 export interface SubmittedFileCardProps {
   maxScore?: number;
+  isClosed?: boolean;
   fileName: string;
   meta: string;
   submission?: StudentSubmissionDetailApiDto | null;
@@ -12,6 +13,7 @@ export interface SubmittedFileCardProps {
 
 export function SubmittedFileCard({
   maxScore,
+  isClosed = false,
   fileName,
   meta,
   submission,
@@ -32,26 +34,33 @@ export function SubmittedFileCard({
             <div className="submitted-meta">{meta}</div>
           </div>
         </div>
-        <div className="d-flex gap-2">
-          <button
-            type="button"
-            className="btn-asg-action btn-asg-edit"
-            id="btnEditSubmission"
-            onClick={onEdit}
-          >
-            <i className="bi bi-pencil-square"></i>
-            <span>Resubmit File</span>
-          </button>
-          <button
-            type="button"
-            className="btn-asg-action btn-asg-delete"
-            id="btnDeleteSubmission"
-            onClick={onDelete}
-          >
-            <i className="bi bi-trash3"></i>
-            <span>Delete Submission</span>
-          </button>
-        </div>
+        {isClosed ? (
+          <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-1">
+            <i className="bi bi-lock-fill"></i>
+            <span>Assignment closed (locked)</span>
+          </span>
+        ) : (
+          <div className="d-flex gap-2">
+            <button
+              type="button"
+              className="btn-asg-action btn-asg-edit"
+              id="btnEditSubmission"
+              onClick={onEdit}
+            >
+              <i className="bi bi-pencil-square"></i>
+              <span>Resubmit File</span>
+            </button>
+            <button
+              type="button"
+              className="btn-asg-action btn-asg-delete"
+              id="btnDeleteSubmission"
+              onClick={onDelete}
+            >
+              <i className="bi bi-trash3"></i>
+              <span>Delete Submission</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Teacher & AI Grading Results */}

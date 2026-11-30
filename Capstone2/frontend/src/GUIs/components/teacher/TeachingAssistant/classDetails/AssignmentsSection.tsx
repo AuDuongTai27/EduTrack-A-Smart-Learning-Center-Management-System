@@ -211,6 +211,14 @@ export default function AssignmentsSection({ classId = "1", assignments = [] }: 
                         >
                           Assignment
                         </span>
+                        {(asg.isClosed || asg.status === "closed") && (
+                          <span
+                            className="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: "11px" }}
+                          >
+                            <i className="bi bi-lock-fill" /> Closed
+                          </span>
+                        )}
                         <span className="fw-bold text-dark text-break" style={{ fontSize: "14.5px" }}>
                           {asg.title}
                         </span>

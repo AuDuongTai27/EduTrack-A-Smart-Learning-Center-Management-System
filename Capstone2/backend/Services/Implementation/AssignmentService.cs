@@ -45,7 +45,9 @@ namespace EduTrack.API.Services.Implementation
                 MaxScore = x.MaxScore,
                 CreatedBy = x.CreatedBy,
                 CreatorName = x.Creator?.FullName ?? string.Empty,
-                IsAiGradingEnabled = x.IsAiGradingEnabled
+                IsAiGradingEnabled = x.IsAiGradingEnabled,
+                IsClosed = x.IsClosed,
+                ClosedAt = x.ClosedAt
             };
         }
     }

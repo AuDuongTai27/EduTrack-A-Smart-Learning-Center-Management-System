@@ -43,6 +43,12 @@ export function AssignmentDetailHeader({
               <span>Overdue</span>
             </span>
           )}
+          {(currentStatus === 'closed' || asg.isClosed) && (
+            <span className="asg-status-badge asg-status-quahan" id="asgClosedBadge">
+              <i className="bi bi-lock-fill"></i>
+              <span>Closed</span>
+            </span>
+          )}
         </div>
         <p className="asg-detail-class-info" id="asgClassInfo">
           {asg.class}

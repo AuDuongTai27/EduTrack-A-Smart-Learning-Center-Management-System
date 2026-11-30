@@ -134,14 +134,7 @@ export function ParentClassDetailPage() {
   const absentSessions = sessions.filter((s) => s.status === 'absent');
   const lateSessions = sessions.filter((s) => s.status === 'late');
   const exceptionSessions = sessions.filter((s) => s.status === 'absent' || s.status === 'late');
-
-  const attendedCount = presentSessions.length + lateSessions.length;
-  const actualAttended = sessions.length > 0 ? attendedCount : (cls.attendedLessons || 0);
-  const totalLessons = cls.totalLessons || sessions.length || 0;
   const hasConducted = conductedSessions.length > 0;
-  const attendanceRate = hasConducted
-    ? Math.round((attendedCount / conductedSessions.length) * 100)
-    : null;
   const unmarkedCount = Math.max(0, conductedSessions.length - presentSessions.length - lateSessions.length - absentSessions.length);
   const barTotal = conductedSessions.length || 1;
   const presentPct = (presentSessions.length / barTotal) * 100;
@@ -199,46 +192,6 @@ export function ParentClassDetailPage() {
                   </Link>
                   <i className="bi bi-chevron-right fs-xs"></i>
                   <span className="fw-semibold text-white">{cls.name}</span>
-                </div>
-                <p className="mb-0 small" style={{ color: 'rgba(255, 255, 255, 0.85)' }}>
-                  <span>Teacher: <strong className="text-white">{cls.teacher}</strong></span>
-                  <span className="mx-2">·</span>
-                  <span>Schedule: <strong className="text-white">{cls.schedule}</strong></span>
-                </p>
-              </div>
-
-              {/* Quick Attendance Stat Badge */}
-              <div
-                className="et-class-hero-summary"
-              >
-                <div className="text-center et-class-hero-summary-item">
-                  <i className="bi bi-calendar-check et-class-hero-summary-icon" aria-hidden="true" />
-                  <div className="h4 fw-bold mb-0 text-white">
-                    {actualAttended}/{totalLessons}
-                  </div>
-                  <div className="small" style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Sessions Attended</div>
-                </div>
-                <div
-                  className="et-class-hero-summary-divider"
-                  style={{
-                    width: '1px',
-                    height: '36px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-                  }}
-                ></div>
-                <div className="text-center et-class-hero-summary-item">
-                  <i className="bi bi-person-check et-class-hero-summary-icon" aria-hidden="true" />
-                  <div
-                    className={`h4 fw-bold mb-0 ${attendanceRate === null || attendanceRate >= 90
-                      ? 'text-white'
-                      : attendanceRate >= 70
-                        ? 'text-warning'
-                        : 'text-danger'
-                      }`}
-                  >
-                    {attendanceRate !== null ? `${attendanceRate}%` : '—'}
-                  </div>
-                  <div className="small" style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Attendance Rate</div>
                 </div>
               </div>
             </div>

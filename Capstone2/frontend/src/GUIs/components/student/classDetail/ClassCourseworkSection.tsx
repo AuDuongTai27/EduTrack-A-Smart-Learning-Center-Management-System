@@ -218,6 +218,12 @@ export function ClassCourseworkSection({
                       <i className="bi bi-check-circle-fill" /> Submitted
                     </span>
                   );
+                } else if (asg.isClosed) {
+                  statusBadge = (
+                    <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill fw-medium d-inline-flex align-items-center gap-1">
+                      <i className="bi bi-lock-fill" /> Closed
+                    </span>
+                  );
                 } else if (asg.status === 'Quá hạn') {
                   statusBadge = (
                     <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill fw-medium d-inline-flex align-items-center gap-1">

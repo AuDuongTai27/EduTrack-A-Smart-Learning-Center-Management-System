@@ -1,10 +1,11 @@
+import { useSyncExternalStore } from 'react';
 import { DataState } from '../../Common/DataState';
 import { TopbarNotificationPopover } from './TopbarNotificationPopover';
 import { TopbarNotificationContent } from './TopbarNotificationContent';
 import { Link, useNavigate } from 'react-router-dom';
 import { useNotificationInbox, clearNotificationInbox } from '../../../hooks/useNotificationInbox';
 import { useSelectedUser } from '../../../hooks/useSelectedUser';
-import { authApi, getAuthUser, getStaffWorkspaces, switchActiveWorkspace } from '../../../../api/authApi';
+import { authApi, getAuthUser, getStaffWorkspaces, subscribeAuth, switchActiveWorkspace } from '../../../../api/authApi';
 import { notificationTime } from '../../../../BLL/services/notificationInbox';
 import { notificationRoleLabel, notificationTypeLabel } from '../../../../BLL/services/notificationPresentation';
 import './notifications.css';
@@ -64,25 +65,30 @@ export function NotificationBellDropdown() {
   }</TopbarNotificationPopover>;
 }
 export function AdminAccountDropdown({ centerManager = false, adminStaff = false }: { centerManager?: boolean; adminStaff?: boolean }) {
+  const authUser = useSyncExternalStore(subscribeAuth, getAuthUser);
   const { user: identity, error, loading, reload } = useSelectedUser();
   const navigate = useNavigate();
-  const effectiveRoles = identity?.roles?.length ? identity.roles : getAuthUser()?.roles;
+  const effectiveRoles = authUser?.roles?.length ? authUser.roles : identity?.roles;
   const workspaces = getStaffWorkspaces(effectiveRoles);
   const currentKey = centerManager ? 'center_manager' : adminStaff ? 'admin_staff' : 'teaching';
   const roleLabel = centerManager ? 'Center Manager' : adminStaff ? 'Admin Staff' : 'Admin';
-  const displayName = identity?.fullName || (loading ? 'Loading account...' : 'No account selected');
-  const detail = identity?.roles?.map(notificationRoleLabel).join(', ') || error || null;
+  const displayName = authUser?.fullName || identity?.fullName || (loading ? 'Loading account...' : 'No account selected');
+  const avatarUrl = authUser ? authUser.avatarUrl : identity?.avatarUrl;
+  const email = authUser ? authUser.email : identity?.email;
+  const subtitle = authUser?.userCode || identity?.userCode || roleLabel;
+  const accountIdentity = authUser?.userId ?? identity?.userId;
+  const detail = (effectiveRoles || []).map(notificationRoleLabel).join(', ') || error || null;
 
   return (
     <TopbarAccountMenu
-      recovery={error ? <DataState size="compact" error message={error} onRetry={reload} /> : undefined}
+      recovery={error && !authUser ? <DataState size="compact" error message={error} onRetry={reload} /> : undefined}
       roleLabel={roleLabel}
       displayName={displayName}
-      avatarUrl={identity?.avatarUrl}
-      email={identity?.email || (identity ? 'No email' : null)}
-      subtitle={identity?.userCode || roleLabel}
+      avatarUrl={avatarUrl}
+      email={email || (accountIdentity ? 'No email' : null)}
+      subtitle={subtitle}
       detail={detail}
-      accountIdentity={identity?.userId}
+      accountIdentity={accountIdentity}
       workspaces={workspaces}
       currentWorkspaceKey={currentKey}
       onSelectWorkspace={(ws) => {

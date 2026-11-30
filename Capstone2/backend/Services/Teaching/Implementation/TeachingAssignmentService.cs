@@ -85,7 +85,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
             {
                 int submissionsCount = a.Submissions?.Count ?? 0;
                 int gradedCount = a.Submissions?.Count(s => s.Score.HasValue) ?? 0;
-                string status = DateTime.UtcNow > a.DueDate ? "overdue" : "active";
+                string status = a.IsClosed ? "closed" : (DateTime.UtcNow > a.DueDate ? "overdue" : "active");
 
                 list.Add(new TeachingAssignmentItemDto
                 {
@@ -106,6 +106,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     SubmissionCount = submissionsCount,
                     GradedCount = gradedCount,
                     Status = status,
+                    IsClosed = a.IsClosed,
+                    ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
                     IsAiGradingEnabled = a.IsAiGradingEnabled,
                     CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
                 });
@@ -127,7 +129,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
             int submissionsCount = a.Submissions?.Count ?? 0;
             int gradedCount = a.Submissions?.Count(s => s.Score.HasValue) ?? 0;
-            string status = DateTime.UtcNow > a.DueDate ? "overdue" : "active";
+            string status = a.IsClosed ? "closed" : (DateTime.UtcNow > a.DueDate ? "overdue" : "active");
 
             return new TeachingAssignmentItemDto
             {
@@ -148,6 +150,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 SubmissionCount = submissionsCount,
                 GradedCount = gradedCount,
                 Status = status,
+                IsClosed = a.IsClosed,
+                ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
                 IsAiGradingEnabled = a.IsAiGradingEnabled,
                 CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
             };
@@ -613,6 +617,47 @@ namespace EduTrack.API.Services.Teaching.Implementation
             };
         }
 
+        public async Task<TeachingAssignmentItemDto> CloseAssignmentAsync(int assignmentId)
+        {
+            var assignment = await _context.Assignments.FindAsync(assignmentId);
+            if (assignment == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy bài tập ID = {assignmentId}.");
+            }
+
+            if (DateTime.UtcNow <= assignment.DueDate)
+            {
+                throw new InvalidOperationException("Chỉ có thể đóng bài tập sau khi đã hết hạn nộp.");
+            }
+
+            if (!assignment.IsClosed)
+            {
+                assignment.IsClosed = true;
+                assignment.ClosedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+            }
+
+            return await MapToDtoAsync(assignment);
+        }
+
+        public async Task<TeachingAssignmentItemDto> ReopenAssignmentAsync(int assignmentId)
+        {
+            var assignment = await _context.Assignments.FindAsync(assignmentId);
+            if (assignment == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy bài tập ID = {assignmentId}.");
+            }
+
+            if (assignment.IsClosed)
+            {
+                assignment.IsClosed = false;
+                assignment.ClosedAt = null;
+                await _context.SaveChangesAsync();
+            }
+
+            return await MapToDtoAsync(assignment);
+        }
+
         private async Task<TeachingAssignmentItemDto> MapToDtoAsync(Assignment a)
         {
             var cls = await _context.Classes.FindAsync(a.ClassId);
@@ -638,7 +683,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 AssignmentType = "Written Assignment",
                 SubmissionCount = subCount,
                 GradedCount = gradedCount,
-                Status = DateTime.UtcNow > a.DueDate ? "overdue" : "active",
+                Status = a.IsClosed ? "closed" : (DateTime.UtcNow > a.DueDate ? "overdue" : "active"),
+                IsClosed = a.IsClosed,
+                ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
                 IsAiGradingEnabled = a.IsAiGradingEnabled,
                 CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
             };

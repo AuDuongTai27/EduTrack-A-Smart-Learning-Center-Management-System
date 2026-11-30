@@ -16,6 +16,7 @@ namespace EduTrack.API.Controllers.Learning
     public class SubmissionFileUploadDto
     {
         public IFormFile? File { get; set; }
+        public int? AssignmentId { get; set; }
     }
 
     /// <summary>
@@ -70,6 +71,19 @@ namespace EduTrack.API.Controllers.Learning
             if (string.IsNullOrEmpty(extension) || !allowedExtensions.Contains(extension))
             {
                 return BadRequest(new { success = false, message = $"Định dạng tệp '{extension}' không được hỗ trợ. Vui lòng tải file PDF, Office hoặc hình ảnh." });
+            }
+
+            if (dto?.AssignmentId is > 0)
+            {
+                var assignment = await _assignmentService.GetAssignmentByIdAsync(dto.AssignmentId.Value);
+                if (assignment == null)
+                {
+                    return NotFound(new { success = false, message = $"Không tìm thấy bài tập có ID = {dto.AssignmentId.Value}" });
+                }
+                if (assignment.IsClosed)
+                {
+                    return BadRequest(new { success = false, message = "Bài tập đã bị đóng bởi giáo viên và không còn nhận bài nộp." });
+                }
             }
 
             try
@@ -156,9 +170,13 @@ namespace EduTrack.API.Controllers.Learning
                     data = submission
                 });
             }
-            catch (InvalidOperationException ex)
+            catch (KeyNotFoundException ex)
             {
                 return NotFound(new { success = false, message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
             }
         }
 
@@ -169,13 +187,20 @@ namespace EduTrack.API.Controllers.Learning
         public async Task<IActionResult> DeleteSubmission(int studentId, int assignmentId)
         {
             var effectiveStudentId = JwtAuthHelper.ResolveEffectiveUserId(User, studentId, JwtAuthHelper.RoleStudent);
-            var deleted = await _learningService.DeleteSubmissionAsync(assignmentId, effectiveStudentId);
-            if (!deleted)
+            try
             {
-                return NotFound(new { success = false, message = "Không tìm thấy bài nộp để xóa." });
-            }
+                var deleted = await _learningService.DeleteSubmissionAsync(assignmentId, effectiveStudentId);
+                if (!deleted)
+                {
+                    return NotFound(new { success = false, message = "Không tìm thấy bài nộp để xóa." });
+                }
 
-            return Ok(new { success = true, message = "Đã xóa bài nộp thành công." });
+                return Ok(new { success = true, message = "Đã xóa bài nộp thành công." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
         }
     }
 }

@@ -34,21 +34,29 @@ export function ClassEvaluationsSection({
   }, [feedbacks, filterType, searchTerm]);
 
   const normalizeStatusLabel = (label: string, statusType: string) => {
-    const l = (label || '').trim().toLowerCase();
+    const raw = (label || '').trim();
+    const l = raw.toLowerCase();
     if (l === 'chưa nộp' || l === 'chua nop') return 'Not Submitted';
     if (l === 'đã nộp' || l === 'da nop') return 'Submitted';
+    if (l === 'đã nộp - chờ chấm') return 'Submitted - Pending Grade';
     if (l === 'quá hạn' || l === 'qua han') return 'Overdue';
     if (l === 'đạt' || l === 'dat') return 'Passed';
     if (l === 'khen ngợi' || l === 'khen ngoi') return 'Praise';
     if (l === 'cần lưu ý' || l === 'can luu y') return 'Needs Attention';
+    if (l === 'cần cải thiện' || l === 'can cai thien') return 'Needs Improvement';
     if (l === 'chưa đạt' || l === 'chua dat') return 'Not Passed';
     if (l === 'tiến bộ tốt' || l === 'tien bo tot') return 'Good Progress';
-    if (!label) {
+    if (l === 'tốt / đạt yêu cầu') return 'Good / Satisfactory';
+    if (l === 'xuất sắc / rất tích cực') return 'Excellent / Very Positive';
+    if (/^đạt\s*\(/i.test(raw)) return raw.replace(/^đạt\s*/i, 'Passed ');
+    if (/^chưa đạt\s*\(/i.test(raw)) return raw.replace(/^chưa đạt\s*/i, 'Not Passed ');
+    if (/^cần lưu ý\s*\(/i.test(raw)) return raw.replace(/^cần lưu ý\s*/i, 'Needs Attention ');
+    if (!raw) {
       if (statusType === 'canluuy') return 'Needs Attention';
       if (statusType === 'chuadat') return 'Not Passed';
       return 'Passed';
     }
-    return label;
+    return raw;
   };
 
   const renderStatusBadge = (statusLabel: string, statusType: string) => {
@@ -58,7 +66,13 @@ export function ClassEvaluationsSection({
     let badgeClass = 'bg-success-subtle text-success border-success-subtle';
     let iconClass = 'bi-check-circle-fill';
 
-    if (statusType === 'canluuy' || l === 'not submitted' || l === 'needs attention') {
+    if (
+      statusType === 'canluuy' ||
+      l === 'not submitted' ||
+      l === 'needs attention' ||
+      l === 'needs improvement' ||
+      l.startsWith('needs attention (')
+    ) {
       badgeClass = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
       iconClass = 'bi-exclamation-triangle-fill';
     } else if (statusType === 'chuadat' || l === 'overdue' || l === 'not passed') {

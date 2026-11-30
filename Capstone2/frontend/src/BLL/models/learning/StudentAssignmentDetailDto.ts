@@ -22,6 +22,8 @@ export interface StudentAssignmentDetailApiDto {
   fileUrl?: string | null;
   dueDate: string;
   maxScore: number;
+  isClosed?: boolean;
+  closedAt?: string | null;
   isAiGradingEnabled: boolean;
   rubricJson?: string | null;
   submission?: StudentSubmissionDetailApiDto | null;

@@ -1,5 +1,5 @@
 import UserAvatar from "../../../Common/UserAvatar";
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { TeacherProfileDto, UpdateTeacherProfilePayload } from '../../../../../BLL/models/teaching/TeachingProfileDto';
 import { teachingDAL } from '../../../../../DAL/teachingDAL';
 
@@ -30,13 +30,22 @@ export function TeachingAssistantProfileEditCard({
   const [specialty, setSpecialty] = useState(profile.specialty || '');
   const [phone, setPhone] = useState(profile.phone || '');
   const [email, setEmail] = useState(profile.email || '');
-  const [address] = useState(profile.address || '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '');
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) {
+        URL.revokeObjectURL(avatarPreviewUrl);
+      }
+    };
+  }, [avatarPreviewUrl]);
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -47,18 +56,11 @@ export function TeachingAssistantProfileEditCard({
     }
 
     setValidationError(null);
-    setIsUploadingAvatar(true);
-    try {
-      const uploadedUrl = await teachingDAL.uploadAvatar(file);
-      setAvatarUrl(uploadedUrl);
-    } catch (err) {
-      setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
-    } finally {
-      setIsUploadingAvatar(false);
-    }
+    setPendingAvatarFile(file);
+    setAvatarPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving || isUploadingAvatar) return;
     if (!fullName.trim()) {
@@ -75,14 +77,30 @@ export function TeachingAssistantProfileEditCard({
     }
 
     setValidationError(null);
-    onSave({
+    let finalAvatarUrl = avatarUrl.trim();
+    if (pendingAvatarFile) {
+      setIsUploadingAvatar(true);
+      try {
+        finalAvatarUrl = await teachingDAL.uploadAvatar(pendingAvatarFile);
+        setAvatarUrl(finalAvatarUrl);
+        setPendingAvatarFile(null);
+        setAvatarPreviewUrl(null);
+      } catch (err) {
+        setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
+        return;
+      } finally {
+        setIsUploadingAvatar(false);
+      }
+    }
+
+    await onSave({
       fullName: fullName.trim(),
       email: email.trim(),
       phone: phone.trim(),
       dateOfBirth,
       gender,
       specialty: specialty.trim(),
-      avatarUrl: avatarUrl.trim(),
+      avatarUrl: finalAvatarUrl,
     });
   };
 
@@ -121,7 +139,7 @@ export function TeachingAssistantProfileEditCard({
             className="profile-avatar-wrap border border-2 border-primary"
             style={{ width: 80, height: 80 }}
           >
-            <UserAvatar name={fullName} avatarUrl={avatarUrl} className="profile-avatar-img d-flex align-items-center justify-content-center bg-primary-subtle text-primary fw-bold" style={{ width: "100%", height: "100%", fontSize: 24 }} />
+            <UserAvatar name={fullName} avatarUrl={avatarPreviewUrl || avatarUrl} className="profile-avatar-img d-flex align-items-center justify-content-center bg-primary-subtle text-primary fw-bold" style={{ width: "100%", height: "100%", fontSize: 24 }} />
           </div>
           <div className="flex-grow-1">
             <div className="small text-muted mb-2">
@@ -271,27 +289,6 @@ export function TeachingAssistantProfileEditCard({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-            />
-          </div>
-        </div>
-
-        {/* Address */}
-        <div className="col-12">
-          <label className="form-label fw-bold text-dark small" htmlFor="ta-edit-address">
-            Work / Contact Address
-          </label>
-          <div className="input-group">
-            <span className="input-group-text bg-light border-end-0">
-              <i className="bi bi-geo-alt text-primary" />
-            </span>
-            <input
-              id="ta-edit-address"
-              type="text"
-              className="form-control border-start-0 ps-0"
-              placeholder="123 Nguyen Van Cu, District 5, Ho Chi Minh City"
-              value={address}
-              disabled
-              title="Address editing is currently unavailable"
             />
           </div>
         </div>

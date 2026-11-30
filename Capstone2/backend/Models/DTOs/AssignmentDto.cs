@@ -17,5 +17,7 @@ namespace EduTrack.API.Models.DTOs
         public int CreatedBy { get; set; }
         public string CreatorName { get; set; } = null!;
         public bool IsAiGradingEnabled { get; set; }
+        public bool IsClosed { get; set; }
+        public DateTime? ClosedAt { get; set; }
     }
 }

@@ -69,6 +69,8 @@ namespace EduTrack.API.Models.DTOs.Teaching
         public int SubmissionCount { get; set; }
         public int GradedCount { get; set; }
         public string Status { get; set; } = "active";
+        public bool IsClosed { get; set; }
+        public string? ClosedAt { get; set; }
         public bool IsAiGradingEnabled { get; set; } = true;
         public string CreatedAt { get; set; } = string.Empty;
     }

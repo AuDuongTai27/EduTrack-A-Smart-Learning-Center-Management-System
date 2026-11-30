@@ -383,6 +383,24 @@ export const teachingDAL = {
     }
   },
 
+  async closeAssignment(id: number): Promise<TeachingAssignmentItemDto> {
+    try {
+      return await teachingApi.closeAssignment(id);
+    } catch (err: any) {
+      console.warn(`🟡 [teachingDAL] Lỗi khi đóng bài tập #${id}:`, err?.message);
+      throw err;
+    }
+  },
+
+  async reopenAssignment(id: number): Promise<TeachingAssignmentItemDto> {
+    try {
+      return await teachingApi.reopenAssignment(id);
+    } catch (err: any) {
+      console.warn(`🟡 [teachingDAL] Lỗi khi mở lại bài tập #${id}:`, err?.message);
+      throw err;
+    }
+  },
+
   /**
    * Lấy danh sách bài nộp của học sinh (GET /api/teaching/assignments/{id}/submissions)
    */

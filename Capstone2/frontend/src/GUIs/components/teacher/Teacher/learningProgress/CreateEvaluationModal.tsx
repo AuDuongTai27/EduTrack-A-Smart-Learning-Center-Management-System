@@ -197,10 +197,10 @@ export default function CreateEvaluationModal({
                 {contentError && <div className="invalid-feedback">{contentError}</div>}
               </div>
 
-              {/* Recommendations / Remarks */}
+              {/* Notes */}
               <div className="mb-1">
                 <label className="form-label small fw-bold text-dark mb-1">
-                  Recommendations / Remarks (Optional)
+                  Notes (Optional)
                 </label>
                 <input
                   type="text"

@@ -1,11 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { StudentProfileData } from './profileData';
 import { learningDAL, DEFAULT_STUDENT_ID } from '../../../../DAL/learningDAL';
 
 interface ProfileEditCardProps {
   formData: StudentProfileData;
   onChange: (data: StudentProfileData) => void;
-  onSave: () => void | Promise<void>;
+  onSave: (data?: StudentProfileData) => void | Promise<void>;
   onCancel: () => void;
   isSaving?: boolean;
   saveError?: string | null;
@@ -21,9 +21,19 @@ export function ProfileEditCard({
 }: ProfileEditCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) {
+        URL.revokeObjectURL(avatarPreviewUrl);
+      }
+    };
+  }, [avatarPreviewUrl]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
@@ -34,18 +44,11 @@ export function ProfileEditCard({
     }
 
     setValidationError(null);
-    setIsUploadingAvatar(true);
-    try {
-      const avatarUrl = await learningDAL.uploadStudentAvatar(file, DEFAULT_STUDENT_ID);
-      onChange({ ...formData, avatarUrl });
-    } catch (err) {
-      setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
-    } finally {
-      setIsUploadingAvatar(false);
-    }
+    setPendingAvatarFile(file);
+    setAvatarPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving || isUploadingAvatar) return;
 
@@ -62,7 +65,24 @@ export function ProfileEditCard({
     }
 
     setValidationError(null);
-    void onSave();
+    let nextData = formData;
+    if (pendingAvatarFile) {
+      setIsUploadingAvatar(true);
+      try {
+        const avatarUrl = await learningDAL.uploadStudentAvatar(pendingAvatarFile, DEFAULT_STUDENT_ID);
+        nextData = { ...formData, avatarUrl };
+        onChange(nextData);
+        setPendingAvatarFile(null);
+        setAvatarPreviewUrl(null);
+      } catch (err) {
+        setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
+        return;
+      } finally {
+        setIsUploadingAvatar(false);
+      }
+    }
+
+    await onSave(nextData);
   };
 
   const displayError = validationError || saveError;
@@ -96,7 +116,7 @@ export function ProfileEditCard({
                   }}
                   style={{ cursor: 'pointer' }}
                 >
-                  <img src={formData.avatarUrl} alt="Avatar" className="profile-avatar-img" id="editAvatarImg" />
+                  <img src={avatarPreviewUrl || formData.avatarUrl} alt="Avatar" className="profile-avatar-img" id="editAvatarImg" />
                   <div className="avatar-upload-overlay">
                     <i className="bi bi-camera-fill fs-5"></i>
                     <span>Change Photo</span>
@@ -175,15 +195,6 @@ export function ProfileEditCard({
                           </select>
                         </div>
                       </div>
-
-                      {/* Address */}
-                      <div className="col-12 form-field-group">
-                        <label className="form-field-label" htmlFor="inputAddress">Address</label>
-                        <div className="input-icon-wrap">
-                          <i className="bi bi-geo-alt"></i>
-                          <input type="text" className="et-form-input" id="inputAddress" value={formData.address} onChange={(e) => onChange({ ...formData, address: e.target.value })} placeholder="House number, street, ward, district..." />
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -219,11 +230,11 @@ export function ProfileEditCard({
 
               {/* Form Action Buttons */}
               <div className="d-flex align-items-center justify-content-end gap-2 mt-4 pt-3 border-top">
-                <button type="button" className="btn-cancel-profile" id="btnCancelProfile" onClick={onCancel} disabled={isSaving}>
+                <button type="button" className="btn-cancel-profile" id="btnCancelProfile" onClick={onCancel} disabled={isSaving || isUploadingAvatar}>
                   <span>Cancel</span>
                 </button>
-                <button type="submit" className="btn-save-profile" id="btnSaveProfile" disabled={isSaving}>
-                  {isSaving ? (
+                <button type="submit" className="btn-save-profile" id="btnSaveProfile" disabled={isSaving || isUploadingAvatar}>
+                  {isSaving || isUploadingAvatar ? (
                     <>
                       <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
                       <span>Saving...</span>

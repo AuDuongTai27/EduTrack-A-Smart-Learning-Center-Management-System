@@ -55,7 +55,11 @@ export default function StudentEvaluationSection({
                     <div>
                       <strong className="text-dark small d-block">{item.evaluatorName}</strong>
                       <span className="badge bg-secondary-subtle text-secondary small py-1">
-                        {item.evaluatorRole}
+                        {item.evaluatorRole === "Giáo viên"
+                          ? "Teacher"
+                          : item.evaluatorRole === "Trợ giảng"
+                          ? "Teaching Assistant"
+                          : item.evaluatorRole}
                       </span>
                     </div>
                   </div>
@@ -75,7 +79,7 @@ export default function StudentEvaluationSection({
                   <div className="mt-3 px-3 py-2 rounded-2 bg-light-subtle border small text-muted d-flex align-items-center gap-2">
                     <i className="bi bi-lightbulb text-warning fs-6" />
                     <div>
-                      <strong className="text-secondary">Recommendations: </strong>
+                      <strong className="text-secondary">Notes: </strong>
                       <span>{item.suggestions}</span>
                     </div>
                   </div>

@@ -188,6 +188,10 @@ namespace EduTrack.API.Migrations
                         .HasColumnType("int")
                         .HasColumnName("class_id");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("closed_at");
+
                     b.Property<int?>("ContentUnitId")
                         .HasColumnType("int")
                         .HasColumnName("content_unit_id");
@@ -212,6 +216,10 @@ namespace EduTrack.API.Migrations
                     b.Property<bool>("IsAiGradingEnabled")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("is_ai_grading_enabled");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_closed");
 
                     b.Property<decimal>("MaxScore")
                         .HasColumnType("decimal(5,2)")

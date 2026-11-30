@@ -11,7 +11,6 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string Gender { get; set; } = "Nam";
         public string EnrolledSince { get; set; } = string.Empty;
         public string AvatarUrl { get; set; } = string.Empty;
-        public string Address { get; set; } = string.Empty;
         public string IdentityCard { get; set; } = "001085012345";
         public string Relationship { get; set; } = "Phụ huynh";
     }
@@ -24,6 +23,5 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string? DateOfBirth { get; set; }
         public string? Gender { get; set; }
         public string? AvatarUrl { get; set; }
-        public string? Address { get; set; }
     }
 }

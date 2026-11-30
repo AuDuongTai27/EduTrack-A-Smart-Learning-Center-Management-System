@@ -32,6 +32,16 @@ namespace EduTrack.API.Services.Teaching.Interfaces
         Task<bool> DeleteAssignmentAsync(int assignmentId);
 
         /// <summary>
+        /// Đóng bài tập đã hết hạn để học sinh không thể nộp/sửa/xóa bài
+        /// </summary>
+        Task<TeachingAssignmentItemDto> CloseAssignmentAsync(int assignmentId);
+
+        /// <summary>
+        /// Mở lại bài tập đã đóng
+        /// </summary>
+        Task<TeachingAssignmentItemDto> ReopenAssignmentAsync(int assignmentId);
+
+        /// <summary>
         /// Lấy danh sách bài nộp của học sinh theo bài tập
         /// </summary>
         Task<List<TeachingSubmissionItemDto>> GetAssignmentSubmissionsAsync(int assignmentId);

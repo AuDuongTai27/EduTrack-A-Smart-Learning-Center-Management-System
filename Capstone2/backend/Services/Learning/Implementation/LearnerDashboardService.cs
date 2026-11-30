@@ -38,6 +38,7 @@ namespace EduTrack.API.Services.Learning.Implementation
             // Lấy danh sách lớp học mà học sinh đang theo học
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
@@ -256,19 +257,13 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             var cls = await _context.Classes
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(c => c.Subject)
                 .Include(c => c.TeacherClasses)
                     .ThenInclude(tc => tc.Teacher)
                 .Include(c => c.TaClasses)
                     .ThenInclude(tac => tac.Ta)
-                .Include(c => c.StudentClasses)
                 .Include(c => c.ClassSchedules).ThenInclude(s => s.Versions)
-                .Include(c => c.ContentUnits)
-                .Include(c => c.Assignments)
-                    .ThenInclude(a => a.Submissions)
-                .Include(c => c.ClassSessions)
-                    .ThenInclude(s => s.Attendances)
-                .Include(c => c.ProgressNotes)
                 .FirstOrDefaultAsync(c => c.ClassId == classId);
 
             if (cls == null)
@@ -295,23 +290,68 @@ namespace EduTrack.API.Services.Learning.Implementation
             string taEmail = mainTa?.Email ?? string.Empty;
             string taPhone = mainTa?.Phone ?? string.Empty;
 
-            int activeStudents = cls.StudentClasses.Count(sc => sc.Status != "dropped");
+            int activeStudents = await _context.StudentClasses
+                .AsNoTracking()
+                .CountAsync(sc => sc.ClassId == classId && sc.Status != "dropped");
 
-            int totalLessons = cls.ClassSessions.Count;
-            int attendedLessons = cls.ClassSessions
-                .SelectMany(s => s.Attendances)
-                .Count(a => a.StudentId == studentId && (a.Status == "present" || a.Status == "late"));
-
-            var latestNote = cls.ProgressNotes
-                .Where(pn => pn.StudentId == studentId)
+            var latestNote = await _context.ProgressNotes
+                .AsNoTracking()
+                .Where(pn => pn.ClassId == classId && pn.StudentId == studentId)
                 .OrderByDescending(pn => pn.CreatedAt)
                 .Select(pn => pn.Content)
-                .FirstOrDefault() ?? "Chưa có nhận xét từ giáo viên.";
+                .FirstOrDefaultAsync() ?? "Chưa có nhận xét từ giáo viên.";
 
-            var materials = cls.ContentUnits
+            var orderedUnits = await _context.ContentUnits
+                .AsNoTracking()
+                .Where(u => u.ClassId == classId)
                 .OrderBy(u => u.OrderIndex)
                 .ThenBy(u => u.ContentUnitId)
-                .Select((u, idx) =>
+                .ToListAsync();
+
+            var assignmentRows = await _context.Assignments
+                .AsNoTracking()
+                .Where(a => a.ClassId == classId)
+                .OrderBy(a => a.DueDate)
+                .ThenBy(a => a.AssignmentId)
+                .Select(a => new
+                {
+                    a.AssignmentId,
+                    a.Title,
+                    a.DueDate,
+                    a.MaxScore,
+                    a.IsClosed,
+                    Submission = a.Submissions
+                        .Where(s => s.StudentId == studentId)
+                        .Select(s => new { s.Score })
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            var sessionRows = await _context.ClassSessions
+                .AsNoTracking()
+                .Where(s => s.ClassId == classId)
+                .OrderBy(s => s.SessionDate)
+                .ThenBy(s => s.SessionId)
+                .Select(s => new
+                {
+                    s.SessionId,
+                    s.SessionDate,
+                    s.StartTime,
+                    s.EndTime,
+                    s.Status,
+                    Attendance = s.Attendances
+                        .Where(a => a.StudentId == studentId)
+                        .Select(a => new { a.Status, a.Note })
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            int totalLessons = sessionRows.Count;
+            int attendedLessons = sessionRows
+                .Count(s => s.Attendance != null && (s.Attendance.Status == "present" || s.Attendance.Status == "late"));
+
+            var materials = orderedUnits
+                .Select(u =>
                 {
                     string fileType = u.UnitType == "lesson" ? "DOC" : "PDF";
                     string ext = fileType == "DOC" ? ".docx" : ".pdf";
@@ -335,42 +375,24 @@ namespace EduTrack.API.Services.Learning.Implementation
                 })
                 .ToList();
 
-            var assignments = cls.Assignments
-                .OrderBy(a => a.DueDate)
-                .ThenBy(a => a.AssignmentId)
-                .Select(a =>
+            var assignments = assignmentRows
+                .Select(a => new ClassAssignmentItemDto
                 {
-                    var sub = a.Submissions.FirstOrDefault(s => s.StudentId == studentId);
-                    string statusText = sub != null ? "Đã nộp" : "Chưa nộp";
-
-                    return new ClassAssignmentItemDto
-                    {
-                        Id = a.AssignmentId,
-                        ClassId = cls.ClassId,
-                        Title = a.Title,
-                        DueDate = a.DueDate.ToString("dd/MM/yyyy"),
-                        Status = statusText,
-                        Score = sub?.Score,
-                        AiScore = null,
-                        MaxScore = a.MaxScore
-                    };
+                    Id = a.AssignmentId,
+                    ClassId = cls.ClassId,
+                    Title = a.Title,
+                    DueDate = a.DueDate.ToString("dd/MM/yyyy"),
+                    Status = a.Submission != null ? "Đã nộp" : "Chưa nộp",
+                    IsClosed = a.IsClosed,
+                    Score = a.Submission?.Score,
+                    AiScore = null,
+                    MaxScore = a.MaxScore
                 })
                 .ToList();
 
-            var orderedSessions = cls.ClassSessions
-                .OrderBy(s => s.SessionDate)
-                .ThenBy(s => s.SessionId)
-                .ToList();
-
-            var orderedUnits = cls.ContentUnits
-                .OrderBy(u => u.OrderIndex)
-                .ThenBy(u => u.ContentUnitId)
-                .ToList();
-
-            var sessions = orderedSessions.Select((s, index) =>
+            var sessions = sessionRows.Select((s, index) =>
             {
-                var att = s.Attendances.FirstOrDefault(a => a.StudentId == studentId);
-                string status = att?.Status ?? "scheduled";
+                string status = s.Attendance?.Status ?? "scheduled";
                 string statusLabel = status switch
                 {
                     "present" => "Có mặt",
@@ -392,7 +414,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     Topic = topic,
                     Status = status,
                     StatusLabel = statusLabel,
-                    Notes = att?.Note ?? (att != null ? "Đã ghi nhận điểm danh." : "Chưa có dữ liệu điểm danh.")
+                    Notes = s.Attendance?.Note ?? (s.Attendance != null ? "Đã ghi nhận điểm danh." : "Chưa có dữ liệu điểm danh.")
                 };
             }).ToList();
 
@@ -457,6 +479,8 @@ namespace EduTrack.API.Services.Learning.Implementation
                 FileUrl = NormalizeFileUrl(assignment.FileUrl, "teaching"),
                 DueDate = assignment.DueDate.ToString("dd/MM/yyyy"),
                 MaxScore = assignment.MaxScore,
+                IsClosed = assignment.IsClosed,
+                ClosedAt = assignment.ClosedAt?.ToString("dd/MM/yyyy HH:mm"),
                 IsAiGradingEnabled = assignment.IsAiGradingEnabled,
                 RubricJson = assignment.RubricJson,
                 Submission = subDto
@@ -471,7 +495,12 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             if (assignment == null)
             {
-                throw new InvalidOperationException($"Không tìm thấy bài tập có ID = {request.AssignmentId}");
+                throw new KeyNotFoundException($"Không tìm thấy bài tập có ID = {request.AssignmentId}");
+            }
+
+            if (assignment.IsClosed)
+            {
+                throw new InvalidOperationException("Bài tập đã bị đóng bởi giáo viên và không còn nhận bài nộp.");
             }
 
             string cleanFileName = !string.IsNullOrWhiteSpace(request.FileName)
@@ -528,11 +557,17 @@ namespace EduTrack.API.Services.Learning.Implementation
         public async Task<bool> DeleteSubmissionAsync(int assignmentId, int studentId)
         {
             var existingSubmission = await _context.Submissions
+                .Include(s => s.Assignment)
                 .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId);
 
             if (existingSubmission == null)
             {
                 return false;
+            }
+
+            if (existingSubmission.Assignment?.IsClosed == true)
+            {
+                throw new InvalidOperationException("Bài tập đã bị đóng bởi giáo viên, không thể xóa bài nộp.");
             }
 
             _context.Submissions.Remove(existingSubmission);
@@ -544,6 +579,7 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
@@ -627,6 +663,7 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
@@ -693,10 +730,13 @@ namespace EduTrack.API.Services.Learning.Implementation
                 foreach (var note in notes)
                 {
                     var (statusType, statusIcon, statusLabel) = MapProgressNoteStatus(note.NoteType);
+                    var normalizedQuote = (note.Content ?? string.Empty)
+                        .Replace(" | Đề xuất: ", " | Notes: ")
+                        .Replace(" | Recommendation: ", " | Notes: ");
                     feedbacks.Add(new StudentProgressFeedbackDto
                     {
-                        AssignmentTitle = $"[Đánh giá định kỳ] Nhận xét ngày {note.CreatedAt:dd/MM/yyyy}",
-                        Quote = note.Content,
+                        AssignmentTitle = $"[Periodic Evaluation] Evaluation on {note.CreatedAt:dd/MM/yyyy}",
+                        Quote = normalizedQuote,
                         TeacherName = note.Author?.FullName ?? teacherName,
                         StatusType = statusType,
                         StatusIcon = statusIcon,
@@ -714,19 +754,19 @@ namespace EduTrack.API.Services.Learning.Implementation
                         decimal? displayScore = sub.Score;
                         string statusType = displayScore.HasValue ? "dat" : "chuacham";
                         string statusIcon = displayScore.HasValue ? "bi-check2-all" : "bi-hourglass-split";
-                        string statusLabel = displayScore.HasValue ? $"Đạt ({displayScore:0.#}/{asg.MaxScore:0.#})" : "Đã nộp - Chờ chấm";
+                        string statusLabel = displayScore.HasValue ? $"Passed ({displayScore:0.#}/{asg.MaxScore:0.#})" : "Submitted - Pending Grade";
 
                         if (displayScore.HasValue && displayScore.Value < 5.0m)
                         {
                             statusType = "chuadat";
                             statusIcon = "bi-x-circle-fill";
-                            statusLabel = $"Chưa đạt ({displayScore:0.#}/{asg.MaxScore:0.#})";
+                            statusLabel = $"Not Passed ({displayScore:0.#}/{asg.MaxScore:0.#})";
                         }
                         else if (displayScore.HasValue && displayScore.Value < 7.5m)
                         {
                             statusType = "canluuy";
                             statusIcon = "bi-exclamation-triangle-fill";
-                            statusLabel = $"Cần lưu ý ({displayScore:0.#}/{asg.MaxScore:0.#})";
+                            statusLabel = $"Needs Attention ({displayScore:0.#}/{asg.MaxScore:0.#})";
                         }
 
                         string quote = !string.IsNullOrWhiteSpace(sub.Feedback)
@@ -1599,12 +1639,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 user.AvatarUrl = request.AvatarUrl.Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(request.Address))
-            {
-                string trimmedAddr = request.Address.Trim();
-                user.Specialty = trimmedAddr.Length > 100 ? trimmedAddr.Substring(0, 100) : trimmedAddr;
-            }
-
             await _context.SaveChangesAsync();
 
             return MapUserToLearnerProfileDto(user);
@@ -1619,7 +1653,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 "male" or "nam" => "Nam",
                 _ => string.Empty
             };
-            string address = user.Specialty ?? string.Empty;
             string dobStr = user.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty;
             string enrollStr = user.EnrolledSince?.ToString("yyyy-MM-dd") ?? string.Empty;
 
@@ -1634,7 +1667,6 @@ namespace EduTrack.API.Services.Learning.Implementation
                 Gender = genderVi,
                 EnrolledSince = enrollStr,
                 AvatarUrl = user.AvatarUrl ?? string.Empty,
-                Address = address,
                 IdentityCard = string.Empty,
                 Relationship = "Phụ huynh"
             };
@@ -1863,10 +1895,10 @@ namespace EduTrack.API.Services.Learning.Implementation
             var normalized = (noteType ?? string.Empty).Trim().ToLowerInvariant();
             return normalized switch
             {
-                "warning" or "concern" => ("canluuy", "bi-exclamation-triangle-fill", "Cần lưu ý"),
-                "needs_improvement" => ("canluuy", "bi-exclamation-circle-fill", "Cần cải thiện"),
-                "praise" or "excellent" => ("dat", "bi-check2-all", "Khen ngợi"),
-                _ => ("dat", "bi-check2-all", "Đạt")
+                "warning" or "concern" => ("canluuy", "bi-exclamation-triangle-fill", "Needs Attention"),
+                "needs_improvement" => ("canluuy", "bi-exclamation-circle-fill", "Needs Improvement"),
+                "praise" or "excellent" => ("dat", "bi-check2-all", "Praise"),
+                _ => ("dat", "bi-check2-all", "Passed")
             };
         }
 
@@ -1953,11 +1985,19 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             if (schedules == null || schedules.Count == 0)
             {
-                return $"Khai giảng: {startDate:dd/MM/yyyy}";
+                return $"Starts: {startDate:dd/MM/yyyy}";
             }
 
             var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate));
-            if (orderedSchedules.Count == 0) return $"Khai gi?ng: {startDate:dd/MM/yyyy}";
+            if (orderedSchedules.Count == 0)
+            {
+                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today());
+            }
+            if (orderedSchedules.Count == 0)
+            {
+                return $"Starts: {startDate:dd/MM/yyyy}";
+            }
+
             var days = orderedSchedules
                 .Select(s => MapDayOfWeek(s.DayOfWeek))
                 .Distinct()
@@ -1966,9 +2006,7 @@ namespace EduTrack.API.Services.Learning.Implementation
             var first = orderedSchedules.First();
             string timeRange = $"{first.StartTime:hh\\:mm} - {first.EndTime:hh\\:mm}";
 
-            bool hasOnlyChunhat = days.Count == 1 && days[0] == "CN";
-            string dayPrefix = hasOnlyChunhat ? "Chủ Nhật" : $"Thứ {string.Join(", ", days)}";
-            return $"{dayPrefix} ({timeRange})";
+            return $"{string.Join(", ", days)} ({timeRange})";
         }
 
         private static string MapDayOfWeek(string? dayOfWeek)
@@ -1976,14 +2014,14 @@ namespace EduTrack.API.Services.Learning.Implementation
             var normalized = (dayOfWeek ?? string.Empty).Trim().ToLowerInvariant();
             return normalized switch
             {
-                "monday" => "2",
-                "tuesday" => "3",
-                "wednesday" => "4",
-                "thursday" => "5",
-                "friday" => "6",
-                "saturday" => "7",
-                "sunday" => "CN",
-                _ => dayOfWeek ?? "2"
+                "monday" => "Mon",
+                "tuesday" => "Tue",
+                "wednesday" => "Wed",
+                "thursday" => "Thu",
+                "friday" => "Fri",
+                "saturday" => "Sat",
+                "sunday" => "Sun",
+                _ => dayOfWeek ?? "Mon"
             };
         }
 
