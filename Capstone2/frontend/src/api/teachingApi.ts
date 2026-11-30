@@ -687,7 +687,7 @@ export const teachingApi = {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status} while grading submission #${submissionId}`);
+      throw Object.assign(new Error(err.message || `HTTP ${res.status} while grading submission #${submissionId}`), { status: res.status });
     }
 
     const json = await res.json();
@@ -786,6 +786,33 @@ export const teachingApi = {
     return await res.json();
   },
   /**
+   * POST /api/teaching/upload/avatar
+   * Tải ảnh đại diện Teacher / TA lên wwwroot/uploads/avatar
+   */
+  async uploadAvatar(file: File): Promise<{
+    success: boolean;
+    message?: string;
+    avatarUrl: string;
+  }> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await fetch(`${API_BASE_URL}/teaching/upload/avatar`, {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+      },
+      body: formData,
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json?.success !== true || typeof json?.avatarUrl !== 'string' || !json.avatarUrl.trim()) {
+      throw new Error(json?.message || `HTTP ${res.status} while uploading avatar`);
+    }
+
+    return json;
+  },
+  /**
    * GET /api/teaching/classes/{classId}/students/{studentId}/progress-detail
    * Lấy chi tiết toàn diện tiến độ của một học sinh trong môn học
    */
@@ -826,7 +853,7 @@ export const teachingApi = {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status} while saving evaluation`);
+      throw Object.assign(new Error(err.message || `HTTP ${res.status} while saving evaluation`), { status: res.status });
     }
 
     const json = await res.json();

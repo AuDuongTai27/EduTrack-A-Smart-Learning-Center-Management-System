@@ -1,6 +1,7 @@
 import React from "react";
 import type { TeachingNotificationDto } from "../../../../../BLL/models/teaching/TeachingNotificationDto";
 import type { NotificationDto } from "../../../../../BLL/models/NotificationDto";
+import UserAvatar from "../../../Common/UserAvatar";
 
 export interface NotificationListProps {
   notifications?: Array<TeachingNotificationDto | NotificationDto>;
@@ -46,12 +47,13 @@ export default function NotificationList({
                   }
                 }}
               >
-                <span
-                  className={`ta-avatar-initials ${bgClass} ${colorClass} fw-bold flex-shrink-0 rounded-circle d-flex align-items-center justify-content-center`}
+                <UserAvatar
+                  name={sender}
+                  avatarUrl={item.senderAvatarUrl || item.avatarUrl}
+                  fallbackText={initials}
+                  className={`ta-avatar-initials ${bgClass} ${colorClass} fw-bold flex-shrink-0 rounded-circle d-flex align-items-center justify-content-center overflow-hidden`}
                   style={{ width: 44, height: 44, fontSize: 14 }}
-                >
-                  {initials}
-                </span>
+                />
 
                 <div className="flex-grow-1 min-w-0">
                   <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">

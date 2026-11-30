@@ -29,6 +29,8 @@ import type { TeachingScheduleItemDto } from '../BLL/models/teaching/TeachingSch
 import type { TeachingClassItemDto, TeachingClassStudentItemDto } from '../BLL/models/teaching/TeachingClassItemDto';
 import type { TeachingClassProgressDto, TeachingStudentProgressItemDto } from '../BLL/models/teaching/TeachingLearningProgressDto';
 import type { TeachingNotificationDto } from '../BLL/models/teaching/TeachingNotificationDto';
+import { getAuthToken, updateAuthUser } from '../api/authApi';
+import { patchSelectedUser } from '../BLL/services/userSelection';
 
 export type {
   TeacherProfileDto,
@@ -246,8 +248,28 @@ export const teachingDAL = {
 
   async updateProfile(userId: number, payload: UpdateTeacherProfilePayload): Promise<TeacherProfileDto> {
     const targetUserId = resolveTeachingUserId(userId);
+    const activeAccount = getAuthUser();
+    const sessionToken = getAuthToken();
     const data = await teachingApi.updateProfile(targetUserId, payload);
+    if (getAuthToken() !== sessionToken || getAuthUser()?.userId !== activeAccount?.userId || getAuthUser()?.primaryRole !== activeAccount?.primaryRole) throw new Error('Account changed during profile save. Reload the current profile.');
     if (data && data.userId === targetUserId) {
+      if (getAuthUser()?.userId === activeAccount?.userId && getAuthUser()?.primaryRole === activeAccount?.primaryRole) {
+        updateAuthUser(
+          {
+            fullName: data.fullName,
+            email: data.email,
+            phone: data.phone,
+            specialty: data.specialty,
+            avatarUrl: data.avatarUrl,
+          },
+          targetUserId
+        );
+        patchSelectedUser(targetUserId, {
+          fullName: data.fullName,
+          email: data.email,
+          avatarUrl: data.avatarUrl,
+        });
+      }
       return data;
     }
     throw new Error('The server did not return valid data. Please retry.');
@@ -433,6 +455,17 @@ export const teachingDAL = {
     uploadedAt: string;
   }> {
     return confirmedUpload(await teachingApi.uploadFile(file));
+  },
+  /**
+   * Tải ảnh đại diện Teacher / TA lên wwwroot/uploads/avatar
+   */
+  async uploadAvatar(file: File): Promise<string> {
+    const account = getAuthUser();
+    const sessionToken = getAuthToken();
+    if (!account || !account.roles.some(role => ['teacher', 'teaching_assistant', 'ta'].includes(role))) throw new Error('Please sign in to your teaching account.');
+    const res = await teachingApi.uploadAvatar(file);
+    if (getAuthToken() !== sessionToken || getAuthUser()?.userId !== account.userId || getAuthUser()?.primaryRole !== account.primaryRole) throw new Error('Account changed during avatar upload.');
+    return res.avatarUrl;
   },
   /**
    * Lấy chi tiết toàn diện tiến độ của một học viên trong môn học

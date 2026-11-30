@@ -193,7 +193,7 @@ try {
     await setActor('center-manager',1001);await visit('/center-manager/classes','shell');
     if(width>=1280)await checkCompact('.sidebar .center-box .et-state-compact','center notice '+width);
     await evaluate("document.querySelector('.ntf-account-trigger').click()");
-    await checkCompact('.ntf-account-menu .et-state-compact','account notice '+width);
+    await checkCompact('.learner-account-panel .et-state-compact','account notice '+width);
     if(width===1440||width===390)await shot('shell-notices-'+width);
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'shell fits '+width);
     if(scriptId)await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:scriptId});
@@ -209,9 +209,9 @@ try {
     mode='data';await evaluate("document.querySelector('.center-box .et-state-compact button').click()");
     await until("!document.querySelector('.center-box .et-state-compact')",'center retry');
     assert.equal(reads.filter(p=>p==='/api/user-selection').length,selectionReads,'center retry does not reload account selection');
-    assert.equal(await evaluate("!!document.querySelector('.ntf-account-menu .et-state-compact')"),true,'independent account error retained');
-    await evaluate("document.querySelector('.ntf-account-menu .et-state-compact button').click()");
-    await until("!document.querySelector('.ntf-account-menu .et-state-compact')",'account retry');
+    assert.equal(await evaluate("!!document.querySelector('.learner-account-panel .et-state-compact')"),true,'independent account error retained');
+    await evaluate("document.querySelector('.learner-account-panel .et-state-compact button').click()");
+    await until("!document.querySelector('.learner-account-panel .et-state-compact')",'account retry');
     await visit('/center-manager/classes','shell');
     await evaluate("document.querySelector('.sidebar-collapse-btn').click()");await delay(100);
     const collapsed=await evaluate("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect(),e=document.querySelector('.center-box .et-state-collapsed').getBoundingClientRect();return{sidebarWidth:s.width,stateWidth:e.width,overflow:document.documentElement.scrollWidth>innerWidth};})()");

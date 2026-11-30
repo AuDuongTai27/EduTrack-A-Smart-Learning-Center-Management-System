@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import UserAvatar from "../../../Common/UserAvatar";
+import React, { useRef, useState } from 'react';
 import type { TeacherProfileDto, UpdateTeacherProfilePayload } from '../../../../../BLL/models/teaching/TeachingProfileDto';
+import { teachingDAL } from '../../../../../DAL/teachingDAL';
 
 export interface TeacherProfileEditCardProps {
   profile: TeacherProfileDto;
@@ -7,13 +9,6 @@ export interface TeacherProfileEditCardProps {
   onSave: (payload: UpdateTeacherProfilePayload) => void | Promise<void>;
   onCancel: () => void;
 }
-
-const PRESET_AVATARS = [
-  { label: 'Avatar 1', url: '/assets/img/profiles/avatar-27.jpg' },
-  { label: 'Trainer 1', url: '/assets/img/trainer-1.jpg' },
-  { label: 'Trainer 2', url: '/assets/img/trainer-2.jpg' },
-  { label: 'Trainer 3', url: '/assets/img/trainer-3.jpg' },
-];
 
 export function TeacherProfileEditCard({
   profile,
@@ -37,12 +32,36 @@ export function TeacherProfileEditCard({
   const [phone, setPhone] = useState(profile.phone || '');
   const [email, setEmail] = useState(profile.email || '');
   const [address] = useState(profile.address || '');
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '/assets/img/profiles/avatar-27.jpg');
-  const [customAvatarInput, setCustomAvatarInput] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '');
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setValidationError('Avatar image must be at most 5 MB.');
+      return;
+    }
+
+    setValidationError(null);
+    setIsUploadingAvatar(true);
+    try {
+      const uploadedUrl = await teachingDAL.uploadAvatar(file);
+      setAvatarUrl(uploadedUrl);
+    } catch (err) {
+      setValidationError(err instanceof Error ? err.message : 'Failed to upload avatar image.');
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isUploadingAvatar) return;
     if (!fullName.trim()) {
       setValidationError('Full name cannot be empty.');
       return;
@@ -99,62 +118,34 @@ export function TeacherProfileEditCard({
           Profile Picture
         </label>
         <div className="d-flex flex-wrap align-items-center gap-4">
-          <img
-            src={avatarUrl}
-            alt={fullName}
-            className="rounded-circle border border-2 border-primary"
-            style={{ width: '80px', height: '80px', objectFit: 'cover' }}
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/assets/img/profiles/avatar-27.jpg';
-            }}
-          />
+          <div
+            className="profile-avatar-wrap border border-2 border-primary"
+            style={{ width: 80, height: 80 }}
+          >
+            <UserAvatar name={fullName} avatarUrl={avatarUrl} className="profile-avatar-img d-flex align-items-center justify-content-center bg-primary-subtle text-primary fw-bold" style={{ width: "100%", height: "100%", fontSize: 24 }} />
+          </div>
           <div className="flex-grow-1">
-            <div className="small text-muted mb-2">Choose a preset avatar or enter direct image link:</div>
-            <div className="d-flex flex-wrap gap-2 mb-2">
-              {PRESET_AVATARS.map((item, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setAvatarUrl(item.url);
-                    setCustomAvatarInput(false);
-                  }}
-                  className={`btn btn-sm d-flex align-items-center gap-1.5 ${
-                    avatarUrl === item.url ? 'btn-primary' : 'btn-outline-secondary'
-                  }`}
-                >
-                  <img
-                    src={item.url}
-                    alt={item.label}
-                    className="rounded-circle"
-                    style={{ width: '20px', height: '20px', objectFit: 'cover' }}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              ))}
+            <div className="small text-muted mb-2">
+              Upload an image from your device (PNG, JPG, WEBP, or GIF, max 5 MB):
+            </div>
+            <div className="d-flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setCustomAvatarInput(!customAvatarInput)}
-                className={`btn btn-sm ${customAvatarInput ? 'btn-secondary' : 'btn-outline-secondary'}`}
+                onClick={() => avatarFileInputRef.current?.click()}
+                disabled={isSaving || isUploadingAvatar}
+                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
               >
-                <i className="bi bi-link-45deg me-1" />
-                Custom URL
+                <i className="bi bi-upload" />
+                <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Avatar'}</span>
               </button>
+              <input
+                ref={avatarFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="d-none"
+                onChange={handleAvatarFileChange}
+              />
             </div>
-            {customAvatarInput && (
-              <div className="input-group input-group-sm mt-2">
-                <span className="input-group-text bg-white">
-                  <i className="bi bi-image" />
-                </span>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="https://... or /assets/img/..."
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                />
-              </div>
-            )}
           </div>
         </div>
       </div>

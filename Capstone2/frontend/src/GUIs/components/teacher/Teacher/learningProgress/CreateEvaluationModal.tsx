@@ -81,8 +81,8 @@ export default function CreateEvaluationModal({
       setSuggestions("");
       setContentError("");
       onClose();
-    } catch {
-      setContentError("Evaluation was not saved. Please retry.");
+    } catch (cause) {
+      setContentError(cause instanceof Error && (cause as Error & {status?: number}).status! >= 400 && (cause as Error & {status?: number}).status! < 500 ? cause.message : "The evaluation outcome could not be confirmed. Close this dialog and refresh the student evaluations before submitting again.");
     } finally {
       mutationLock.current = false;
       setSubmitting(false);

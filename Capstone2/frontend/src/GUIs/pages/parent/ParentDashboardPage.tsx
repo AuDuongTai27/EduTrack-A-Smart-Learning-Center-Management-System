@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useParent } from '../../../contexts/ParentContext';
 import { LearnerPageLoader } from '../../components/student/common/LearnerPageLoader';
 import { ParentClassItem } from '../../components/parent/ParentClassItem';
+import { DashboardClassesCarousel } from '../../components/student/dashboard/DashboardClassesCarousel';
 import '../../../assets/css/parent-academy.css';
 import parentHero from '../../../assets/illustrations/edutrack-parent-hero-transparent.png';
 
@@ -168,21 +169,15 @@ export function ParentDashboardPage() {
         </div>
 
         {/* 4. Section Header & Danh sách các lớp học của con */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div className="section-title-wrap">
-            <h2 className="section-title h5 fw-bold mb-0">Child's Current Classes</h2>
-            <span className="section-count-badge">{classes.length} {classes.length === 1 ? 'class' : 'classes'}</span>
-          </div>
-          <Link to="/parent/classes" className="btn btn-sm btn-outline-primary rounded-pill px-3">
-            View All <i className="bi bi-chevron-right ms-1"></i>
-          </Link>
-        </div>
-
-        <div className="classes-grid mb-4">
-          {classes.map((cls) => (
-            <ParentClassItem key={cls.id} classItem={cls} />
-          ))}
-        </div>
+        <DashboardClassesCarousel
+          key={selectedChild.id}
+          title="Child's Current Classes"
+          items={classes}
+          viewAllPath="/parent/classes"
+          getKey={(cls) => cls.id}
+          renderItem={(cls) => <ParentClassItem classItem={cls} />}
+          className="mb-4"
+        />
       </div>
     </main>
   );

@@ -1,5 +1,6 @@
 import React from "react";
 import type { TeachingStudentProgressDetailDto } from "../../../../../BLL/models/teaching";
+import UserAvatar from "../../../Common/UserAvatar";
 
 export interface StudentProgressHeroCardProps {
   student: TeachingStudentProgressDetailDto;
@@ -17,17 +18,18 @@ export default function StudentProgressHeroCard({
       <div className="p-4 bg-white">
         <div className="d-flex align-items-start justify-content-between flex-wrap gap-3">
           <div className="d-flex align-items-center gap-3">
-            <div
-              className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+            <UserAvatar
+              name={student.fullName || ""}
+              avatarUrl={student.avatarUrl}
+              fallbackText={student.avatarInitials}
+              className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm overflow-hidden flex-shrink-0"
               style={{
                 width: "64px",
                 height: "64px",
                 fontSize: "22px",
                 background: "var(--et-brand-banner)",
               }}
-            >
-              {student.avatarInitials}
-            </div>
+            />
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
                 <h4 className="fw-bold text-dark mb-0">{student.fullName}</h4>

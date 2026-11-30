@@ -102,6 +102,26 @@ export function saveAuthSession(token: string, user: AuthUserDto): void {
   notifyAuthListeners();
 }
 
+export function updateAuthUser(patch: Partial<AuthUserDto>, expectedUserId?: number): void {
+  const current = getAuthUser();
+  if (!current) return;
+  if (expectedUserId && current.userId !== expectedUserId) return;
+
+  const next: AuthUserDto = {
+    ...current,
+    ...patch,
+  };
+  try {
+    const serialized = JSON.stringify(next);
+    localStorage.setItem(USER_STORAGE_KEY, serialized);
+    cachedRawUser = serialized;
+    cachedAuthUser = next;
+  } catch {
+    cachedAuthUser = next;
+  }
+  notifyAuthListeners();
+}
+
 export function clearAuthSession(): void {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -162,7 +182,7 @@ export function installAuthFetchInterceptor(): void {
     const response = await originalFetch(input, nextInit);
 
     const isMeEndpoint = requestUrl.includes('/api/auth/me');
-    if (response.status === 401 && isMeEndpoint && token) {
+    if (response.status === 401 && isMeEndpoint && token && getAuthToken() === token) {
       clearAuthSession();
     }
 
@@ -299,6 +319,9 @@ export const authApi = {
       },
     });
 
+    // A refresh belongs to the session that started it, including a late 401.
+    if (getAuthToken() !== token) return null;
+
     if (!response.ok) {
       if (response.status === 401) {
         clearAuthSession();
@@ -307,9 +330,20 @@ export const authApi = {
     }
 
     const user = (await response.json()) as AuthUserDto;
+    if (getAuthToken() !== token) return null;
     if (user && user.userId > 0) {
-      saveAuthSession(token, user);
-      return user;
+      const current = getAuthUser();
+      if (current && current.userId !== user.userId) return null;
+      const mergedUser: AuthUserDto =
+        current && current.userId === user.userId && current.primaryRole
+          ? {
+              ...user,
+              primaryRole: current.primaryRole,
+              redirectPath: current.redirectPath || user.redirectPath,
+            }
+          : user;
+      saveAuthSession(token, mergedUser);
+      return mergedUser;
     }
     return null;
   },

@@ -15,6 +15,7 @@ export function StudentDashboardPage() {
 
   const [studentName, setStudentName] = useState<string>('');
   const [avatarInitials, setAvatarInitials] = useState<string>('HS');
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(null);
   const [enrolledClassesCount, setEnrolledClassesCount] = useState<number>(0);
   const [pendingAssignmentsCount, setPendingAssignmentsCount] = useState<number>(0);
   const [classes, setClasses] = useState<EnrolledClassItem[]>([]);
@@ -32,6 +33,7 @@ export function StudentDashboardPage() {
         if (isMounted && dashboardData) {
           setStudentName(dashboardData.fullName);
           setAvatarInitials(dashboardData.avatarInitials);
+          setAvatarUrl(dashboardData.avatarUrl);
           setEnrolledClassesCount(dashboardData.enrolledClassesCount);
           setPendingAssignmentsCount(dashboardData.pendingAssignmentsCount);
           setClasses(dashboardData.classes);
@@ -76,6 +78,7 @@ export function StudentDashboardPage() {
         <DashboardWelcomeBanner
           studentName={studentName}
           avatarInitials={avatarInitials}
+          avatarUrl={avatarUrl}
         />
 
         {/* 3. Stats Row */}

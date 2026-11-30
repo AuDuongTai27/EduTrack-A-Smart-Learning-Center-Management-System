@@ -6,7 +6,7 @@ import ts from 'typescript';
 // Execute the actual clients and DAL against controlled HTTP responses, with no server or database.
 const modules = new Map();
 const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
-const authUrl = moduleUrl('export const getAuthUser=()=>globalThis.__kan94Auth; export const getAuthHeaders=()=>({Authorization:"Bearer fixture"});');
+const authUrl = moduleUrl('export const getAuthToken=()=>globalThis.__fixtureToken; export const getAuthUser=()=>globalThis.__kan94Auth; export const getAuthHeaders=()=>({Authorization:"Bearer fixture"}); export const updateAuthUser=(patch,id)=>{ if(globalThis.__kan94Auth?.userId===id){globalThis.__kan94Auth={...globalThis.__kan94Auth,...patch};globalThis.__cacheWrites=(globalThis.__cacheWrites||0)+1;} };');
 async function load(file) {
   if (modules.has(file)) return modules.get(file);
   let source = fs.readFileSync(new URL('../src/' + file, import.meta.url), 'utf8');
@@ -156,6 +156,81 @@ test('signed-out DAL requests cannot silently use demo account IDs', async () =>
   assert.equal(requests.length, count);
 });
 
+test('integrated profile saves verify identity and active account before refreshing caches', async () => {
+  for (const role of ['student', 'teacher', 'teaching_assistant']) {
+    globalThis.__kan94Auth = { userId: 801, primaryRole: role, roles: [role], fullName: 'Before' };
+    const save = () => role === 'student' ? learningDAL.updateStudentProfile({ fullName: 'After' }) : teachingDAL.updateProfile(801, { fullName: 'After' });
+    const count = globalThis.__cacheWrites || 0;
+    reply = { body: { success: true, data: { userId: 999, fullName: 'Wrong' } } };
+    await assert.rejects(save);
+    assert.equal(globalThis.__cacheWrites || 0, count);
+    reply = { body: { success: true, data: { userId: 801, fullName: 'After', avatarUrl: '/uploads/avatar/confirmed.png' } } };
+    await save();
+    assert.equal(globalThis.__kan94Auth.avatarUrl, '/uploads/avatar/confirmed.png');
+    assert.equal(globalThis.__cacheWrites, count + 1);
+    const original = globalThis.fetch;
+    let release;
+    globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+    try {
+      const pending = save();
+      globalThis.__kan94Auth = { userId: 999, primaryRole: role, roles: [role], fullName: 'New account' };
+      release(new Response(JSON.stringify(reply.body), { headers: { 'content-type': 'application/json' } }));
+      await assert.rejects(() => pending, /Account changed/);
+      assert.equal(globalThis.__kan94Auth.fullName, 'New account');
+      assert.equal(globalThis.__cacheWrites, count + 1);
+    } finally { globalThis.fetch = original; }
+  }
+});
+
+test('student and both teaching avatar uploads require confirmed multipart results and reject stale accounts', async () => {
+  const file = new File(['fixture'], 'avatar.png', { type: 'image/png' });
+  for (const role of ['student', 'teacher', 'teaching_assistant']) {
+    globalThis.__kan94Auth = { userId: 801, primaryRole: role, roles: [role] };
+    const upload = () => role === 'student' ? learningDAL.uploadStudentAvatar(file, 801) : teachingDAL.uploadAvatar(file);
+    for (const response of [{ status: 500, body: {} }, new TypeError('Offline'), { body: { success: false, avatarUrl: '/fake.png' } }, { body: { success: true, avatarUrl: '' } }]) {
+      reply = response; await assert.rejects(upload);
+    }
+    reply = { body: { success: true, avatarUrl: '/uploads/avatar/confirmed.png' } };
+    assert.equal(await upload(), reply.body.avatarUrl);
+    const sent = requests.at(-1);
+    assert.ok(sent.init.body instanceof FormData);
+    assert.equal(sent.init.body.get('file').name, file.name);
+    assert.equal(sent.init.headers['Content-Type'], undefined, 'Browser supplies multipart boundary');
+    const original = globalThis.fetch;
+    let release;
+    globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+    try {
+      const pending = upload();
+      globalThis.__kan94Auth = { userId: 999, primaryRole: role, roles: [role] };
+      release(new Response(JSON.stringify(reply.body), { headers: { 'content-type': 'application/json' } }));
+      await assert.rejects(() => pending, /Account changed/);
+    } finally { globalThis.fetch = original; }
+  }
+});
+
+test('rejected and stale notification reads never write confirmed read caches', async () => {
+  const originalStorage = globalThis.localStorage;
+  const writes = [];
+  globalThis.localStorage = { getItem: () => null, setItem: (...args) => writes.push(args) };
+  globalThis.__kan94Auth = { userId: 801, primaryRole: 'student', roles: ['student'] };
+  try {
+    reply = { status: 500, body: { success: false } };
+    await assert.rejects(() => learningDAL.markNotificationRead(10, 801));
+    await assert.rejects(() => learningDAL.markAllNotificationsRead(801, 801, [10]));
+    assert.equal(writes.length, 0);
+    const original = globalThis.fetch;
+    let release;
+    globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+    try {
+      const pending = learningDAL.markNotificationRead(10, 801);
+      globalThis.__kan94Auth = { userId: 999, primaryRole: 'student', roles: ['student'] };
+      release(new Response(JSON.stringify({ success: true }), { headers: { 'content-type': 'application/json' } }));
+      await assert.rejects(() => pending, /Account changed/);
+      assert.equal(writes.length, 0);
+    } finally { globalThis.fetch = original; }
+  } finally { globalThis.localStorage = originalStorage; }
+});
+
 test('downloads reject missing URLs, errors and HTML instead of announcing a file', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.window = { location: { origin: 'http://localhost' } };
@@ -176,4 +251,49 @@ test('downloads reject missing URLs, errors and HTML instead of announcing a fil
     delete globalThis.window;
     delete globalThis.document;
   }
+});
+
+test('account refresh and its interceptor cannot overwrite or clear a newer login session', async () => {
+  const auth = await import(await load('api/authApi.ts'));
+  const originalStorage = globalThis.localStorage, originalFetch = globalThis.fetch;
+  const values = new Map();
+  globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const actor = id => ({ userId: id, userCode: 'REAL' + id, fullName: 'Current ' + id, primaryRole: 'teacher', roles: ['teacher', 'admin_staff'], redirectPath: '/teacher/dashboard' });
+  try {
+    for (const status of [200, 401]) {
+      auth.saveAuthSession('old-token', actor(801));
+      let release;
+      globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+      const pending = auth.authApi.getMe();
+      auth.saveAuthSession('new-token', actor(999));
+      release(new Response(JSON.stringify(actor(801)), { status, headers: { 'content-type': 'application/json' } }));
+      assert.equal(await pending, null);
+      assert.equal(auth.getAuthToken(), 'new-token');
+      assert.equal(auth.getAuthUser().userId, 999);
+    }
+    globalThis.fetch = async () => new Response(JSON.stringify(actor(801)), { headers: { 'content-type': 'application/json' } });
+    assert.equal(await auth.authApi.getMe(), null, 'Mismatched response identity rejected');
+    globalThis.fetch = async () => new Response(JSON.stringify({ ...actor(999), primaryRole: 'admin_staff' }), { headers: { 'content-type': 'application/json' } });
+    assert.equal((await auth.authApi.getMe()).primaryRole, 'teacher', 'Confirmed refresh retains current workspace');
+    let release;
+    globalThis.window = { fetch: () => new Promise(resolve => { release = resolve; }) };
+    auth.installAuthFetchInterceptor();
+    const pending = window.fetch('/api/auth/me');
+    auth.saveAuthSession('latest-token', actor(1001));
+    release(new Response('{}', { status: 401 }));
+    await pending;
+    assert.equal(auth.getAuthToken(), 'latest-token', 'Late interceptor 401 cannot sign out new account');
+  } finally { globalThis.localStorage = originalStorage; globalThis.fetch = originalFetch; delete globalThis.window; }
+});
+
+test('same account relogin invalidates pending profile saves and avatar uploads', async () => {
+ const original=globalThis.fetch;
+ try {for(const role of ['student','teacher','teaching_assistant'])for(const upload of [false,true]){
+ globalThis.__kan94Auth={userId:801,primaryRole:role,roles:[role]};globalThis.__fixtureToken='old';let release;
+ globalThis.fetch=()=>new Promise(resolve=>release=resolve);
+ const pending=upload?(role==='student'?learningDAL.uploadStudentAvatar(new File(['x'],'a.png'),801):teachingDAL.uploadAvatar(new File(['x'],'a.png'))):(role==='student'?learningDAL.updateStudentProfile({fullName:'After'}):teachingDAL.updateProfile(801,{fullName:'After'}));
+ globalThis.__fixtureToken='new';
+ release(new Response(JSON.stringify(upload?{success:true,avatarUrl:'/uploads/a.png'}:{success:true,data:{userId:801,fullName:'After'}}),{headers:{'content-type':'application/json'}}));
+ await assert.rejects(()=>pending,/Account changed/);
+ }}finally{globalThis.fetch=original;delete globalThis.__fixtureToken;}
 });

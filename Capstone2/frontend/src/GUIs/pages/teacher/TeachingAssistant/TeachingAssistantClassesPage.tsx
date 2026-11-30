@@ -94,7 +94,7 @@ export default function TeachingAssistantClassesPage() {
     <>
       {/* Breadcrumb & Page Title */}
       <PageHeader
-        title="My Teaching Assistant Classes"
+        title="My Classes"
         breadcrumbItems={[
           { label: "Dashboard", path: "/teaching-assistant/dashboard" },
           { label: "My Classes" },

@@ -10,8 +10,8 @@ export function learnerNotificationScope(role: 'student' | 'parent', user: AuthU
   return { role, userId: user.userId, ...(role === 'parent' && selectedChildId !== undefined ? { studentId: selectedChildId } : {}) };
 }
 
-/** Keep the full API inbox; the Bell applies the shared unread-only preview rule. */
-export async function loadLearnerNotificationPreview(scope: LearnerNotificationScope, readIds: Set<number>, api = learningApi) {
+/** Keep the full API inbox; the Bell applies the shared persisted-timestamp preview rule. */
+export async function loadLearnerNotificationPreview(scope: LearnerNotificationScope, _readIds: Set<number>, api = learningApi) {
   if (scope.role === 'parent' && scope.studentId !== undefined) {
     // Revalidate the selected child against current backend links before querying the inbox.
     const children = await api.getParentChildrenOverview(scope.userId);
@@ -25,6 +25,6 @@ export async function loadLearnerNotificationPreview(scope: LearnerNotificationS
   if (!Array.isArray(rows) || rows.some(row => !row || !Number.isSafeInteger(row.notificationId) || row.notificationId <= 0 || typeof row.title !== 'string' || typeof row.content !== 'string' || typeof row.isRead !== 'boolean' || !Number.isFinite(Date.parse(row.createdAt)))) {
     throw new Error('Notification data is unavailable.');
   }
-  const items: NotificationDto[] = rows.map((row: LearnerNotificationItemApiDto) => ({ ...row, isRead: row.isRead || readIds.has(row.notificationId) })).filter(row => !(row as NotificationDto).deletedAt);
+  const items: NotificationDto[] = rows.map((row: LearnerNotificationItemApiDto) => ({ ...row, isRead: row.isRead })).filter(row => !(row as NotificationDto).deletedAt);
   return { items, unreadCount: items.filter(row => !row.isRead).length };
 }

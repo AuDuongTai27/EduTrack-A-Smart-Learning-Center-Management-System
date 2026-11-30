@@ -47,6 +47,7 @@ export interface LearnerNotificationItemApiDto {
   content: string;
   type: string;
   isRead: boolean;
+  readAt?: string | null;
   createdAt: string;
 }
 

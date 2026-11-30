@@ -55,6 +55,7 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string Content { get; set; } = string.Empty;
         public string Type { get; set; } = "system";
         public bool IsRead { get; set; }
+        public DateTime? ReadAt { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

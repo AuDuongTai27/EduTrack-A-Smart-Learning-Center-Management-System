@@ -129,6 +129,8 @@ try {
         foreach(var actor in new[]{"center_manager","admin_staff"}){http.DefaultRequestHeaders.Authorization=new("Fixture",actor);Check((await http.PostAsJsonAsync($"/api/classes/{legacyFlow.ClassId}/enrollments/bulk",new{studentIds=new[]{b.UserId}})).IsSuccessStatusCode,"HTTP bulk authorized "+actor);}
         await app.StopAsync();
     }
+    checks += await MainIntegrationChecks.Run(options);
+    checks += await AvatarHttpChecks.Run(options);
     Console.WriteLine($"PASS {checks} assertions including isolated MySQL relational transactions and HTTP authorization");
 } finally { await using var cleanup=Db();await cleanup.Database.EnsureDeletedAsync(); }
 

@@ -161,6 +161,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     StudentCode = stu.UserCode ?? $"STU{stu.UserId:D3}",
                     FullName = stu.FullName,
                     AvatarInitials = GetInitials(stu.FullName),
+                    AvatarUrl = stu.AvatarUrl,
                     Email = stu.Email ?? string.Empty,
                     Phone = stu.Phone ?? string.Empty,
                     PresentDays = presentDays,
@@ -292,6 +293,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 {
                     Id = n.NoteId,
                     EvaluatorName = n.Author?.FullName ?? "Giáo viên",
+                    EvaluatorAvatarUrl = n.Author?.AvatarUrl,
                     EvaluatorRole = n.WrittenBy == 5 ? "Trợ giảng" : "Giáo viên",
                     EvaluationType = n.NoteType,
                     TypeLabel = typeLabel,
@@ -314,6 +316,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 StudentCode = student.UserCode ?? $"STU{student.UserId:D3}",
                 FullName = student.FullName,
                 AvatarInitials = GetInitials(student.FullName),
+                AvatarUrl = student.AvatarUrl,
                 Email = student.Email ?? string.Empty,
                 Phone = student.Phone ?? string.Empty,
                 PresentDays = presentDays,
@@ -330,6 +333,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
         public async Task<TeachingStudentEvaluationItemDto?> CreateStudentEvaluationAsync(int classId, int studentId, CreateTeachingEvaluationRequest request, int authorId)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+
             var rating = (request.Rating ?? string.Empty).Trim().ToLowerInvariant();
             var evalType = (request.EvaluationType ?? string.Empty).Trim().ToLowerInvariant();
 
@@ -385,11 +390,28 @@ namespace EduTrack.API.Services.Teaching.Implementation
             await _context.SaveChangesAsync();
 
             var author = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == entity.WrittenBy);
+            var cls = await _context.Classes.AsNoTracking().FirstOrDefaultAsync(c => c.ClassId == classId);
+            var authorName = author?.FullName ?? request.EvaluatorName ?? "Teacher";
+            var className = cls?.ClassName ?? $"Class #{classId}";
+            var suggestionPart = !string.IsNullOrWhiteSpace(request.Suggestions)
+                ? $" | Suggestion: {request.Suggestions.Trim()}"
+                : string.Empty;
 
+            await TeachingLearnerNotificationHelper.NotifyStudentAndParentsAsync(
+                _context,
+                studentId,
+                classId,
+                entity.WrittenBy,
+                "class",
+                $"New Teacher Feedback: {className}",
+                $"[{typeLabel}] {authorName} sent feedback in {className}: {rawContent}{suggestionPart}");
+
+            await transaction.CommitAsync();
             return new TeachingStudentEvaluationItemDto
             {
                 Id = entity.NoteId,
                 EvaluatorName = author?.FullName ?? request.EvaluatorName ?? "Giáo viên",
+                EvaluatorAvatarUrl = author?.AvatarUrl,
                 EvaluatorRole = request.EvaluatorRole ?? (entity.WrittenBy == 5 ? "Trợ giảng" : "Giáo viên"),
                 EvaluationType = entity.NoteType,
                 TypeLabel = typeLabel,

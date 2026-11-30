@@ -6,6 +6,7 @@ import { LearnerPageLoader } from '../../components/student/common/LearnerPageLo
 import { StudentPageHeader } from '../../components/student/common/StudentPageHeader';
 import { learningDAL } from '../../../DAL/learningDAL';
 import { getSelectedUserId } from '../../../BLL/services/userSelection';
+import UserAvatar from '../../components/Common/UserAvatar';
 
 interface ParentProfileState {
   fullName: string;
@@ -13,6 +14,7 @@ interface ParentProfileState {
   email: string;
   address: string;
   relationship: string;
+  avatarUrl?: string | null;
 }
 
 interface ParentFieldErrors {
@@ -94,6 +96,7 @@ export function ParentProfilePage() {
         email: dto.email || '',
         address: dto.address || '',
         relationship: dto.relationship || 'Parent',
+        avatarUrl: dto.avatarUrl,
       };
       setParentInfo(info);
       setFormData(info);
@@ -255,16 +258,17 @@ export function ParentProfilePage() {
           <div style={{ height: '4px', background: 'var(--et-primary)' }} />
           <div className="p-4 d-flex align-items-center justify-content-between gap-3 flex-wrap">
             <div className="d-flex align-items-center gap-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold fs-4 flex-shrink-0"
+              <UserAvatar
+                name={parentInfo.fullName}
+                avatarUrl={parentInfo.avatarUrl}
+                fallbackText={getInitials(parentInfo.fullName)}
+                className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold fs-4 flex-shrink-0 overflow-hidden"
                 style={{
                   width: '64px',
                   height: '64px',
                   background: 'var(--et-primary)',
                 }}
-              >
-                {getInitials(parentInfo.fullName)}
-              </div>
+              />
               <div>
                 <h2 className="h5 fw-bold text-dark mb-1">{parentInfo.fullName}</h2>
                 <div className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">
@@ -553,8 +557,11 @@ export function ParentProfilePage() {
                         }}
                       >
                         <div className="d-flex align-items-center gap-3 min-w-0">
-                          <div
-                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                          <UserAvatar
+                            name={child.name}
+                            avatarUrl={child.avatarUrl}
+                            fallbackText={child.avatar || getInitials(child.name)}
+                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 overflow-hidden"
                             style={{
                               width: '42px',
                               height: '42px',
@@ -563,9 +570,7 @@ export function ParentProfilePage() {
                               border: '1px solid var(--et-border)',
                               fontSize: '14px',
                             }}
-                          >
-                            {child.avatar || getInitials(child.name)}
-                          </div>
+                          />
                           <div className="min-w-0">
                             <div className="fw-bold text-dark text-break">{child.name}</div>
                             <div className="small" style={{ color: 'var(--et-muted)' }}>

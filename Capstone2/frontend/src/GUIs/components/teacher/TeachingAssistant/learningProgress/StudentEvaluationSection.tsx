@@ -1,5 +1,6 @@
 import React from "react";
 import type { TeachingStudentEvaluationItemDto } from "../../../../../BLL/models/teaching";
+import UserAvatar from "../../../Common/UserAvatar";
 
 export interface StudentEvaluationSectionProps {
   evaluations: TeachingStudentEvaluationItemDto[];
@@ -45,12 +46,12 @@ export default function StudentEvaluationSection({
               <div key={item.id} className="p-3 bg-white rounded-3 border shadow-xs">
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
                   <div className="d-flex align-items-center gap-2">
-                    <div
-                      className="rounded-circle d-flex align-items-center justify-content-center text-primary"
-                      style={{ width: "36px", height: "36px", backgroundColor: "var(--et-mint)" }}
-                    >
-                      <i className="bi bi-person-fill fs-6" />
-                    </div>
+                    <UserAvatar
+                      name={item.evaluatorName || ""}
+                      avatarUrl={item.evaluatorAvatarUrl}
+                      className="rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold overflow-hidden flex-shrink-0"
+                      style={{ width: "36px", height: "36px", fontSize: "12px", backgroundColor: "var(--et-mint)" }}
+                    />
                     <div>
                       <strong className="text-dark small d-block">{item.evaluatorName}</strong>
                       <span className="badge bg-secondary-subtle text-secondary small py-1">

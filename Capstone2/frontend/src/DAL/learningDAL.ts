@@ -1,4 +1,6 @@
 import { learningApi } from '../api/learningApi';
+import { getAuthToken, updateAuthUser } from '../api/authApi';
+import { patchSelectedUser } from '../BLL/services/userSelection';
 import type {
   StudentEnrolledClassApiDto,
   ClassSessionAttendanceItemApiDto,
@@ -75,6 +77,7 @@ export interface StudentDashboardViewModel {
   studentCode: string;
   fullName: string;
   avatarInitials: string;
+  avatarUrl?: string | null;
   enrolledClassesCount: number;
   pendingAssignmentsCount: number;
   classes: EnrolledClassItem[];
@@ -358,7 +361,8 @@ export function mapApiLearnerNotifToStudentItem(dto: LearnerNotificationItemApiD
     typeLower.includes('class') ||
     typeLower.includes('homework') ||
     typeLower.includes('assignment') ||
-    typeLower.includes('schedule')
+    typeLower.includes('schedule') ||
+    typeLower.includes('academic')
   ) {
     category = 'class';
   } else if (typeLower.includes('tuition') || typeLower.includes('payment') || typeLower.includes('fee')) {
@@ -385,6 +389,7 @@ function mapApiChildrenListToChildStudents(apiChildren: ParentChildOverviewApiDt
     code: child.code,
     name: child.name,
     avatar: child.avatar,
+        avatarUrl: child.avatarUrl,
     grade: child.grade,
     school: child.school,
     dob: child.dob,
@@ -504,11 +509,13 @@ export const learningDAL = {
         studentCode: apiData.studentCode,
         fullName: apiData.fullName,
         avatarInitials: apiData.avatarInitials || 'ST',
+        avatarUrl: apiData.avatarUrl,
         enrolledClassesCount: apiData.enrolledClassesCount ?? mappedClasses.length,
         pendingAssignmentsCount: apiData.pendingAssignmentsCount ?? 0,
         classes: mappedClasses,
         source: 'api',
       };
+
     }
     throw new Error('The server did not return valid data. Please retry.');
   },
@@ -548,6 +555,7 @@ export const learningDAL = {
           notes: cls.notes,
         })),
       }));
+
     }
     throw new Error('The server did not return valid data. Please retry.');
   },
@@ -571,6 +579,8 @@ export const learningDAL = {
         grad: theme.grad,
         accent: theme.accent,
         teacher: apiData.teacherName || 'Not assigned',
+        teacherAvatarUrl: apiData.teacherAvatarUrl,
+        taAvatarUrl: apiData.taAvatarUrl,
         teacherInitials: apiData.teacherInitials || 'GV',
         taName: apiData.taName || '',
         taInitials: apiData.taInitials || '',
@@ -597,6 +607,7 @@ export const learningDAL = {
           fileUrl: m.fileUrl,
         }))
         : [];
+
 
       const assignments: AssignmentItem[] = Array.isArray(apiData.assignments)
         ? apiData.assignments.map((a) => ({
@@ -1048,6 +1059,7 @@ export const learningDAL = {
     if (!currentId) throw new Error('Please sign in again.');
     const ok = await learningApi.markNotificationRead(notificationId, currentId);
     if (!ok) throw new Error('Read status was not confirmed.');
+    if (getAuthUser()?.userId !== currentId) throw new Error('Account changed during read confirmation.');
     saveLocalReadNotificationId(notificationId, currentId);
     if (typeof window !== 'undefined') {
       try { localStorage.setItem('edutrack-notifications-invalidated', String(Date.now())); } catch { /* ignore */ }
@@ -1065,6 +1077,7 @@ export const learningDAL = {
     const currentId = getAuthUser()?.userId;
     if (!currentId) throw new Error('Please sign in again.');
     const count = await learningApi.markAllNotificationsRead(currentId, studentId);
+    if (getAuthUser()?.userId !== currentId) throw new Error('Account changed during read confirmation.');
     if (notificationIds) saveAllLocalReadNotificationIds(notificationIds, currentId);
     if (typeof window !== 'undefined') {
       try { localStorage.setItem('edutrack-notifications-invalidated', String(Date.now())); } catch { /* ignore */ }
@@ -1103,9 +1116,39 @@ export const learningDAL = {
       avatarUrl: data.avatarUrl,
       address: data.address,
     };
+    const activeAccount = getAuthUser();
+    const sessionToken = getAuthToken();
     const dto = await learningApi.updateStudentProfile(targetStudentId, payload);
     if (dto?.userId !== targetStudentId) throw new Error("Profile update was not confirmed for this account.");
+    if (getAuthToken() !== sessionToken || getAuthUser()?.userId !== activeAccount?.userId || getAuthUser()?.primaryRole !== activeAccount?.primaryRole) throw new Error('Account changed during profile save. Reload the current profile.');
+    updateAuthUser(
+      {
+        fullName: dto.fullName,
+        email: dto.email,
+        phone: dto.phone,
+        avatarUrl: dto.avatarUrl,
+      },
+      targetStudentId
+    );
+    patchSelectedUser(targetStudentId, {
+      fullName: dto.fullName,
+      email: dto.email,
+      avatarUrl: dto.avatarUrl,
+    });
+
     return mapApiProfileToStudentProfile(dto);
+  },
+
+  async uploadStudentAvatar(
+    file: File,
+    studentId = DEFAULT_STUDENT_ID
+  ): Promise<string> {
+    const targetStudentId = resolveStudentId(studentId);
+    const account = getAuthUser();
+    const sessionToken = getAuthToken();
+    const result = await learningApi.uploadStudentAvatar(targetStudentId, file);
+    if (getAuthToken() !== sessionToken || getAuthUser()?.userId !== account?.userId || getAuthUser()?.primaryRole !== account?.primaryRole) throw new Error('Account changed during avatar upload.');
+    return result.avatarUrl;
   },
 
   /**

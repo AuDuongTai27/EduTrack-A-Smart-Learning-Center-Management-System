@@ -7,6 +7,7 @@ export interface TeachingStudentProgressItemDto {
   studentCode: string;
   fullName: string;
   avatarInitials: string;
+  avatarUrl?: string | null;
   email: string;
   phone: string;
 

@@ -76,3 +76,9 @@ test('zero unread with read history never backfills the Bell; local reads remove
   const result = await loadLearnerNotificationPreview({ role: 'parent', userId: 417 }, new Set([1, 2]), { getParentNotifications: async () => [row(1), row(2)] });
   assert.equal(result.unreadCount, 0); assert.deepEqual(quickNotifications(result.items), []);
 });
+
+test('confirmed learner read timestamp retains grace without counting as unread or accepting local overrides',async()=>{
+ const now=Date.parse('2026-11-30T03:00:00Z');const rows=[{...row(1,true),readAt:new Date(now).toISOString()},row(2)];
+ const result=await loadLearnerNotificationPreview({role:'student',userId:417},new Set([2]),{getStudentNotifications:async()=>rows});
+ assert.equal(result.unreadCount,1);assert.equal(result.items[1].isRead,false);assert.equal(quickNotifications(result.items,now+299999).length,2);assert.deepEqual(quickNotifications(result.items,now+300000).map(x=>x.notificationId),[2]);assert.equal(result.items.length,2);
+});

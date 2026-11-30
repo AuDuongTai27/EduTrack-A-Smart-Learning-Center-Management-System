@@ -1045,7 +1045,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                   {linkContext.mode === "student" && linkContext.targetUser && (
                     <div className="p-3 bg-primary-subtle rounded-3 border mb-3">
                       <div className="d-flex align-items-center gap-2">
-                        <UserAvatar name={linkContext.targetUser.fullName} />
+                        <UserAvatar name={linkContext.targetUser.fullName} avatarUrl={linkContext.targetUser.avatarUrl} />
                         <div>
                           <small className="text-muted d-block">Selected Student (Locked):</small>
                           <h6 className="fw-bold mb-0 text-dark">
@@ -1063,7 +1063,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                   {linkContext.mode === "parent" && linkContext.targetUser && (
                     <div className="p-3 bg-info-subtle rounded-3 border mb-3">
                       <div className="d-flex align-items-center gap-2">
-                        <UserAvatar name={linkContext.targetUser.fullName} />
+                        <UserAvatar name={linkContext.targetUser.fullName} avatarUrl={linkContext.targetUser.avatarUrl} />
                         <div>
                           <small className="text-muted d-block">Selected Parent (Locked):</small>
                           <h6 className="fw-bold mb-0 text-dark">
@@ -1287,7 +1287,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                 </p>
                 <div className="p-3 bg-light rounded border mb-3">
                   <div className="d-flex align-items-center gap-2 mb-2">
-                    <UserAvatar name={userToDelete.fullName} />
+                    <UserAvatar name={userToDelete.fullName} avatarUrl={userToDelete.avatarUrl} />
                     <div>
                       <h6 className="fw-bold mb-0 text-dark">{userToDelete.fullName}</h6>
                       <small className="text-muted">{userToDelete.email || "No email"}</small>
@@ -1366,7 +1366,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                 ) : (
                   <>
                     <div className="d-flex align-items-center gap-3 pb-3 mb-4 border-bottom">
-                      <UserAvatar name={selectedUser.fullName} />
+                      <UserAvatar name={selectedUser.fullName} avatarUrl={selectedUser.avatarUrl} />
                       <div className="flex-grow-1">
                         <h4 className="fw-bold mb-1 text-dark">{selectedUser.fullName}</h4>
                         <div className="d-flex align-items-center gap-2">

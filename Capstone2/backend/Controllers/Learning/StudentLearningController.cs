@@ -16,6 +16,11 @@ using EduTrack.API.Services.Learning.Interfaces;
 
 namespace EduTrack.API.Controllers.Learning
 {
+    public class StudentAvatarUploadDto
+    {
+        public IFormFile? File { get; set; }
+    }
+
     /// <summary>
     /// [Bounded Context: Learning] Cổng thông tin Học tập Học sinh (Lớp đang học, Thời khóa biểu, Tiến độ & Hồ sơ)
     /// Phụ trách: Nhóm Student & Parent (Thành viên 3)
@@ -242,9 +247,8 @@ namespace EduTrack.API.Controllers.Learning
         [HttpPut("notifications/{notificationId:int}/read")]
         public async Task<IActionResult> MarkNotificationAsRead(int notificationId, [FromQuery] int? userId = null)
         {
-            var effectiveUserId = userId.HasValue
-                ? JwtAuthHelper.ResolveEffectiveUserId(User, userId.Value, JwtAuthHelper.RoleStudent, JwtAuthHelper.RoleParent)
-                : JwtAuthHelper.GetAuthenticatedUserId(User);
+            var effectiveUserId = JwtAuthHelper.GetAuthenticatedUserId(User);
+            if (effectiveUserId is not > 0) return Unauthorized();
             var ok = await _dashboardService.MarkNotificationAsReadAsync(notificationId, effectiveUserId);
             if (!ok)
             {
@@ -260,10 +264,11 @@ namespace EduTrack.API.Controllers.Learning
         [HttpPut("{userId:int}/notifications/read-all")]
         public async Task<IActionResult> MarkAllNotificationsAsRead(int userId, [FromQuery] int? studentId = null)
         {
-            var effectiveUserId = JwtAuthHelper.ResolveEffectiveUserId(User, userId, JwtAuthHelper.RoleStudent, JwtAuthHelper.RoleParent);
+            var effectiveUserId = JwtAuthHelper.GetAuthenticatedUserId(User);
+            if (effectiveUserId is not > 0) return Unauthorized();
             try
             {
-                var updatedCount = await _dashboardService.MarkAllNotificationsAsReadAsync(effectiveUserId, studentId);
+                var updatedCount = await _dashboardService.MarkAllNotificationsAsReadAsync(effectiveUserId.Value, studentId);
                 return Ok(new { success = true, updatedCount });
             }
             catch (UnauthorizedAccessException) { return Forbid(); }
@@ -308,6 +313,58 @@ namespace EduTrack.API.Controllers.Learning
                 success = true,
                 message = "Đã cập nhật hồ sơ cá nhân học sinh thành công!",
                 data = updated
+            });
+        }
+
+        /// <summary>
+        /// Tải lên ảnh đại diện học sinh vào wwwroot/uploads/avatar
+        /// </summary>
+        [HttpPost("{studentId:int}/profile/avatar")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UploadStudentAvatar(int studentId, [FromForm] StudentAvatarUploadDto dto)
+        {
+            var file = dto?.File;
+            if (file == null || file.Length == 0)
+            {
+                return BadRequest(new { success = false, message = "Please select a valid image file." });
+            }
+
+            const long maxFileSize = 5 * 1024 * 1024; // 5 MB
+            if (file.Length > maxFileSize)
+            {
+                return BadRequest(new { success = false, message = "Avatar image must be at most 5 MB." });
+            }
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var allowedExtensions = new[] { ".png", ".jpg", ".jpeg", ".webp", ".gif" };
+            if (string.IsNullOrEmpty(extension) || !allowedExtensions.Contains(extension))
+            {
+                return BadRequest(new { success = false, message = "Only PNG, JPG, JPEG, WEBP, or GIF images are supported." });
+            }
+
+            var effectiveStudentId = JwtAuthHelper.ResolveEffectiveUserId(User, studentId, JwtAuthHelper.RoleStudent);
+
+            var webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            var uploadDir = Path.Combine(webRoot, "uploads", "avatar");
+            if (!Directory.Exists(uploadDir))
+            {
+                Directory.CreateDirectory(uploadDir);
+            }
+
+            var uniqueFileName = $"student_{effectiveStudentId}_{Guid.NewGuid():N}"[..24] + extension;
+            var filePath = Path.Combine(uploadDir, uniqueFileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            var avatarUrl = $"/uploads/avatar/{uniqueFileName}";
+            return Ok(new
+            {
+                success = true,
+                message = "Avatar uploaded successfully.",
+                avatarUrl
             });
         }
     }
