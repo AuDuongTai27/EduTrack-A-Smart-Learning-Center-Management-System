@@ -38,6 +38,7 @@ namespace EduTrack.API.Services.Learning.Implementation
             // Lấy danh sách lớp học mà học sinh đang theo học
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
@@ -256,19 +257,13 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             var cls = await _context.Classes
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(c => c.Subject)
                 .Include(c => c.TeacherClasses)
                     .ThenInclude(tc => tc.Teacher)
                 .Include(c => c.TaClasses)
                     .ThenInclude(tac => tac.Ta)
-                .Include(c => c.StudentClasses)
                 .Include(c => c.ClassSchedules).ThenInclude(s => s.Versions)
-                .Include(c => c.ContentUnits)
-                .Include(c => c.Assignments)
-                    .ThenInclude(a => a.Submissions)
-                .Include(c => c.ClassSessions)
-                    .ThenInclude(s => s.Attendances)
-                .Include(c => c.ProgressNotes)
                 .FirstOrDefaultAsync(c => c.ClassId == classId);
 
             if (cls == null)
@@ -295,23 +290,67 @@ namespace EduTrack.API.Services.Learning.Implementation
             string taEmail = mainTa?.Email ?? string.Empty;
             string taPhone = mainTa?.Phone ?? string.Empty;
 
-            int activeStudents = cls.StudentClasses.Count(sc => sc.Status != "dropped");
+            int activeStudents = await _context.StudentClasses
+                .AsNoTracking()
+                .CountAsync(sc => sc.ClassId == classId && sc.Status != "dropped");
 
-            int totalLessons = cls.ClassSessions.Count;
-            int attendedLessons = cls.ClassSessions
-                .SelectMany(s => s.Attendances)
-                .Count(a => a.StudentId == studentId && (a.Status == "present" || a.Status == "late"));
-
-            var latestNote = cls.ProgressNotes
-                .Where(pn => pn.StudentId == studentId)
+            var latestNote = await _context.ProgressNotes
+                .AsNoTracking()
+                .Where(pn => pn.ClassId == classId && pn.StudentId == studentId)
                 .OrderByDescending(pn => pn.CreatedAt)
                 .Select(pn => pn.Content)
-                .FirstOrDefault() ?? "Chưa có nhận xét từ giáo viên.";
+                .FirstOrDefaultAsync() ?? "Chưa có nhận xét từ giáo viên.";
 
-            var materials = cls.ContentUnits
+            var orderedUnits = await _context.ContentUnits
+                .AsNoTracking()
+                .Where(u => u.ClassId == classId)
                 .OrderBy(u => u.OrderIndex)
                 .ThenBy(u => u.ContentUnitId)
-                .Select((u, idx) =>
+                .ToListAsync();
+
+            var assignmentRows = await _context.Assignments
+                .AsNoTracking()
+                .Where(a => a.ClassId == classId)
+                .OrderBy(a => a.DueDate)
+                .ThenBy(a => a.AssignmentId)
+                .Select(a => new
+                {
+                    a.AssignmentId,
+                    a.Title,
+                    a.DueDate,
+                    a.MaxScore,
+                    Submission = a.Submissions
+                        .Where(s => s.StudentId == studentId)
+                        .Select(s => new { s.Score })
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            var sessionRows = await _context.ClassSessions
+                .AsNoTracking()
+                .Where(s => s.ClassId == classId)
+                .OrderBy(s => s.SessionDate)
+                .ThenBy(s => s.SessionId)
+                .Select(s => new
+                {
+                    s.SessionId,
+                    s.SessionDate,
+                    s.StartTime,
+                    s.EndTime,
+                    s.Status,
+                    Attendance = s.Attendances
+                        .Where(a => a.StudentId == studentId)
+                        .Select(a => new { a.Status, a.Note })
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            int totalLessons = sessionRows.Count;
+            int attendedLessons = sessionRows
+                .Count(s => s.Attendance != null && (s.Attendance.Status == "present" || s.Attendance.Status == "late"));
+
+            var materials = orderedUnits
+                .Select(u =>
                 {
                     string fileType = u.UnitType == "lesson" ? "DOC" : "PDF";
                     string ext = fileType == "DOC" ? ".docx" : ".pdf";
@@ -335,42 +374,23 @@ namespace EduTrack.API.Services.Learning.Implementation
                 })
                 .ToList();
 
-            var assignments = cls.Assignments
-                .OrderBy(a => a.DueDate)
-                .ThenBy(a => a.AssignmentId)
-                .Select(a =>
+            var assignments = assignmentRows
+                .Select(a => new ClassAssignmentItemDto
                 {
-                    var sub = a.Submissions.FirstOrDefault(s => s.StudentId == studentId);
-                    string statusText = sub != null ? "Đã nộp" : "Chưa nộp";
-
-                    return new ClassAssignmentItemDto
-                    {
-                        Id = a.AssignmentId,
-                        ClassId = cls.ClassId,
-                        Title = a.Title,
-                        DueDate = a.DueDate.ToString("dd/MM/yyyy"),
-                        Status = statusText,
-                        Score = sub?.Score,
-                        AiScore = null,
-                        MaxScore = a.MaxScore
-                    };
+                    Id = a.AssignmentId,
+                    ClassId = cls.ClassId,
+                    Title = a.Title,
+                    DueDate = a.DueDate.ToString("dd/MM/yyyy"),
+                    Status = a.Submission != null ? "Đã nộp" : "Chưa nộp",
+                    Score = a.Submission?.Score,
+                    AiScore = null,
+                    MaxScore = a.MaxScore
                 })
                 .ToList();
 
-            var orderedSessions = cls.ClassSessions
-                .OrderBy(s => s.SessionDate)
-                .ThenBy(s => s.SessionId)
-                .ToList();
-
-            var orderedUnits = cls.ContentUnits
-                .OrderBy(u => u.OrderIndex)
-                .ThenBy(u => u.ContentUnitId)
-                .ToList();
-
-            var sessions = orderedSessions.Select((s, index) =>
+            var sessions = sessionRows.Select((s, index) =>
             {
-                var att = s.Attendances.FirstOrDefault(a => a.StudentId == studentId);
-                string status = att?.Status ?? "scheduled";
+                string status = s.Attendance?.Status ?? "scheduled";
                 string statusLabel = status switch
                 {
                     "present" => "Có mặt",
@@ -392,7 +412,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     Topic = topic,
                     Status = status,
                     StatusLabel = statusLabel,
-                    Notes = att?.Note ?? (att != null ? "Đã ghi nhận điểm danh." : "Chưa có dữ liệu điểm danh.")
+                    Notes = s.Attendance?.Note ?? (s.Attendance != null ? "Đã ghi nhận điểm danh." : "Chưa có dữ liệu điểm danh.")
                 };
             }).ToList();
 
@@ -544,6 +564,7 @@ namespace EduTrack.API.Services.Learning.Implementation
         {
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
@@ -627,6 +648,7 @@ namespace EduTrack.API.Services.Learning.Implementation
 
             var studentClasses = await _context.StudentClasses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(sc => sc.StudentId == studentId && sc.Status != "dropped")
                 .Include(sc => sc.Class)
                     .ThenInclude(c => c.Subject)
