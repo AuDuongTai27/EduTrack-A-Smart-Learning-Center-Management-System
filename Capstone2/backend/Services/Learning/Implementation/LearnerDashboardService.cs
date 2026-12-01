@@ -116,7 +116,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     SubjectCode = cls.Subject?.SubjectCode ?? string.Empty,
                     TeacherName = teacherName,
                     TeacherInitials = teacherInitials,
-                    ScheduleText = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                    ScheduleText = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                     Room = cls.Room ?? string.Empty,
                     AttendedLessons = attendedLessons,
                     TotalLessons = totalLessons,
@@ -242,7 +242,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                             Badge = badge,
                             Teacher = teacherName,
                             TeacherInitials = GetInitials(mainTeacher?.FullName ?? "GV"),
-                            Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                            Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                             Room = cls.Room ?? "Chưa xếp phòng",
                             AttendedLessons = attendedLessons,
                             TotalLessons = totalLessons,
@@ -448,7 +448,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 SubjectName = cls.Subject?.SubjectName ?? "Môn học",
                 SubjectCode = cls.Subject?.SubjectCode ?? string.Empty,
                 Room = cls.Room ?? "Chưa xếp phòng",
-                Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                 Description = cls.Subject?.Description ?? $"Lớp {cls.ClassName}",
                 StudentCount = activeStudents,
                 AttendedLessons = attendedLessons,
@@ -2012,17 +2012,29 @@ namespace EduTrack.API.Services.Learning.Implementation
             return string.Concat(lastTwo.Select(p => char.ToUpperInvariant(p[0])));
         }
 
-        private static string FormatScheduleText(ICollection<ClassSchedule>? schedules, DateTime startDate)
+        private static bool IsSingleOrMakeupVersion(ClassScheduleVersion v) =>
+            v.EffectiveTo.HasValue && v.EffectiveTo.Value == v.EffectiveFrom.AddDays(7);
+
+        private static string FormatScheduleText(ICollection<ClassSchedule>? schedules, DateTime startDate, string? status = null)
         {
+            if (string.Equals(status, "upcoming", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Starts: {startDate:dd/MM/yyyy}";
+            }
+
             if (schedules == null || schedules.Count == 0)
             {
                 return $"Starts: {startDate:dd/MM/yyyy}";
             }
 
-            var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate));
+            var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate))
+                .Where(v => !IsSingleOrMakeupVersion(v))
+                .ToList();
             if (orderedSchedules.Count == 0)
             {
-                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today());
+                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today())
+                    .Where(v => !IsSingleOrMakeupVersion(v))
+                    .ToList();
             }
             if (orderedSchedules.Count == 0)
             {
