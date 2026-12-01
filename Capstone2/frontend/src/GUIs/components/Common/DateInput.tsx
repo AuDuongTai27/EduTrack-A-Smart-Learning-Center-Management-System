@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './DateInput.css';
 
 export interface DateInputProps {
   id?: string;
@@ -29,22 +30,10 @@ function isValidIsoDate(iso: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-function isoToDisplay(iso: string): string {
-  if (!isValidIsoDate(iso)) return '';
+function splitIso(iso: string): { d: string; m: string; y: string } {
+  if (!isValidIsoDate(iso)) return { d: '', m: '', y: '' };
   const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
-}
-
-function parseDisplayToIso(text: string): { iso: string; valid: boolean } {
-  const trimmed = text.trim();
-  if (!trimmed) return { iso: '', valid: true };
-  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-  if (!match) return { iso: '', valid: false };
-  const d = match[1].padStart(2, '0');
-  const m = match[2].padStart(2, '0');
-  const y = match[3];
-  const iso = `${y}-${m}-${d}`;
-  return isValidIsoDate(iso) ? { iso, valid: true } : { iso: '', valid: false };
+  return { d, m, y };
 }
 
 export function DateInput({
@@ -58,16 +47,23 @@ export function DateInput({
   required,
   disabled,
   className = '',
-  placeholder = 'dd/mm/yyyy',
   ...ariaProps
 }: DateInputProps) {
-  const [text, setText] = useState<string>(() => isoToDisplay(value));
+  const synced = useMemo(() => splitIso(value), [value]);
+  const [dayText, setDayText] = useState(synced.d);
+  const [monthText, setMonthText] = useState(synced.m);
+  const [yearText, setYearText] = useState(synced.y);
+  const [focusedSegment, setFocusedSegment] = useState<'d' | 'm' | 'y' | null>(null);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setText(isoToDisplay(value));
-  }, [value]);
+    if (focusedSegment === null) {
+      setDayText(synced.d);
+      setMonthText(synced.m);
+      setYearText(synced.y);
+    }
+  }, [synced, focusedSegment]);
 
   const initialCalDate = useMemo(() => {
     if (isValidIsoDate(value)) {
@@ -108,42 +104,50 @@ export function DateInput({
     };
   }, [open]);
 
-  const handleTextChange = (raw: string) => {
-    const cleaned = raw.replace(/[^\d/]/g, '').slice(0, 10);
-    setText(cleaned);
-    if (!cleaned.trim()) {
+  const emitFromParts = (d: string, m: string, y: string, isBlur: boolean) => {
+    if (!d && !m && !y) {
       onChange('', false);
       return;
     }
-    if (cleaned.length === 10) {
-      const parsed = parseDisplayToIso(cleaned);
-      if (parsed.valid) {
-        onChange(parsed.iso, false);
+    if (d && m && y.length === 4) {
+      const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      if (isValidIsoDate(iso)) {
+        onChange(iso, false);
       } else {
         onChange('', true);
       }
+      return;
+    }
+    if (isBlur) {
+      onChange('', true);
     }
   };
 
-  const handleBlur = () => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      onChange('', false);
-      onBlur?.();
-      return;
-    }
-    const parsed = parseDisplayToIso(trimmed);
-    if (parsed.valid && parsed.iso) {
-      setText(isoToDisplay(parsed.iso));
-      onChange(parsed.iso, false);
-    } else {
-      onChange('', true);
-    }
+  const handleSegmentChange = (part: 'd' | 'm' | 'y', raw: string) => {
+    const maxLen = part === 'y' ? 4 : 2;
+    const digits = raw.replace(/\D/g, '').slice(0, maxLen);
+    const nextD = part === 'd' ? digits : dayText;
+    const nextM = part === 'm' ? digits : monthText;
+    const nextY = part === 'y' ? digits : yearText;
+    if (part === 'd') setDayText(digits);
+    if (part === 'm') setMonthText(digits);
+    if (part === 'y') setYearText(digits);
+    emitFromParts(nextD, nextM, nextY, false);
+  };
+
+  const handleSegmentBlur = (part: 'd' | 'm' | 'y') => {
+    setFocusedSegment(null);
+    const nextD = part === 'd' && dayText.length === 1 ? dayText.padStart(2, '0') : dayText;
+    const nextM = part === 'm' && monthText.length === 1 ? monthText.padStart(2, '0') : monthText;
+    const nextY = yearText;
+    if (part === 'd') setDayText(nextD);
+    if (part === 'm') setMonthText(nextM);
+    emitFromParts(nextD, nextM, nextY, true);
     onBlur?.();
   };
 
   const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
-  const firstWeekday = (new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  const firstWeekday = (new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay() + 6) % 7;
 
   const prevMonth = () => {
     if (viewMonth === 0) {
@@ -163,24 +167,82 @@ export function DateInput({
     }
   };
 
+  const segInputStyle = {
+    border: 'none',
+    outline: 'none',
+    background: 'transparent',
+    padding: 0,
+    textAlign: 'center' as const,
+    color: 'inherit',
+  };
+
   return (
     <div ref={containerRef} className="position-relative">
-      <div className="input-group">
-        <input
-          id={id}
-          name={name}
-          type="text"
-          inputMode="numeric"
-          className={`form-control ${className}`.trim()}
-          placeholder={placeholder}
-          value={text}
-          required={required}
-          disabled={disabled}
-          maxLength={10}
-          onChange={(e) => handleTextChange(e.target.value)}
-          onBlur={handleBlur}
-          {...ariaProps}
-        />
+      <div className="input-group et-date-input-group">
+        <div
+          className={`form-control et-date-input-field d-flex align-items-center gap-1 ${className}`.trim()}
+          style={{ backgroundColor: disabled ? 'var(--bs-secondary-bg)' : undefined }}
+        >
+          <input
+            id={id}
+            name={name}
+            type="text"
+            inputMode="numeric"
+            maxLength={2}
+            placeholder="dd"
+            aria-label="Day"
+            required={required}
+            disabled={disabled}
+            value={dayText}
+            className="et-date-segment"
+            style={{ ...segInputStyle, width: '2.1ch' }}
+            onFocus={(e) => {
+              setFocusedSegment('d');
+              e.currentTarget.select();
+            }}
+            onChange={(e) => handleSegmentChange('d', e.target.value)}
+            onBlur={() => handleSegmentBlur('d')}
+            {...ariaProps}
+          />
+          <span className="text-muted user-select-none">/</span>
+          <input
+            id={id ? `${id}-month` : undefined}
+            type="text"
+            inputMode="numeric"
+            maxLength={2}
+            placeholder="mm"
+            aria-label="Month"
+            disabled={disabled}
+            value={monthText}
+            className="et-date-segment"
+            style={{ ...segInputStyle, width: '2.3ch' }}
+            onFocus={(e) => {
+              setFocusedSegment('m');
+              e.currentTarget.select();
+            }}
+            onChange={(e) => handleSegmentChange('m', e.target.value)}
+            onBlur={() => handleSegmentBlur('m')}
+          />
+          <span className="text-muted user-select-none">/</span>
+          <input
+            id={id ? `${id}-year` : undefined}
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="yyyy"
+            aria-label="Year"
+            disabled={disabled}
+            value={yearText}
+            className="et-date-segment"
+            style={{ ...segInputStyle, width: '4.2ch' }}
+            onFocus={(e) => {
+              setFocusedSegment('y');
+              e.currentTarget.select();
+            }}
+            onChange={(e) => handleSegmentChange('y', e.target.value)}
+            onBlur={() => handleSegmentBlur('y')}
+          />
+        </div>
         <button
           type="button"
           className="btn btn-outline-secondary"
@@ -229,7 +291,10 @@ export function DateInput({
                   className={`btn btn-sm p-1 ${isSelected ? 'btn-primary fw-bold' : 'btn-light'}`}
                   style={{ fontSize: '12px', opacity: outOfBounds ? 0.35 : 1 }}
                   onClick={() => {
-                    setText(isoToDisplay(iso));
+                    const parts = splitIso(iso);
+                    setDayText(parts.d);
+                    setMonthText(parts.m);
+                    setYearText(parts.y);
                     onChange(iso, false);
                     setOpen(false);
                   }}
