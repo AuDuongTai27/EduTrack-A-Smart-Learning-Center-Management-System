@@ -20,13 +20,14 @@ namespace EduTrack.API.Services.Management
                 yield return new ValidationResult("Học phí không âm, tối đa 9.999.999.999,99 VND và 2 chữ số thập phân.", new[] { "TuitionFee" });
             if (start.Year < 1000)
                 yield return new ValidationResult("Ngày khai giảng không hợp lệ hoặc chưa được nhập.", new[] { "StartDate" });
+            else if (creating && start.Date < DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date)
+                yield return new ValidationResult("Ngày khai giảng không thể là ngày trong quá khứ.", new[] { "StartDate" });
             if (end.HasValue && (end.Value.Year < 1000 || end.Value.Date < start.Date))
                 yield return new ValidationResult("Ngày kết thúc không được trước ngày khai giảng.", new[] { "EndDate" });
             if (string.IsNullOrWhiteSpace(status) || status.Trim().Length > 20)
                 yield return new ValidationResult("Trạng thái lớp là bắt buộc và tối đa 20 ký tự.", new[] { "Status" });
-            else if (creating && !string.Equals(status.Trim(), "active", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(status.Trim(), "upcoming", StringComparison.OrdinalIgnoreCase))
-                yield return new ValidationResult("Lớp mới chỉ được có trạng thái Active hoặc Upcoming.", new[] { "Status" });
+            else if (creating && !string.Equals(status.Trim(), "upcoming", StringComparison.OrdinalIgnoreCase))
+                yield return new ValidationResult("Lớp mới tạo mặc định phải ở trạng thái Upcoming.", new[] { "Status" });
         }
 
         public static void EnsureValid(string? name, int subjectId, string? room, decimal fee,

@@ -126,6 +126,12 @@ public sealed class ScheduleController(
     public Task<IActionResult> CreateDirect(DirectSessionCreateInput input, [FromQuery] int userId, CancellationToken ct) =>
         ExecuteManagement(s => s.CreateSessionDirect(userId > 0 ? userId : (JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0), input, ct));
 
+    [HttpPost("management/recurring")]
+    [Authorize(Roles = JwtAuthHelper.RolesManagement)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> CreateRecurring(RecurringScheduleCreateInput input, [FromQuery] int userId, CancellationToken ct) =>
+        ExecuteManagement(s => s.CreateRecurringSchedule(userId > 0 ? userId : (JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0), input, ct));
+
     [HttpPut("management/sessions/{sessionId:int}")]
     [Authorize(Roles = JwtAuthHelper.RolesManagement)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

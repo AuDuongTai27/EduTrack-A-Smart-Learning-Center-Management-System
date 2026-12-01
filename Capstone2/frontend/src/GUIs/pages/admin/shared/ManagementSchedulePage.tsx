@@ -1,7 +1,7 @@
 import { useReadQuery } from '../../../hooks/useReadQuery';
 import { DataState } from '../../../components/Common/DataState';
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/Common/PageHeader';
 import { ScheduleWorkspace } from '../../../components/shared/schedule/ScheduleWorkspace';
 import { scheduleManagementDAL } from '../../../../DAL/scheduleManagementDAL';
@@ -13,6 +13,8 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
   const query = useReadQuery<ScheduleCapabilities>(() => scheduleManagementDAL.capabilities(), String(user?.userId ?? 'none'));
   const {data: capabilities, loading, error} = query;
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const fromClassDetails = (location.state as { from?: string } | null)?.from === 'class-details';
   const requestedId = params.get('classId');
   const parsedId = requestedId && /^[1-9]\d*$/.test(requestedId) ? Number(requestedId) : null;
   const selectedClassId = parsedId && Number.isSafeInteger(parsedId) && parsedId <= 2147483647 ? parsedId : null;
@@ -57,15 +59,34 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
         ]}
         action={
           selectedClass ? (
-            <div className="d-flex flex-wrap align-items-center gap-2"><Link className="btn btn-sm btn-outline-primary" to={`/${role}/classes/${selectedClass.classId}`}>Back to Class Details</Link>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1 shadow-xs"
-                onClick={() => setSelectedClassId(null)}
-              >
-                <i className="bi bi-arrow-left" />
-                Back to Class List
-              </button>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              {fromClassDetails ? (
+                <Link
+                  className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1 shadow-xs"
+                  to={`/${role}/classes/${selectedClass.classId}`}
+                >
+                  <i className="bi bi-arrow-left" />
+                  Back to Class Details
+                </Link>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1 shadow-xs"
+                    onClick={() => setSelectedClassId(null)}
+                  >
+                    <i className="bi bi-arrow-left" />
+                    Back to Class List
+                  </button>
+                  <Link
+                    className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                    to={`/${role}/classes/${selectedClass.classId}`}
+                  >
+                    Class Details
+                    <span aria-hidden="true">↗</span>
+                  </Link>
+                </>
+              )}
               <div className="d-flex flex-wrap align-items-center gap-2 bg-white px-2 py-1 rounded-3 border shadow-xs" style={{maxWidth: '100%'}}>
                 <label className="small text-muted text-nowrap mb-0 fw-semibold" htmlFor="quickClassSwitch">
                   <i className="bi bi-arrow-left-right text-primary me-1" />
@@ -109,8 +130,19 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                 Select a class to view & adjust schedule
               </h2>
             </div>
-            <div className="d-flex flex-wrap align-items-center gap-2">
-              <div className="input-group input-group-sm" style={{ minWidth: 240 }}>
+            <div className="d-flex flex-wrap flex-sm-nowrap align-items-center gap-2">
+              <select
+                aria-label="Filter class status"
+                className="form-select form-select-sm flex-shrink-0"
+                style={{ width: 'auto' }}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'upcoming')}
+              >
+                <option value="all">All Statuses ({classes.length})</option>
+                <option value="active">Active</option>
+                <option value="upcoming">Upcoming</option>
+              </select>
+              <div className="input-group input-group-sm" style={{ width: 260, maxWidth: '100%' }}>
                 <span className="input-group-text bg-light">
                   <i className="bi bi-search" />
                 </span>
@@ -122,17 +154,6 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <select
-                aria-label="Filter class status"
-                className="form-select form-select-sm"
-                style={{ width: 'auto' }}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'upcoming')}
-              >
-                <option value="all">All Statuses ({classes.length})</option>
-                <option value="active">Active</option>
-                <option value="upcoming">Upcoming</option>
-              </select>
             </div>
           </div>
 
@@ -253,6 +274,9 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
           key={`${role}:${selectedClass.classId}`}
           role={role}
           lockedClassId={selectedClass.classId}
+          className={selectedClass.className}
+          classStartDate={selectedClass.startDate}
+          classEndDate={selectedClass.endDate}
           defaultRoom={selectedClass.room}
           onSessionMutated={() => { void query.reload(); }}
         />

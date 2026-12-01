@@ -1,3 +1,4 @@
+import DateInput from '../Common/DateInput';
 import ModalIcon from '../Common/ModalIcon';
 import ModalSurface from '../Common/ModalSurface';
 import React, { useState } from 'react';
@@ -239,11 +240,9 @@ export function LinkStudentModal({
                     <label className="form-label fw-semibold text-secondary">
                       Student Date of Birth
                     </label>
-                    <input
-                      type="date"
-                      className="form-control"
+                    <DateInput
                       value={studentDob}
-                      onChange={(e) => setStudentDob(e.target.value)}
+                      onChange={(iso) => setStudentDob(iso)}
                     />
                     <small className="text-muted">Used to verify relationship</small>
                   </div>
@@ -307,11 +306,9 @@ export function LinkStudentModal({
                     <label className="form-label fw-semibold text-secondary">
                       Date of Birth <span className="text-danger">*</span>
                     </label>
-                    <input
-                      type="date"
-                      className="form-control"
+                    <DateInput
                       value={reqDob}
-                      onChange={(e) => setReqDob(e.target.value)}
+                      onChange={(iso) => setReqDob(iso)}
                       required
                     />
                   </div>

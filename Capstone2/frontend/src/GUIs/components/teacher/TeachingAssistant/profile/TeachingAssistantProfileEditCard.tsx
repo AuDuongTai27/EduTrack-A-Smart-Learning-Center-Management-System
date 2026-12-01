@@ -1,5 +1,6 @@
 import UserAvatar from "../../../Common/UserAvatar";
 import React, { useEffect, useRef, useState } from 'react';
+import DateInput from '../../../Common/DateInput';
 import type { TeacherProfileDto, UpdateTeacherProfilePayload } from '../../../../../BLL/models/teaching/TeachingProfileDto';
 import { teachingDAL } from '../../../../../DAL/teachingDAL';
 
@@ -215,18 +216,11 @@ export function TeachingAssistantProfileEditCard({
           <label className="form-label fw-bold text-dark small" htmlFor="ta-edit-dob">
             Date of Birth
           </label>
-          <div className="input-group">
-            <span className="input-group-text bg-light border-end-0">
-              <i className="bi bi-calendar-event text-primary" />
-            </span>
-            <input
-              id="ta-edit-dob"
-              type="date"
-              className="form-control border-start-0 ps-0"
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-            />
-          </div>
+          <DateInput
+            id="ta-edit-dob"
+            value={dateOfBirth}
+            onChange={(iso) => setDateOfBirth(iso)}
+          />
         </div>
 
         {/* Gender */}

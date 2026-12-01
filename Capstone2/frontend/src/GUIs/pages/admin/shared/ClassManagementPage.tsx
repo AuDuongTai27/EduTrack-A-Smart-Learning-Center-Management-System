@@ -3,7 +3,8 @@ import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice'
 import { DataState } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAutoDismiss } from "../../../hooks/useAutoDismiss";
 import { Link, useSearchParams } from "react-router-dom";
 import PageHeader from "../../../components/Common/PageHeader";
 import DotStatusBadge from "../../../components/Common/DotStatusBadge";
@@ -42,6 +43,8 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const clearSuccess = useCallback(() => setSuccess(null), []);
+  useAutoDismiss(success, clearSuccess);
   const deleteInFlight = useRef(false);
   const filtered = useMemo(() => filterClasses(classes.data ?? [], search, subject, status, sort, grade), [classes.data, search, subject, status, sort, grade]);
   const gradeOptions = useMemo(() => {

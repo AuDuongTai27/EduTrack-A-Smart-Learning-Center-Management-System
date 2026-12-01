@@ -13,7 +13,17 @@ const actions: Record<string, { label: string; target: string; icon: ModalIconNa
   ],
   inactive: [{ label: 'Reactivate Class', target: 'active', icon: 'confirm', description: 'Resume class operations.', consequence: 'Resume operations for this suspended class?' }],
 };
-export default function ClassLifecycle({ item, onSaved, onReload }: { item: ClassDto; onSaved: () => void; onReload: () => void }) {
+export default function ClassLifecycle({
+  item,
+  activationBlockers = [],
+  onSaved,
+  onReload,
+}: {
+  item: ClassDto;
+  activationBlockers?: string[];
+  onSaved: () => void;
+  onReload: () => void;
+}) {
   const [selected, setSelected] = useState<(typeof actions)[string][number] | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -51,7 +61,33 @@ export default function ClassLifecycle({ item, onSaved, onReload }: { item: Clas
         const index = items.indexOf(document.activeElement as HTMLButtonElement);
         if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); }
         if (event.key === 'Tab') setOpen(false);
-      }}>{actions[item.status].map(action => <button key={action.label} type="button" role="menuitem" aria-label={action.label} onClick={() => { setOpen(false); trigger.current?.focus(); setError(null); setSelected(action); }}><ModalIcon name={action.icon} /><span><strong>{action.label}</strong><small>{action.description}</small></span></button>)}</div>}
+      }}>{actions[item.status].map(action => {
+        const isActivateLocked = item.status === 'upcoming' && action.target === 'active' && activationBlockers.length > 0;
+        return (
+          <button
+            key={action.label}
+            type="button"
+            role="menuitem"
+            aria-label={action.label}
+            disabled={isActivateLocked}
+            title={isActivateLocked ? activationBlockers.join(' · ') : undefined}
+            style={isActivateLocked ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+            onClick={() => {
+              if (isActivateLocked) return;
+              setOpen(false);
+              trigger.current?.focus();
+              setError(null);
+              setSelected(action);
+            }}
+          >
+            <ModalIcon name={isActivateLocked ? 'lock' : action.icon} />
+            <span>
+              <strong>{action.label}</strong>
+              <small>{isActivateLocked ? `Requires: ${activationBlockers.join(', ')}` : action.description}</small>
+            </span>
+          </button>
+        );
+      })}</div>}
     </div>}
     {selected && <div className="modal show d-block edu-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="class-lifecycle-title"><div className="modal-dialog modal-dialog-centered modal-dialog-scrollable"><ModalSurface className="modal-content">
       <div className="modal-header"><ModalIcon name={selected.icon} /><h2 id="class-lifecycle-title" className="modal-title h5">{selected.label}</h2><button className="btn-close" type="button" aria-label="Close" disabled={busy} onClick={() => setSelected(null)} /></div>

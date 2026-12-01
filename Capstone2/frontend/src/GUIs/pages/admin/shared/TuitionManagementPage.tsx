@@ -2,6 +2,7 @@ import { failureResourceKeys } from '../../../components/Common/dataStateModel';
 import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
 import { useReadQuery } from '../../../hooks/useReadQuery';
 import { DataState } from '../../../components/Common/DataState';
+import DateInput from '../../../components/Common/DateInput';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -688,14 +689,12 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
                         Due Date
                       </label>
 
-                      <input
-                        type="date"
-                        className="form-control"
+                      <DateInput
                         value={editForm.dueDate}
-                        onChange={(e) =>
+                        onChange={(iso) =>
                           setEditForm({
                             ...editForm,
-                            dueDate: e.target.value,
+                            dueDate: iso,
                           })
                         }
                         required

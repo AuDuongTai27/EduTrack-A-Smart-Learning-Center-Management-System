@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import DateInput from '../../Common/DateInput';
 import type { StudentProfileData } from './profileData';
 import { learningDAL, DEFAULT_STUDENT_ID } from '../../../../DAL/learningDAL';
 
@@ -167,10 +168,7 @@ export function ProfileEditCard({
                       {/* DOB */}
                       <div className="col-sm-6 form-field-group">
                         <label className="form-field-label" htmlFor="inputDob">Date of Birth</label>
-                        <div className="input-icon-wrap">
-                          <i className="bi bi-calendar-date"></i>
-                          <input type="date" className="et-form-input" id="inputDob" value={formData.dob} onChange={(e) => onChange({ ...formData, dob: e.target.value })} />
-                        </div>
+                        <DateInput id="inputDob" value={formData.dob} onChange={(iso) => onChange({ ...formData, dob: iso })} />
                       </div>
 
                       {/* Gender */}

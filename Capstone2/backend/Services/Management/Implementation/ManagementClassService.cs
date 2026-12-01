@@ -32,7 +32,8 @@ namespace EduTrack.API.Services.Management.Implementation
             await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await EnsureGradeAsync(dto.GradeId);
             await EnsureActiveReferences(dto.SubjectId, dto.GradeId);
-            ClassValidation.EnsureValid(dto.ClassName, dto.SubjectId, dto.Room, dto.TuitionFee, dto.StartDate, dto.EndDate, dto.Status, creating: true);
+            var initialStatus = string.IsNullOrWhiteSpace(dto.Status) ? "upcoming" : dto.Status.Trim().ToLowerInvariant();
+            ClassValidation.EnsureValid(dto.ClassName, dto.SubjectId, dto.Room, dto.TuitionFee, dto.StartDate, dto.EndDate, initialStatus, creating: true);
             if (await _subjects.GetByIdAsync(dto.SubjectId) == null)
                 throw new ArgumentException("Môn học đã chọn không tồn tại. Vui lòng tải lại danh sách môn học.");
             var newClass = new Class
@@ -44,7 +45,7 @@ namespace EduTrack.API.Services.Management.Implementation
                 TuitionFee = dto.TuitionFee,
                 StartDate = dto.StartDate,
                 EndDate = dto.EndDate,
-                Status = string.IsNullOrWhiteSpace(dto.Status) ? "active" : dto.Status.Trim().ToLowerInvariant()
+                Status = "upcoming"
             };
 
             var added = await _repository.AddAsync(newClass);
