@@ -100,7 +100,7 @@ export default function ClassManagementPage({role}: {role: ManagementRole}) {
           <div className="row g-3 align-items-center">
             <div className="col-12 col-xl-4"><div className="user-search position-relative">
               <i className="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted" />
-              <input className="form-control ps-5" aria-label="Search by class name" placeholder="Search by class name..." value={search} onChange={event => {setSearch(event.target.value); setCurrentPage(1);}} />
+              <input className="form-control ps-5" aria-label="Search by class name" placeholder="Search classes..." value={search} onChange={event => {setSearch(event.target.value); setCurrentPage(1);}} />
             </div></div>
             <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by grade" disabled={!!grades.error || grades.loading} value={grade} onChange={event => {setGrade(event.target.value); setCurrentPage(1);}}>
               <option value="All">{grades.error ? 'Grade information unavailable' : 'All Grades'}</option>{gradeOptions.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}

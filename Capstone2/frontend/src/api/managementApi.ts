@@ -157,7 +157,6 @@ export const managementApi = {
       gradeIds?: number[];
       gradeId?: number | null;
       gender?: string;
-      status?: string;
     },
   ): Promise<UserDto> {
     const res = await fetch(`${API_BASE_URL}/users/${id}`, {
@@ -172,23 +171,6 @@ export const managementApi = {
     return updated;
   },
 
-  async updateUserStatus(
-    id: number,
-    status: string,
-  ): Promise<{ success: boolean; status: string; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/users/${id}/status`, {
-      method: "PATCH",
-      headers: defaultHeaders(),
-      body: JSON.stringify({ status }),
-    });
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(
-        errBody.message || `HTTP Error ${res.status}: ${res.statusText}`,
-      );
-    }
-    return await res.json();
-  },
 
   async deleteUser(id: number): Promise<{ success: boolean; message: string }> {
     const res = await fetch(`${API_BASE_URL}/users/${id}`, {

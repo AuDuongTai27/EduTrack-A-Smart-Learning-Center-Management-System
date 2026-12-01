@@ -193,7 +193,7 @@ export function ClassCourseworkSection({
             <input
               type="search"
               className="form-control form-control-sm border-start-0 ps-1 rounded-end-2"
-              placeholder="Search coursework, materials..."
+              placeholder="Search coursework..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{ fontSize: '13px' }}

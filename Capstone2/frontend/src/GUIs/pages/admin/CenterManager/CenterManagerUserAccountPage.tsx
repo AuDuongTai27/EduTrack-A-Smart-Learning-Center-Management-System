@@ -1,3 +1,5 @@
+import { matchesAccountVisibility } from "../../../../BLL/services/accountListVisibility";
+import AccountStatusControl from "../../../components/management/AccountStatusControl";
 import { useReadQuery } from '../../../hooks/useReadQuery';
 import { ReadFailureNotice } from '../../../components/Common/ReadFailureNotice';
 import { DataState, dataError } from '../../../components/Common/DataState';
@@ -103,12 +105,8 @@ export default function CenterManagerUserAccountPage() {
     specialty: "",
     subjectGrades: [] as UserSubjectGradeInputDto[],
     gender: "male",
-    status: "active",
   });
 
-  // Delete User Modal state
-  const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
-  const [userToDelete, setUserToDelete] = useState<UserDto | null>(null);
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
@@ -247,19 +245,17 @@ export default function CenterManagerUserAccountPage() {
     return users
       .filter((u) => {
         const matchSearch =
-          searchTerm === "" ||
-          u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (u.phone && u.phone.includes(searchTerm)) ||
-          (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-          (u.userCode && u.userCode.toLowerCase().includes(searchTerm.toLowerCase()));
+          searchTerm.trim() === "" ||
+          u.fullName.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+          (u.phone && u.phone.includes(searchTerm.trim())) ||
+          (u.email && u.email.toLowerCase().includes(searchTerm.trim().toLowerCase())) ||
+          (u.userCode && u.userCode.toLowerCase().includes(searchTerm.trim().toLowerCase()));
 
         const matchRole =
           selectedRole === "All" ||
           (u.roles && u.roles.some((r) => r.toLowerCase() === selectedRole.toLowerCase()));
 
-        const matchStatus =
-          selectedStatus === "All" ||
-          (u.status && u.status.toLowerCase() === selectedStatus.toLowerCase());
+        const matchStatus = matchesAccountVisibility(u.status, selectedStatus);
 
         return matchSearch && matchRole && matchStatus;
       })
@@ -280,11 +276,13 @@ export default function CenterManagerUserAccountPage() {
       });
   }, [users, searchTerm, selectedRole, selectedStatus, selectedSort]);
 
+  const effectivePage = Math.min(currentPage, Math.max(1, Math.ceil(filteredUsers.length / entriesPerPage)));
+
   // Paginated list
   const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * entriesPerPage;
+    const start = (effectivePage - 1) * entriesPerPage;
     return filteredUsers.slice(start, start + entriesPerPage);
-  }, [filteredUsers, currentPage, entriesPerPage]);
+  }, [filteredUsers, effectivePage, entriesPerPage]);
 
   // Handle View Details (GetById)
   const handleViewDetails = async (u: UserDto) => {
@@ -397,7 +395,6 @@ export default function CenterManagerUserAccountPage() {
       specialty: u.specialty || "",
       subjectGrades: initialSubjectGrades,
       gender: u.gender || "male",
-      status: u.status || "active",
     });
     setShowEditModal(true);
     setActionErrorMsg(null);
@@ -446,7 +443,7 @@ export default function CenterManagerUserAccountPage() {
         subjectIds: teaching ? chosenSubjectIds : [],
         gradeIds: teaching ? chosenGradeIds : [],
         gender: editForm.gender,
-        status: editForm.status,
+
       });
 
       setUsers(users.map((item) => (item.userId === editForm.userId ? res.data : item)));
@@ -460,37 +457,6 @@ export default function CenterManagerUserAccountPage() {
     }
   };
 
-  // Open Status Toggle Confirmation Modal
-  const handleOpenDeleteModal = (u: UserDto) => {
-    setUserToDelete(u);
-    setShowDeleteModal(true);
-    setActionErrorMsg(null);
-  };
-
-  // Handle Confirm Status Toggle (active <-> inactive)
-  const handleConfirmDelete = async () => {
-    if (!userToDelete) return;
-
-    const currentStatus = (userToDelete.status || "active").toLowerCase();
-    const nextStatus = currentStatus === "active" ? "inactive" : "active";
-
-    setSubmitting(true);
-    setActionErrorMsg(null);
-    try {
-      await managementDAL.updateUserStatus(userToDelete.userId, nextStatus);
-      setUsers(users.map((item) => (item.userId === userToDelete.userId ? { ...item, status: nextStatus } : item)));
-      setShowDeleteModal(false);
-      setActionSuccessMsg(
-        `Changed account status for "${userToDelete.fullName}" (#${userToDelete.userCode}) to ${nextStatus.toUpperCase()}!`
-      );
-      setTimeout(() => setActionSuccessMsg(null), 3500);
-    } catch (err: any) {
-      setActionErrorMsg(err.message || "Error updating user account status.");
-    } finally {
-      setSubmitting(false);
-      setUserToDelete(null);
-    }
-  };
 
   if (loadError) return <><PageHeader
         title="User Account Management"
@@ -555,7 +521,7 @@ export default function CenterManagerUserAccountPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search by name, phone, email, code..."
+                  placeholder="Search users..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -583,6 +549,7 @@ export default function CenterManagerUserAccountPage() {
             <div className="col-xl-2 col-lg-3 col-md-6">
               <select
                 className="form-select"
+                aria-label="Filter account status"
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value);
@@ -610,8 +577,11 @@ export default function CenterManagerUserAccountPage() {
           </div>
         </div>
 
+
+
         {/* Table Controls */}
         <TableToolbar
+          action={(searchTerm !== "" || selectedStatus !== "All" || selectedSort !== "az" || selectedRole !== "All") ? <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => { setSearchTerm(""); setSelectedStatus("All"); setSelectedRole("All"); setSelectedSort("az"); setCurrentPage(1); }}>Clear Filters</button> : undefined}
           totalItems={filteredUsers.length}
           totalLabel="Total staff users"
           entriesPerPage={entriesPerPage}
@@ -652,7 +622,7 @@ export default function CenterManagerUserAccountPage() {
                 </tr>
               ) : (
                 paginatedUsers.map((u, idx) => {
-                  const itemIndex = (currentPage - 1) * entriesPerPage + idx + 1;
+                  const itemIndex = (effectivePage - 1) * entriesPerPage + idx + 1;
                   const userRoles = u.roles && u.roles.length > 0 ? u.roles : ["user"];
                   const teaching = hasAnyTeachingRole(userRoles);
                   const specialtyGroups = getUserSpecialtyGroups(u);
@@ -742,10 +712,10 @@ export default function CenterManagerUserAccountPage() {
                         </div>
                       </td>
                       <td>
-                        <DotStatusBadge status={u.status || "active"} />
+                        <DotStatusBadge account status={u.status || "active"} />
                       </td>
                       <td className="text-center">
-                        <div className="d-flex align-items-center justify-content-center gap-1">
+                        <div className="d-flex align-items-center justify-content-center account-row-actions">
                           <TableActionButton
                             action="View"
                             onClick={() => handleViewDetails(u)}
@@ -756,15 +726,11 @@ export default function CenterManagerUserAccountPage() {
                             onClick={() => handleOpenEditModal(u)}
                             title="Edit account"
                           />
-                          <TableActionButton
-                            action={(u.status || "active").toLowerCase() === "active" ? "Lock" : "Unlock"}
-                            onClick={() => handleOpenDeleteModal(u)}
-                            title={
-                              (u.status || "active").toLowerCase() === "active"
-                                ? "Set account to Inactive"
-                                : "Activate account"
-                            }
-                          />
+                          <AccountStatusControl user={u}
+                            onChanged={status => {
+                              setUsers(previous => previous.map(row => row.userId === u.userId ? { ...row, status } : row));
+                              setActionSuccessMsg(`Account status updated for ${u.fullName}.`);
+                            }} />
                         </div>
                       </td>
                     </tr>
@@ -778,7 +744,7 @@ export default function CenterManagerUserAccountPage() {
         {/* Footer */}
         <div className="p-3 border-top bg-white">
           <Pagination
-            currentPage={currentPage}
+            currentPage={effectivePage}
             totalItems={filteredUsers.length}
             entriesPerPage={entriesPerPage}
             itemLabel="users"
@@ -1162,18 +1128,7 @@ export default function CenterManagerUserAccountPage() {
                         onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                       />
                     </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-bold">Account Status</label>
-                      <select
-                        className="form-select"
-                        value={editForm.status}
-                        onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="locked">Locked</option>
-                      </select>
-                    </div>
+
                     {hasAnyTeachingRole(editForm.roles) ? (
                       <>
                         <div className="col-12">
@@ -1368,97 +1323,6 @@ export default function CenterManagerUserAccountPage() {
         </div>
       )}
 
-      {/* STATUS TOGGLE CONFIRMATION MODAL */}
-      {showDeleteModal && userToDelete && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <ModalSurface className="modal-content border-0 shadow-lg">
-              <div
-                className={`modal-header ${
-                  (userToDelete.status || "active").toLowerCase() === "active"
-                    ? "bg-warning text-dark"
-                    : "bg-success text-white"
-                }`}
-              >
-                <h5 className="modal-title fw-bold">
-                  <ModalIcon name={(userToDelete.status || "active").toLowerCase() === "active"
-                        ? "lock"
-                        : "unlock"} />
-                  {(userToDelete.status || "active").toLowerCase() === "active"
-                    ? "Confirm Deactivate Staff Account"
-                    : "Confirm Activate Staff Account"}
-                </h5>
-                <button
-                  type="button"
-                  className={`btn-close ${
-                    (userToDelete.status || "active").toLowerCase() === "active" ? "" : "btn-close-white"
-                  }`}
-                  onClick={() => setShowDeleteModal(false)}
-                />
-              </div>
-              <div className="modal-body p-4">
-                <p className="mb-2">
-                  {(userToDelete.status || "active").toLowerCase() === "active"
-                    ? "Are you sure you want to set this staff account to INACTIVE?"
-                    : "Are you sure you want to reactivate this staff account to ACTIVE?"}
-                </p>
-                <div className="p-3 bg-light rounded border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2">
-                    <UserAvatar name={userToDelete.fullName} avatarUrl={userToDelete.avatarUrl} />
-                    <div>
-                      <h6 className="fw-bold mb-0 text-dark">{userToDelete.fullName}</h6>
-                      <small className="text-muted">{userToDelete.email || "No email"}</small>
-                    </div>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-secondary font-monospace">#{userToDelete.userCode}</span>
-                    <RoleBadge role={userToDelete.roles?.[0] || "user"} />
-                    <DotStatusBadge status={userToDelete.status || "active"} />
-                  </div>
-                </div>
-                <div className="alert alert-info py-2 mb-0 small">
-                  <i className="bi bi-info-circle me-1" />
-                  {(userToDelete.status || "active").toLowerCase() === "active"
-                    ? "Deactivating preserves all academic history and assignments while disabling system sign-in."
-                    : "Reactivating restores sign-in access for this staff member."}
-                </div>
-              </div>
-              <div className="modal-footer bg-light">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${
-                    (userToDelete.status || "active").toLowerCase() === "active"
-                      ? "btn-warning fw-bold"
-                      : "btn-success"
-                  } px-4`}
-                  onClick={handleConfirmDelete}
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status" />
-                      Updating...
-                    </>
-                  ) : (userToDelete.status || "active").toLowerCase() === "active" ? (
-                    "Set Inactive"
-                  ) : (
-                    "Activate Account"
-                  )}
-                </button>
-              </div>
-            </ModalSurface>
-          </div>
-        </div>
-      )}
-
       {/* DETAIL MODAL (GetById) */}
       {selectedUser && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
@@ -1500,7 +1364,7 @@ export default function CenterManagerUserAccountPage() {
                           ).map((r) => (
                             <RoleBadge key={r} role={r} />
                           ))}
-                          <DotStatusBadge status={selectedUser.status || "active"} />
+                          <DotStatusBadge account status={selectedUser.status || "active"} />
                         </div>
                       </div>
                     </div>

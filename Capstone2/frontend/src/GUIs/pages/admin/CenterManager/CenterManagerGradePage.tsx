@@ -68,7 +68,7 @@ export default function CenterManagerGradePage() {
     <div className="card user-list-card border-0 shadow-sm">
       <div className="card-header user-list-header bg-white py-3 border-bottom"><div className="row g-3 align-items-center">
         <div className="col-12 col-lg-6"><div className="user-search position-relative"><i className="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted" />
-          <input className="form-control ps-5" aria-label="Search grades" placeholder="Search by grade name..." value={search} onChange={event => {setSearch(event.target.value); setCurrentPage(1);}} /></div></div>
+          <input className="form-control ps-5" aria-label="Search grades" placeholder="Search grades..." value={search} onChange={event => {setSearch(event.target.value); setCurrentPage(1);}} /></div></div>
         <div className="col-12 col-sm-6 col-lg-3"><select className="form-select" aria-label="Filter grades by status" value={statusFilter} onChange={event => {setStatusFilter(event.target.value); setCurrentPage(1);}}>
           <option value="All">All Statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
         </select></div>

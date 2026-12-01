@@ -330,7 +330,7 @@ export default function AdminStaffFeedbackPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search by request code, title, or sender name..."
+                  placeholder="Search requests..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);

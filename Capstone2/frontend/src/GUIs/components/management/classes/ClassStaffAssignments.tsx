@@ -137,7 +137,7 @@ export default function ClassStaffAssignments({item, teachers, assistants, onSav
             <UserSelectionPicker mode="single" users={(candidates.data ?? []).map(user => ({id: user.userId, fullName: user.fullName, code: user.userCode, avatarUrl: user.avatarUrl, secondary: user.specialty}))}
               selected={userId ? [Number(userId)] : []} onChange={ids => {setUserId(String(ids[0] ?? '')); setError(null);}}
               label={kind === 'teachers' ? 'Search teachers' : 'Search teaching assistants'}
-              placeholder={kind === 'teachers' ? 'Search teachers by name or code...' : 'Search teaching assistants by name or code...'}
+              placeholder={kind === 'teachers' ? 'Search teachers...' : 'Search teaching assistants...'}
               loading={candidates.loading} error={candidates.error} onRetry={() => setRetry(value => value + 1)} disabled={saving}
               emptyMessage={kind === 'teachers' ? 'No active teachers available to assign to this class.' : 'No active teaching assistants available to assign to this class.'} />
           </div>

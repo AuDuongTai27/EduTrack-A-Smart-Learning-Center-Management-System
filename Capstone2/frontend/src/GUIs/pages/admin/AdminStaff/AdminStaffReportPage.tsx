@@ -153,7 +153,7 @@ export default function AdminStaffReportPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Student or Class..."
+                  placeholder="Search records..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);

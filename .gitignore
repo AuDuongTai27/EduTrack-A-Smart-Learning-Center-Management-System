@@ -44,6 +44,8 @@ out/
 
 # Logs
 logs/
+# Local QA screenshots, scripts, test databases and acceptance evidence
+/tmp/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -109,6 +111,9 @@ obj/
 !/Capstone2/backend.Tests/TuitionIntegration/
 !/Capstone2/backend.Tests/TuitionIntegration/*.cs
 !/Capstone2/backend.Tests/TuitionIntegration/*.csproj
+!/Capstone2/backend.Tests/AccountStatus/
+!/Capstone2/backend.Tests/AccountStatus/*.cs
+!/Capstone2/backend.Tests/AccountStatus/*.csproj
 
 # Operating System Files
 .DS_Store

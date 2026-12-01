@@ -1,0 +1,5 @@
+.status-badge.account-status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.status-badge.account-status-badge > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-badge.account-status-badge.account-status-active { color: #08733e; background: #eaf8ef; }
+.status-badge.account-status-badge.account-status-inactive { color: #5b6472; background: #f0f2f5; }
+.status-badge.account-status-badge.account-status-locked { color: #b3313b; background: #fff0f0; }

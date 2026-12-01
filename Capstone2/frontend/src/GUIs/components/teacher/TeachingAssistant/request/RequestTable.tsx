@@ -120,7 +120,7 @@ export default function RequestTable({ requests = [], onRequestUpdated }: Reques
               type="search"
               className="form-control form-control-sm border-start-0 ps-0"
               id="tableSearchInput"
-              placeholder="Search by title or type..."
+              placeholder="Search requests..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);

@@ -311,7 +311,7 @@ export default function CenterManagerApprovalRequestPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search request code, title or student..."
+                  placeholder="Search requests..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);

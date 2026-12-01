@@ -1466,6 +1466,56 @@ namespace EduTrack.API.Migrations
                     b.ToTable("user_roles");
                 });
 
+            modelBuilder.Entity("EduTrack.API.Models.Entities.UserStatusLog", b =>
+                {
+                    b.Property<long>("LogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("log_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("LogId"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("int")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("LogId");
+
+                    b.HasIndex("ChangedBy")
+                        .HasDatabaseName("IX_status_actor");
+
+                    b.HasIndex("UserId", "ChangedAt", "LogId")
+                        .HasDatabaseName("IX_status_history");
+
+                    b.ToTable("user_status_logs");
+                });
+
             modelBuilder.Entity("EduTrack.API.Models.Entities.UserSubject", b =>
                 {
                     b.Property<int>("UserId")
@@ -1992,6 +2042,25 @@ namespace EduTrack.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("EduTrack.API.Models.Entities.UserStatusLog", b =>
+                {
+                    b.HasOne("EduTrack.API.Models.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ChangedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EduTrack.API.Models.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
 
                     b.Navigation("User");
                 });

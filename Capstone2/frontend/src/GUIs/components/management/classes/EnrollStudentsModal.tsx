@@ -49,7 +49,7 @@ export default function EnrollStudentsModal({ item, onClose, onSaved }: { item: 
       {error && <DataState size="compact" error message={error} />}
       {uncertain && <button className="btn btn-outline-primary mb-3" disabled={busy} onClick={() => void reconcile()}>Check Saved Enrollments</button>}
       <UserSelectionPicker mode="multiple" users={(candidates.data ?? []).map(row => ({id: row.studentId, fullName: row.fullName, code: row.studentCode, secondary: row.gradeName || 'Grade not set', disabled: !row.eligible, reason: row.reason}))}
-        selected={selected} onChange={setSelected} label="Search students" placeholder="Search students by name or code..."
+        selected={selected} onChange={setSelected} label="Search students" placeholder="Search students..."
         loading={candidates.loading} error={candidates.error} onRetry={candidates.reload} disabled={busy || uncertain} maxSelected={100}
         emptyMessage="No student candidates were returned." />
     </div><div className="modal-footer"><button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn btn-primary" disabled={busy || uncertain || !selected.length || candidates.loading || !!candidates.error} onClick={() => void submit()}>{busy ? 'Confirming…' : 'Enroll Students'}</button></div>

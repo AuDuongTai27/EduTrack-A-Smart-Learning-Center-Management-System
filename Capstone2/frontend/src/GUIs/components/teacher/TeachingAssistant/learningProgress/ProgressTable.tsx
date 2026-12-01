@@ -222,7 +222,7 @@ export default function ProgressTable({
               type="search"
               className="form-control form-control-sm border-start-0 ps-0"
               id="taTableSearchInput"
-              placeholder="Search by student name or ID..."
+              placeholder="Search students..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);

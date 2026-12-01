@@ -105,7 +105,7 @@ namespace EduTrack.API.Services.Management.Implementation
                 Specialty = dto.Specialty?.Trim(),
                 Gender = dto.Gender?.Trim(),
                 GradeId = dto.GradeId,
-                Status = dto.Status?.Trim() ?? "active"
+                Status = dto.Status ?? ""
             };
 
             var subjectGradePairs = dto.SubjectGrades?
@@ -130,11 +130,6 @@ namespace EduTrack.API.Services.Management.Implementation
                 dto.SubjectGradesSpecified,
                 resolvedRoles);
             return result == null ? null : MapUserToDto(result);
-        }
-
-        public async Task<bool> UpdateStatusAsync(int id, string status)
-        {
-            return await _userRepository.UpdateStatusAsync(id, status.Trim().ToLower());
         }
 
         public async Task<bool> DeleteUserAsync(int id)
