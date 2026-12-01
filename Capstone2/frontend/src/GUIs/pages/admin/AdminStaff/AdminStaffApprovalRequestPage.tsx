@@ -503,7 +503,7 @@ export default function AdminStaffApprovalRequestPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search by code, title, student..."
+                  placeholder="Search requests..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -818,7 +818,7 @@ export default function AdminStaffApprovalRequestPage() {
                         <input
                           type="search"
                           className="form-control"
-                          placeholder="Search by name, student code, or phone number..."
+                          placeholder="Search students..."
                           autoComplete="off"
                           value={studentSearch}
                           onFocus={() => setShowStudentSuggestions(true)}

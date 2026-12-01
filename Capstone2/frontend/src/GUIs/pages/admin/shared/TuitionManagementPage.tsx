@@ -356,7 +356,7 @@ export default function TuitionManagementPage({ role }: { role: "center-manager"
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search by student, student code, invoice code..."
+                  placeholder="Search invoices..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);

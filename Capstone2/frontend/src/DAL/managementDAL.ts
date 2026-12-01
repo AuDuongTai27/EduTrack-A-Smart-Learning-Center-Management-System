@@ -63,20 +63,12 @@ export const managementDAL = {
       gradeIds?: number[];
       gradeId?: number | null;
       gender?: string;
-      status?: string;
     },
   ): Promise<{ data: UserDto; isLiveApi: boolean }> {
     const updated = await managementApi.updateUser(id, dto);
     return { data: updated, isLiveApi: true };
   },
 
-  async updateUserStatus(
-    id: number,
-    status: string,
-  ): Promise<{ success: boolean; isLiveApi: boolean }> {
-    await managementApi.updateUserStatus(id, status);
-    return { success: true, isLiveApi: true };
-  },
 
   async deleteUser(
     id: number,

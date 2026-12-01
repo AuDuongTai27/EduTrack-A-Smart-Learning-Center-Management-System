@@ -17,6 +17,25 @@ namespace EduTrack.API.Models.EF
 
         // 22 DbSets for EduTrack Schema
         public virtual DbSet<User> Users { get; set; } = null!;
+        public virtual DbSet<UserStatusLog> UserStatusLogs { get; set; } = null!;
+
+        private void EnsureAppendOnlyStatusHistory()
+        {
+            if (ChangeTracker.Entries<UserStatusLog>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+                throw new InvalidOperationException("Account status history is append-only.");
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            EnsureAppendOnlyStatusHistory();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            EnsureAppendOnlyStatusHistory();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
         public virtual DbSet<Role> Roles { get; set; } = null!;
         public virtual DbSet<UserRole> UserRoles { get; set; } = null!;
         public virtual DbSet<UserSubject> UserSubjects { get; set; } = null!;
@@ -49,6 +68,14 @@ namespace EduTrack.API.Models.EF
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<UserStatusLog>(log =>
+            {
+                log.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+                log.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ChangedBy).OnDelete(DeleteBehavior.Restrict);
+                log.HasIndex(x => new { x.UserId, x.ChangedAt, x.LogId }).HasDatabaseName("IX_status_history");
+                log.HasIndex(x => x.ChangedBy).HasDatabaseName("IX_status_actor");
+                log.Property(x => x.ChangedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            });
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<ScheduleChangeRequestDetail>(d =>

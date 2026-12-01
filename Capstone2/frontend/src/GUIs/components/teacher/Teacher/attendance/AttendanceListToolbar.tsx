@@ -63,7 +63,7 @@ export function AttendanceListToolbar({
               type="search"
               className="form-control"
               id="tableSearchInput"
-              placeholder="Enter name or STU code..."
+              placeholder="Search students..."
               value={searchTerm}
               onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
             />

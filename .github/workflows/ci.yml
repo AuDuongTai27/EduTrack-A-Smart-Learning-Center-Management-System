@@ -148,6 +148,12 @@ jobs:
       - name: Build Notification checks
         run: dotnet build backend.Tests/Notifications/Notifications.Tests.csproj --configuration Release
 
+      - name: Build Account Status checks
+        run: dotnet build backend.Tests/AccountStatus/AccountStatus.Tests.csproj --configuration Release
+
+      - name: Run Account Status policy and migration checks
+        run: dotnet run --project backend.Tests/AccountStatus/AccountStatus.Tests.csproj --configuration Release --no-build --no-restore
+
       - name: Run Notification role policy checks
         run: dotnet run --project backend.Tests/Notifications/Notifications.Tests.csproj --configuration Release --no-build --no-restore
 

@@ -158,7 +158,7 @@ export function FeedbackTable({
               type="search"
               className="form-control form-control-sm border-start-0 ps-1 rounded-end-2"
               id="feedbackSearchInput"
-              placeholder="Search by title, details..."
+              placeholder="Search feedback..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);

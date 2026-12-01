@@ -13,6 +13,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using EduTrack.API.Models.DTOs.Auth;
+using EduTrack.API.Models.EF;
+using Microsoft.EntityFrameworkCore;
 
 namespace EduTrack.API.Helpers.Auth
 {
@@ -377,28 +379,31 @@ namespace EduTrack.API.Helpers.Auth
     public class JwtAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
     {
         private readonly IConfiguration _configuration;
+        private readonly EduTrackDbContext _db;
 
         public JwtAuthenticationHandler(
             IOptionsMonitor<AuthenticationSchemeOptions> options,
             ILoggerFactory logger,
             UrlEncoder encoder,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            EduTrackDbContext db)
             : base(options, logger, encoder)
         {
             _configuration = configuration;
+            _db = db;
         }
 
-        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             if (!Request.Headers.TryGetValue("Authorization", out var authHeaderValues))
             {
-                return Task.FromResult(AuthenticateResult.NoResult());
+                return AuthenticateResult.NoResult();
             }
 
             var authHeader = authHeaderValues.FirstOrDefault();
             if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
-                return Task.FromResult(AuthenticateResult.NoResult());
+                return AuthenticateResult.NoResult();
             }
 
             var token = authHeader.Substring("Bearer ".Length).Trim();
@@ -409,11 +414,15 @@ namespace EduTrack.API.Helpers.Auth
             var principal = JwtAuthHelper.ValidateToken(token, JwtAuthHelper.GetSecretKey(_configuration));
             if (principal == null)
             {
-                return Task.FromResult(AuthenticateResult.Fail("Token đăng nhập không hợp lệ hoặc đã hết hạn."));
+                return AuthenticateResult.Fail("Token đăng nhập không hợp lệ hoặc đã hết hạn.");
             }
 
+            var userId = JwtAuthHelper.GetAuthenticatedUserId(principal);
+            if (userId == null || !await _db.Users.AsNoTracking().AnyAsync(u => u.UserId == userId && u.Status == "active", Context.RequestAborted))
+                return AuthenticateResult.Fail("This account is unavailable. Sign in with an active account.");
+
             var ticket = new AuthenticationTicket(principal, Scheme.Name);
-            return Task.FromResult(AuthenticateResult.Success(ticket));
+            return AuthenticateResult.Success(ticket);
         }
 
         protected override async Task HandleChallengeAsync(AuthenticationProperties properties)

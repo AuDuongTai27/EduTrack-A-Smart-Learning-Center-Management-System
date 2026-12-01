@@ -249,6 +249,7 @@ namespace EduTrack.API.Repositories.Implementation
             IReadOnlyCollection<string>? roleNames = null)
         {
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            _ = await _context.Roles.FromSqlRaw("SELECT * FROM roles WHERE role_name = 'center_manager' FOR UPDATE").ToListAsync();
             var existing = await _dbSet
                 .Include(u => u.UserRoles)
                     .ThenInclude(ur => ur.Role)
@@ -277,6 +278,11 @@ namespace EduTrack.API.Repositories.Implementation
                     .Select(r => r!)
                     .ToList();
 
+            if (existing.Status == "active" && existing.UserRoles.Any(r => r.Role.RoleName == "center_manager")
+                && !effectiveRoles.Contains("center_manager")
+                && !await _context.Users.AnyAsync(u => u.UserId != id && u.Status == "active" && u.UserRoles.Any(r => r.Role.RoleName == "center_manager")))
+                throw new InvalidOperationException("The last active Center Manager must retain the Center Manager role.");
+
             var isStudent = existing.UserRoles.Any(ur => ur.Role.RoleName == "student") || effectiveRoles.Contains("student");
             if (gradeSpecified)
             {
@@ -295,7 +301,8 @@ namespace EduTrack.API.Repositories.Implementation
             existing.Email = updatedUser.Email;
             existing.Phone = updatedUser.Phone;
             if (!string.IsNullOrWhiteSpace(updatedUser.Gender)) existing.Gender = updatedUser.Gender;
-            if (!string.IsNullOrWhiteSpace(updatedUser.Status)) existing.Status = updatedUser.Status;
+            if (updatedUser.Status != "" && updatedUser.Status != existing.Status)
+                throw new InvalidOperationException("Use Manage Status with a reason to change account status.");
 
             if (!isTeachingStaff)
             {
@@ -458,23 +465,19 @@ namespace EduTrack.API.Repositories.Implementation
             return result;
         }
 
-        public async Task<bool> UpdateStatusAsync(int id, string status)
-        {
-            var user = await _dbSet.FindAsync(id);
-            if (user == null) return false;
-
-            user.Status = status;
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
         public async Task<bool> DeleteUserAsync(int id)
         {
             // Prevent cascade deletion of invoices/payments and loss of payer/recorder identity.
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            _ = await _context.Roles.FromSqlRaw("SELECT * FROM roles WHERE role_name = 'center_manager' FOR UPDATE").ToListAsync();
             var user = (await _dbSet.FromSqlInterpolated($"SELECT * FROM users WHERE user_id = {id} FOR UPDATE").ToListAsync()).SingleOrDefault();
 
             if (user == null) return false;
+            if (await _context.UserStatusLogs.AnyAsync(l => l.UserId == id || l.ChangedBy == id))
+                throw new InvalidOperationException("This account is referenced by status audit history and cannot be deleted. Use Manage Status instead.");
+            if (user.Status == "active" && await _context.UserRoles.AnyAsync(r => r.UserId == id && r.Role.RoleName == "center_manager")
+                && !await _context.Users.AnyAsync(u => u.UserId != id && u.Status == "active" && u.UserRoles.Any(r => r.Role.RoleName == "center_manager")))
+                throw new InvalidOperationException("The last active Center Manager account cannot be deleted.");
             if (await _context.TuitionInvoices.AnyAsync(i => i.StudentId == id)
                 || await _context.Payments.AnyAsync(p => p.PaidByUserId == id || p.RecordedBy == id))
                 throw new InvalidOperationException("Không thể xóa hồ sơ có lịch sử hóa đơn/thanh toán. Hãy dùng trạng thái inactive để bảo toàn dữ liệu tài chính.");

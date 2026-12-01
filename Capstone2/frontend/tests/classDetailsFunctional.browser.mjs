@@ -262,7 +262,9 @@ try {
     assert.deepEqual(await evaluate("(()=>{const r=document.querySelector('.cd-search').getBoundingClientRect();return {width:r.width,height:r.height}})()"),searchBefore,'focus causes no size shift');
     assert.equal(await evaluate("!!document.querySelector('.cd-search [data-modal-icon=search]')"),true);
     assert.equal(await evaluate("document.querySelector('.cd-roster-toolbar').textContent.trim()"),'','no duplicate total count');
-    assert.match(await text(),/2 active.*3 total records/);
+    assert.equal(await evaluate("document.querySelector('#class-tab-Students .cd-tab-count').textContent"),'2');
+    assert.equal(await evaluate("document.querySelectorAll('.cd-table tbody tr').length"),3,'enrollment history remains present');
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.cd-table th')].map(n=>n.textContent)"),['Student','Status','Join Date','Actions']);
     await shot(role+'-polish-search-keyboard');
     for(const opened of [false,true]) {
       if(opened)await button('Manage Status');

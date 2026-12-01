@@ -117,7 +117,7 @@ export default function ManagementSchedulePage({role}: {role: 'center-manager' |
                 <input
                   type="search"
                   className="form-control"
-                  placeholder="Search by class, subject, teacher, room…"
+                  placeholder="Search schedules..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />

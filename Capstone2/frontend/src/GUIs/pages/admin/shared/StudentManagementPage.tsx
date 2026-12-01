@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { matchesAccountVisibility } from "../../../../BLL/services/accountListVisibility";
+import AccountStatusControl from "../../../components/management/AccountStatusControl";
 import { DataState, dataError } from '../../../components/Common/DataState';
 import ModalIcon from '../../../components/Common/ModalIcon';
 import ModalSurface from '../../../components/Common/ModalSurface';
@@ -22,6 +25,8 @@ import type { UserDto } from "../../../../BLL/models/UserDto";
 import type { ParentStudentDto } from "../../../../api/parentStudentApi";
 
 export default function StudentManagementPage({ role }: { role: "center-manager" | "admin-staff" }) {
+  const [profileParams, setProfileParams] = useSearchParams();
+  const requestedStudentId = profileParams.get("studentId");
   const roleLabel = role === "center-manager" ? "Center Manager" : "Admin Staff";
   const catalogue = useStudentGrades();
   const gradeLabel = (student: UserDto) => studentGradeLabel(student, catalogue.grades, catalogue.loaded);
@@ -74,7 +79,6 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     gradeId: "",
     originalGradeId: "",
     gender: "male",
-    status: "active",
   });
 
   // Context-aware Link Modal state (Option C)
@@ -86,9 +90,6 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
 
   const [linkForm, setLinkForm] = useState(emptyParentStudentLink);
 
-  // Delete User Modal state
-  const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
-  const [userToDelete, setUserToDelete] = useState<UserDto | null>(null);
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
@@ -158,29 +159,28 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
   }, [links]);
 
   // Filtered dataset based on activeTab
-  const currentDataset = useMemo(() => {
-    const baseList = activeTab === "students" ? studentsList : parentsList;
+  const filteredDatasets = useMemo(() => {
+    const forTab = (tab: "students" | "parents") => {
+    const baseList = tab === "students" ? studentsList : parentsList;
 
     return baseList
       .filter((item) => {
         const matchSearch =
-          searchTerm === "" ||
-          item.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (item.phone && item.phone.includes(searchTerm)) ||
-          (item.email && item.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-          (item.userCode && item.userCode.toLowerCase().includes(searchTerm.toLowerCase()));
+          searchTerm.trim() === "" ||
+          item.fullName.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+          (item.phone && item.phone.includes(searchTerm.trim())) ||
+          (item.email && item.email.toLowerCase().includes(searchTerm.trim().toLowerCase())) ||
+          (item.userCode && item.userCode.toLowerCase().includes(searchTerm.trim().toLowerCase()));
 
         const matchSpecialty =
-          activeTab !== "students" ||
+          tab !== "students" ||
           matchesStudentGrade(item, selectedGradeFilter, catalogue.grades);
 
-        const matchStatus =
-          selectedStatus === "All" ||
-          (item.status && item.status.toLowerCase() === selectedStatus.toLowerCase());
+        const matchStatus = matchesAccountVisibility(item.status, selectedStatus);
 
         // Link status filter
         let matchLink = true;
-        if (activeTab === "students") {
+        if (tab === "students") {
           const hasParent = studentParentMap.has(item.userId) && (studentParentMap.get(item.userId)?.length || 0) > 0;
           if (selectedLinkStatus === "linked") matchLink = hasParent;
           if (selectedLinkStatus === "unlinked") matchLink = !hasParent;
@@ -193,7 +193,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
         return matchSearch && matchSpecialty && matchStatus && matchLink;
       })
       .sort((a, b) => {
-        if (activeTab === "students" && (selectedSort === "grade-az" || selectedSort === "grade-za"))
+        if (tab === "students" && (selectedSort === "grade-az" || selectedSort === "grade-za"))
           return compareStudentGrades(a, b, catalogue.grades, selectedSort === "grade-za");
         if (selectedSort === "az") return a.fullName.localeCompare(b.fullName);
         if (selectedSort === "za") return b.fullName.localeCompare(a.fullName);
@@ -201,8 +201,9 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
         if (selectedSort === "oldest") return a.userId - b.userId;
         return 0;
       });
+    };
+    return { students: forTab("students"), parents: forTab("parents") };
   }, [
-    activeTab,
     studentsList,
     parentsList,
     searchTerm,
@@ -215,11 +216,15 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     catalogue.grades,
   ]);
 
+  const currentDataset = filteredDatasets[activeTab];
+
+  const effectivePage = Math.min(currentPage, Math.max(1, Math.ceil(currentDataset.length / entriesPerPage)));
+
   // Paginated list
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * entriesPerPage;
+    const start = (effectivePage - 1) * entriesPerPage;
     return currentDataset.slice(start, start + entriesPerPage);
-  }, [currentDataset, currentPage, entriesPerPage]);
+  }, [currentDataset, effectivePage, entriesPerPage]);
 
   // View details
   const handleViewDetails = async (u: UserDto) => {
@@ -235,6 +240,19 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
       setLoadingDetail(false);
     }
   };
+
+  useEffect(() => {
+    const id = Number(requestedStudentId);
+    if (!requestedStudentId || !Number.isSafeInteger(id) || id <= 0) return;
+    let live = true;
+    userDAL.getUserById(id).then(user => {
+      if (!live) return;
+      if (!user?.roles?.includes('student')) throw new Error('Student profile not found.');
+      setSelectedUser(user); setDetailReadError(null);
+    }).catch(error => { if (live) setActionErrorMsg(error instanceof Error ? error.message : 'Student profile could not be loaded.'); })
+      .finally(() => { if (live) { setLoadingDetail(false); setProfileParams(previous => { const next = new URLSearchParams(previous); next.delete('studentId'); return next; }, {replace:true}); } });
+    return () => { live = false; };
+  }, [requestedStudentId, setProfileParams]);
 
   // Parent creation retains its existing workflow.
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -287,7 +305,6 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
       gradeId: u.gradeId == null ? "" : String(u.gradeId),
       originalGradeId: u.gradeId == null ? "" : String(u.gradeId),
       gender: u.gender || "male",
-      status: u.status || "active",
     });
     setShowEditModal(true);
     void catalogue.refresh();
@@ -311,7 +328,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
           ? editForm.gradeId !== editForm.originalGradeId ? { gradeId: editForm.gradeId ? Number(editForm.gradeId) : null } : {}
           : { specialty: editForm.specialty.trim() || undefined }),
         gender: editForm.gender,
-        status: editForm.status,
+
       });
 
       setUsers(users.map((item) => (item.userId === editForm.userId ? res.data : item)));
@@ -404,37 +421,6 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
     }
   };
 
-  // Open Status Toggle Modal
-  const handleOpenDeleteModal = (u: UserDto) => {
-    setUserToDelete(u);
-    setShowDeleteModal(true);
-    setActionErrorMsg(null);
-  };
-
-  // Handle Confirm Status Toggle (active <-> inactive)
-  const handleConfirmDelete = async () => {
-    if (!userToDelete) return;
-
-    const currentStatus = (userToDelete.status || "active").toLowerCase();
-    const nextStatus = currentStatus === "active" ? "inactive" : "active";
-
-    setSubmitting(true);
-    setActionErrorMsg(null);
-    try {
-      await managementDAL.updateUserStatus(userToDelete.userId, nextStatus);
-      setUsers(users.map((item) => (item.userId === userToDelete.userId ? { ...item, status: nextStatus } : item)));
-      setShowDeleteModal(false);
-      setActionSuccessMsg(
-        `Updated status for "${userToDelete.fullName}" (#${userToDelete.userCode}) to ${nextStatus.toUpperCase()}!`
-      );
-      setTimeout(() => setActionSuccessMsg(null), 3500);
-    } catch (err: any) {
-      setActionErrorMsg(err.message || "Error updating account status.");
-    } finally {
-      setSubmitting(false);
-      setUserToDelete(null);
-    }
-  };
 
   // Currently linked items for the target user in the modal
   const targetLinkedParents = useMemo(() => {
@@ -528,7 +514,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
             >
               <i className="bi bi-mortarboard me-2" />
               Students
-              <span className="badge bg-primary-subtle text-primary ms-2">{studentsList.length}</span>
+              <span className="badge bg-primary-subtle text-primary ms-2">{filteredDatasets.students.length}</span>
             </button>
           </li>
           <li className="nav-item">
@@ -542,7 +528,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
             >
               <i className="bi bi-people me-2" />
               Parents
-              <span className="badge bg-info-subtle text-info ms-2">{parentsList.length}</span>
+              <span className="badge bg-info-subtle text-info ms-2">{filteredDatasets.parents.length}</span>
             </button>
           </li>
         </ul>
@@ -560,7 +546,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder={activeTab === "students" ? "Search student name, code, phone..." : "Search parent name, phone, email..."}
+                  placeholder={activeTab === "students" ? "Search students..." : "Search parents..."}
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -618,6 +604,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
             <div className="col-xl-2 col-lg-2 col-md-4">
               <select
                 className="form-select"
+                aria-label="Filter account status"
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value);
@@ -650,7 +637,10 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
         </div>
 
         {/* Table Toolbar */}
+
+
         <TableToolbar
+          action={(searchTerm !== "" || selectedStatus !== "All" || selectedSort !== "az" || selectedGradeFilter !== "All" || selectedLinkStatus !== "All") ? <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => { setSearchTerm(""); setSelectedStatus("All"); setSelectedGradeFilter("All"); setSelectedLinkStatus("All"); setSelectedSort("az"); setCurrentPage(1); }}>Clear Filters</button> : undefined}
           totalItems={currentDataset.length}
           totalLabel={activeTab === "students" ? "Total students" : "Total parents"}
           entriesPerPage={entriesPerPage}
@@ -693,7 +683,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                 </tr>
               ) : (
                 paginatedData.map((item, idx) => {
-                  const itemIndex = (currentPage - 1) * entriesPerPage + idx + 1;
+                  const itemIndex = (effectivePage - 1) * entriesPerPage + idx + 1;
 
                   // Get linked parents or children
                   const linkedParents = activeTab === "students" ? studentParentMap.get(item.userId) || [] : [];
@@ -751,11 +741,11 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                       </td>
 
                       <td>
-                        <DotStatusBadge status={item.status || "active"} />
+                        <DotStatusBadge account status={item.status || "active"} />
                       </td>
 
                       <td className="text-center">
-                        <div className="d-flex align-items-center justify-content-center gap-1">
+                        <div className="d-flex align-items-center justify-content-center account-row-actions">
                           <TableActionButton
                             action="View"
                             onClick={() => handleViewDetails(item)}
@@ -780,15 +770,11 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                             title="Edit information"
                           />
 
-                          <TableActionButton
-                            action={(item.status || "active").toLowerCase() === "active" ? "Lock" : "Unlock"}
-                            onClick={() => handleOpenDeleteModal(item)}
-                            title={
-                              (item.status || "active").toLowerCase() === "active"
-                                ? "Set account to Inactive"
-                                : "Activate account"
-                            }
-                          />
+                          <AccountStatusControl user={item} onManageEnrollments={() => handleOpenEditModal(item)}
+                            onChanged={status => {
+                              setUsers(previous => previous.map(row => row.userId === item.userId ? { ...row, status } : row));
+                              setActionSuccessMsg(`Account status updated for ${item.fullName}.`);
+                            }} />
                         </div>
                       </td>
                     </tr>
@@ -802,7 +788,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
         {/* Footer */}
         <div className="p-3 border-top bg-white">
           <Pagination
-            currentPage={currentPage}
+            currentPage={effectivePage}
             totalItems={currentDataset.length}
             entriesPerPage={entriesPerPage}
             itemLabel={activeTab === "students" ? "students" : "parents"}
@@ -963,18 +949,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                         onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                       />
                     </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-bold">Status</label>
-                      <select
-                        className="form-select"
-                        value={editForm.status}
-                        onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="locked">Locked</option>
-                      </select>
-                    </div>
+
 
                     {editForm.role === "student" && (
                       <div className="col-md-12">
@@ -1251,90 +1226,6 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
         </div>
       )}
 
-      {/* STATUS TOGGLE CONFIRMATION MODAL */}
-      {showDeleteModal && userToDelete && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <ModalSurface className="modal-content border-0 shadow-lg">
-              <div
-                className={`modal-header ${
-                  (userToDelete.status || "active").toLowerCase() === "active"
-                    ? "bg-warning text-dark"
-                    : "bg-success text-white"
-                }`}
-              >
-                <h5 className="modal-title fw-bold">
-                  <ModalIcon name={(userToDelete.status || "active").toLowerCase() === "active"
-                        ? "lock"
-                        : "unlock"} />
-                  {(userToDelete.status || "active").toLowerCase() === "active"
-                    ? "Confirm Deactivate Account"
-                    : "Confirm Activate Account"}
-                </h5>
-                <button
-                  type="button"
-                  className={`btn-close ${
-                    (userToDelete.status || "active").toLowerCase() === "active" ? "" : "btn-close-white"
-                  }`}
-                  onClick={() => setShowDeleteModal(false)}
-                />
-              </div>
-              <div className="modal-body p-4">
-                <p className="mb-2">
-                  {(userToDelete.status || "active").toLowerCase() === "active"
-                    ? "Are you sure you want to set the following account to INACTIVE?"
-                    : "Are you sure you want to reactivate the following account to ACTIVE?"}
-                </p>
-                <div className="p-3 bg-light rounded border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2">
-                    <UserAvatar name={userToDelete.fullName} avatarUrl={userToDelete.avatarUrl} />
-                    <div>
-                      <h6 className="fw-bold mb-0 text-dark">{userToDelete.fullName}</h6>
-                      <small className="text-muted">{userToDelete.email || "No email"}</small>
-                    </div>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-secondary font-monospace">#{userToDelete.userCode}</span>
-                    <RoleBadge role={userToDelete.roles?.[0] || "user"} />
-                    <DotStatusBadge status={userToDelete.status || "active"} />
-                  </div>
-                </div>
-                <div className="alert alert-info py-2 mb-0 small">
-                  <i className="bi bi-info-circle me-1" />
-                  All enrollment history, tuition records, and parent-student links will be safely preserved.
-                </div>
-              </div>
-              <div className="modal-footer bg-light">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${
-                    (userToDelete.status || "active").toLowerCase() === "active"
-                      ? "btn-warning fw-bold"
-                      : "btn-success"
-                  } px-4`}
-                  onClick={handleConfirmDelete}
-                  disabled={submitting}
-                >
-                  {submitting
-                    ? "Updating..."
-                    : (userToDelete.status || "active").toLowerCase() === "active"
-                      ? "Set Inactive"
-                      : "Activate Account"}
-                </button>
-              </div>
-            </ModalSurface>
-          </div>
-        </div>
-      )}
-
       {/* DETAIL MODAL (GetById) */}
       {selectedUser && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
@@ -1371,7 +1262,7 @@ export default function StudentManagementPage({ role }: { role: "center-manager"
                         <h4 className="fw-bold mb-1 text-dark">{selectedUser.fullName}</h4>
                         <div className="d-flex align-items-center gap-2">
                           <RoleBadge role={selectedUser.roles?.[0] || "user"} />
-                          <DotStatusBadge status={selectedUser.status || "active"} />
+                          <DotStatusBadge account status={selectedUser.status || "active"} />
                         </div>
                       </div>
                     </div>

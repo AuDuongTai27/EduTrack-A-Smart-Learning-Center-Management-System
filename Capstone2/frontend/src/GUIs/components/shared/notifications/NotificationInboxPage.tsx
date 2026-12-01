@@ -81,7 +81,7 @@ function NotificationPage({
       </button>)}
     </div>}
     {activeAvailable && <div className="ntf-toolbar">
-      <input className="form-control" style={{ maxWidth: 300 }} aria-label="Search notifications" placeholder="Search title, content..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+      <input className="form-control" style={{ maxWidth: 300 }} aria-label="Search notifications" placeholder="Search notifications..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
       <select className="form-select w-auto" aria-label="Notification type" value={type} onChange={e => { setType(e.target.value); setPage(1); }}><option value="all">All Types</option>{Object.entries(notificationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       {tab !== 'sent' && <select className="form-select w-auto" aria-label="Read status" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="all">All Statuses</option><option value="unread">Unread</option><option value="read">Read</option></select>}
       {tab === 'inbox' && <button type="button" className="btn btn-outline-primary" disabled={busy || !data?.unreadCount} onClick={() => void act('read-all')}>Mark All as Read</button>}

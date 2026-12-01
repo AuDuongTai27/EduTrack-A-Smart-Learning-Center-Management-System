@@ -15,6 +15,7 @@ namespace EduTrack.API.Helpers.DependencyInjection
         public static IServiceCollection AddManagementServices(this IServiceCollection services)
         {
             services.AddScoped<IManagementUserService, ManagementUserService>();
+            services.AddScoped<AccountStatusService>();
             services.AddScoped<IManagementClassService, ManagementClassService>();
             services.AddScoped<IManagementClassStaffService, ManagementClassStaffService>();
             services.AddScoped<IManagementSubjectService, ManagementSubjectService>();

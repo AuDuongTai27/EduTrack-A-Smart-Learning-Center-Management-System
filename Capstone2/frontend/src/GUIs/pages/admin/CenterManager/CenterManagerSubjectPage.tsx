@@ -285,7 +285,7 @@ export default function CenterManagerSubjectPage() {
                 <input
                   type="text"
                   className="form-control ps-5"
-                  placeholder="Search by subject name, code, description..."
+                  placeholder="Search subjects..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);

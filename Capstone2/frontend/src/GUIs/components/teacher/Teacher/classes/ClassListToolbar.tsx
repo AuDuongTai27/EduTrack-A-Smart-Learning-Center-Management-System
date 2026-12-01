@@ -44,7 +44,7 @@ export default function ClassListToolbar({
             type="search"
             className="form-control form-control-sm border-start-0 ps-0"
             id="tableSearchInput"
-            placeholder="Search class name, subject, room..."
+            placeholder="Search classes..."
             value={searchTerm}
             onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
           />

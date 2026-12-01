@@ -9,7 +9,6 @@ namespace EduTrack.API.Services.Management.Interfaces
         Task<UserDto> CreateUserAsync(CreateUserDto dto);
         Task<UserDto> CreateStudentAsync(CreateStudentDto dto);
         Task<UserDto?> UpdateUserAsync(int id, UpdateUserDto dto);
-        Task<bool> UpdateStatusAsync(int id, string status);
         Task<bool> DeleteUserAsync(int id);
         Task<ParentStudentDto> AssignParentStudentAsync(AssignParentStudentDto dto);
         Task<bool> RemoveParentStudentAsync(int parentId, int studentId);

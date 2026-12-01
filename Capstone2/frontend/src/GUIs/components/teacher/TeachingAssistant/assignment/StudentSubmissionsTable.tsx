@@ -145,7 +145,7 @@ function StudentSubmissionsTable({
             <input
               type="search"
               className="form-control form-control-sm table-search-input"
-              placeholder="Search student or file..."
+              placeholder="Search submissions..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />

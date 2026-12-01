@@ -27,7 +27,6 @@ namespace EduTrack.API.Repositories.Interfaces
             IReadOnlyCollection<(int SubjectId, IReadOnlyCollection<int> GradeIds)>? subjectGrades = null,
             bool subjectGradesSpecified = false,
             IReadOnlyCollection<string>? roleNames = null);
-        Task<bool> UpdateStatusAsync(int id, string status);
         Task<bool> DeleteUserAsync(int id);
     }
 }

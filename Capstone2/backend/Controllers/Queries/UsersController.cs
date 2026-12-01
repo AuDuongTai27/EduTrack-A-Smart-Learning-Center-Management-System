@@ -14,6 +14,7 @@ using EduTrack.API.Models.EF;
 using EduTrack.API.Services.Interfaces;
 using EduTrack.API.Services.Management;
 using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Services.Management.Implementation;
 
 namespace EduTrack.API.Controllers.Queries
 {
@@ -31,19 +32,22 @@ namespace EduTrack.API.Controllers.Queries
         private readonly IStudentClassService? _studentClassService;
         private readonly IParentStudentService? _parentStudentService;
         private readonly EduTrackDbContext? _db;
+        private readonly AccountStatusService? _accountStatus;
 
         public UsersController(
             IUserService? userQueryService = null,
             IManagementUserService? userManagementService = null,
             IStudentClassService? studentClassService = null,
             IParentStudentService? parentStudentService = null,
-            EduTrackDbContext? db = null)
+            EduTrackDbContext? db = null,
+            AccountStatusService? accountStatus = null)
         {
             _userQueryService = userQueryService;
             _userManagementService = userManagementService;
             _studentClassService = studentClassService;
             _parentStudentService = parentStudentService;
             _db = db;
+            _accountStatus = accountStatus;
         }
 
         // =====================================================================
@@ -188,20 +192,26 @@ namespace EduTrack.API.Controllers.Queries
         /// </summary>
         [HttpPatch("{id:int}/status")]
         [Authorize(Roles = JwtAuthHelper.RolesManagement)]
-        public async Task<ActionResult> UpdateStatus(int id, [FromBody] UpdateUserStatusDto dto)
+        public async Task<ActionResult> UpdateStatus(int id, [FromBody] AccountStatusTransitionDto dto, CancellationToken ct)
         {
-            if (!ModelState.IsValid)
+            try
             {
-                return BadRequest(ModelState);
+                var log = await _accountStatus!.Transition(id, dto, User, ct);
+                return Ok(new { success = true, status = log.NewStatus, logId = log.LogId, changedAt = log.ChangedAt });
             }
+            catch (AccountStatusException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, blockers = ex.Blockers }); }
+            catch (Exception ex) when (ex is MySqlException { Number: 1213 or 1205 }
+                || ex is DbUpdateException { InnerException: MySqlException { Number: 1213 or 1205 } })
+            { return Conflict(new { code = "concurrent_status", message = "Another management operation changed this account. Refresh and try again." }); }
+        }
 
-            var success = await _userManagementService!.UpdateStatusAsync(id, dto.Status);
-            if (!success)
-            {
-                return NotFound(new { message = $"Không tìm thấy người dùng có ID = {id}" });
-            }
-
-            return Ok(new { success = true, status = dto.Status.ToLower(), message = $"Đã cập nhật trạng thái thành {dto.Status}." });
+        [HttpGet("{id:int}/status-history")]
+        [Authorize(Roles = JwtAuthHelper.RolesManagement)]
+        public async Task<ActionResult<AccountStatusHistoryPage>> StatusHistory(int id, CancellationToken ct,
+            [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        {
+            try { return Ok(await _accountStatus!.History(id, page, pageSize, User, ct)); }
+            catch (AccountStatusException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message }); }
         }
 
         /// <summary>
@@ -214,6 +224,7 @@ namespace EduTrack.API.Controllers.Queries
         {
             try
             {
+                await _accountStatus!.EnsureDeletionAllowed(id, User, HttpContext.RequestAborted);
                 var success = await _userManagementService!.DeleteUserAsync(id);
                 if (!success)
                 {
@@ -221,6 +232,10 @@ namespace EduTrack.API.Controllers.Queries
                 }
 
                 return Ok(new { success = true, message = $"Đã xóa người dùng có ID = {id} thành công." });
+            }
+            catch (AccountStatusException ex)
+            {
+                return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {

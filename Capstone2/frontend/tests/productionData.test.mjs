@@ -88,8 +88,11 @@ test('dashboard uses authenticated identity, real classes and confirmed zero KPI
 test('missing optional profile fields stay blank after load and confirmed update', async () => {
   reply = { body: { success: true, data: { userId: 801, fullName: 'Fixture Learner' } } };
   const profile = await learningDAL.getStudentProfile();
-  for (const field of ['phone','email','address','dob','enrollDate','gender','avatarUrl']) assert.equal(profile[field], '');
+  // Address was intentionally removed from the profile contract in 407634a.
+  for (const field of ['phone','email','dob','enrollDate','gender','avatarUrl']) assert.equal(profile[field], '');
+  assert.equal(Object.hasOwn(profile, 'address'), false, 'Removed address field is not recreated');
   assert.deepEqual(await learningDAL.updateStudentProfile(profile), profile);
+  assert.equal(Object.hasOwn(JSON.parse(requests.at(-1).init.body), 'address'), false, 'Profile save does not submit the removed field');
   reply = { body: { success: true, data: null } };
   await assert.rejects(() => learningDAL.updateStudentProfile(profile));
   await assert.rejects(() => teachingDAL.updateProfile(3, { fullName: 'Fixture Teacher' }));

@@ -38,7 +38,7 @@ export default function RecipientCombobox({ value, onChange, disabled }: {
     <input ref={input} id={id} className="form-control" role="combobox" autoComplete="off" aria-autocomplete="list"
       aria-expanded={open && !value} aria-controls={`${id}-results`} aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
       aria-required="true" aria-describedby={`${id}-help`} disabled={disabled} readOnly={!!value} maxLength={100}
-      placeholder="Search by full name or user code..." value={value ? `${value.fullName} (${value.userCode})` : query}
+      placeholder="Search users..." value={value ? `${value.fullName} (${value.userCode})` : query}
       onFocus={() => { if (!value) setOpen(true); }} onKeyDown={keyboard}
       onChange={e => { setQuery(e.target.value); setRows([]); setActive(-1); setOpen(true); setError(''); setLoading(e.target.value.trim().length >= 2); }} />
     <small id={`${id}-help`} className="text-muted">{value ? value.roles.map(notificationRoleLabel).join(', ') : 'Enter at least 2 characters. Maximum 20 results; select a recipient.'}</small>

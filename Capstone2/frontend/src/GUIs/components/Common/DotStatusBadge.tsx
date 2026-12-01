@@ -1,8 +1,10 @@
+import './account-status-badge.css';
 interface DotStatusBadgeProps {
   status: string;
+  account?: boolean;
 }
 
-export default function DotStatusBadge({ status }: DotStatusBadgeProps) {
+export default function DotStatusBadge({ status, account = false }: DotStatusBadgeProps) {
   const normalized = (status || "").trim().toLowerCase();
   let className = "";
   let displayText = status;
@@ -142,7 +144,7 @@ export default function DotStatusBadge({ status }: DotStatusBadgeProps) {
   }
 
   return (
-    <span className={className}>
+    <span className={`${className}${account ? ` account-status-badge account-status-${normalized}` : ''}`}>
       <span />
       {displayText}
     </span>
