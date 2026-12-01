@@ -112,7 +112,7 @@ public sealed class ScheduleController(
     [HttpGet("management/capabilities")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> Capabilities([FromQuery] int userId, CancellationToken ct) =>
-        ExecuteManagement(async s => s.Capabilities(await ResolveScheduleCallerAsync(userId, ct), ct));
+        ExecuteManagement(async s => await s.Capabilities(await ResolveScheduleCallerAsync(userId, ct), ct));
 
     [HttpGet("management/templates")]
     [Authorize(Roles = JwtAuthHelper.RolesManagement)]
