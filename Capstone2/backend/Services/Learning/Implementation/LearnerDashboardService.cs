@@ -57,17 +57,38 @@ namespace EduTrack.API.Services.Learning.Implementation
                 .Where(c => c != null)
                 .ToList();
 
-            var enrolledClassIds = enrolledClassEntities.Select(c => c.ClassId).ToList();
+            var activeClassIds = enrolledClassEntities
+                .Where(c => !string.Equals(c.Status, "completed", StringComparison.OrdinalIgnoreCase))
+                .Select(c => c.ClassId)
+                .ToList();
 
-            // Đếm số bài tập chưa nộp của học sinh trong các lớp đang học
-            var assignmentsInClasses = await _context.Assignments
+            // Đếm số bài tập đang mở (chưa đóng) và chưa nộp trong các lớp đang theo học
+            int pendingAssignmentsCount = activeClassIds.Count > 0
+                ? await _context.Assignments
+                    .AsNoTracking()
+                    .Where(a => activeClassIds.Contains(a.ClassId) && !a.IsClosed)
+                    .CountAsync(a => !a.Submissions.Any(s => s.StudentId == studentId))
+                : 0;
+
+            var attendances = await _context.Attendances
                 .AsNoTracking()
-                .Where(a => enrolledClassIds.Contains(a.ClassId))
-                .Include(a => a.Submissions)
+                .Where(a => a.StudentId == studentId)
+                .Select(a => a.Status)
                 .ToListAsync();
 
-            int pendingAssignmentsCount = assignmentsInClasses
-                .Count(a => !a.Submissions.Any(s => s.StudentId == studentId));
+            int attendanceRate = attendances.Count > 0
+                ? (int)Math.Round(attendances.Count(status => status == "present" || status == "late") * 100.0 / attendances.Count)
+                : 0;
+
+            var gradedScores = await _context.Submissions
+                .AsNoTracking()
+                .Where(s => s.StudentId == studentId && s.Score.HasValue)
+                .Select(s => s.Score!.Value)
+                .ToListAsync();
+
+            decimal? averageScore = gradedScores.Count > 0
+                ? Math.Round(gradedScores.Average(), 1)
+                : null;
 
             var classDtos = enrolledClassEntities.Select(cls =>
             {
@@ -95,7 +116,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                     SubjectCode = cls.Subject?.SubjectCode ?? string.Empty,
                     TeacherName = teacherName,
                     TeacherInitials = teacherInitials,
-                    ScheduleText = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                    ScheduleText = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                     Room = cls.Room ?? string.Empty,
                     AttendedLessons = attendedLessons,
                     TotalLessons = totalLessons,
@@ -112,6 +133,8 @@ namespace EduTrack.API.Services.Learning.Implementation
                 AvatarUrl = student.AvatarUrl,
                 EnrolledClassesCount = classDtos.Count,
                 PendingAssignmentsCount = pendingAssignmentsCount,
+                AttendanceRate = attendanceRate,
+                AverageScore = averageScore,
                 Classes = classDtos
             };
         }
@@ -219,7 +242,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                             Badge = badge,
                             Teacher = teacherName,
                             TeacherInitials = GetInitials(mainTeacher?.FullName ?? "GV"),
-                            Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                            Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                             Room = cls.Room ?? "Chưa xếp phòng",
                             AttendedLessons = attendedLessons,
                             TotalLessons = totalLessons,
@@ -425,7 +448,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 SubjectName = cls.Subject?.SubjectName ?? "Môn học",
                 SubjectCode = cls.Subject?.SubjectCode ?? string.Empty,
                 Room = cls.Room ?? "Chưa xếp phòng",
-                Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate),
+                Schedule = FormatScheduleText(cls.ClassSchedules, cls.StartDate, cls.Status),
                 Description = cls.Subject?.Description ?? $"Lớp {cls.ClassName}",
                 StudentCount = activeStudents,
                 AttendedLessons = attendedLessons,
@@ -1541,8 +1564,12 @@ namespace EduTrack.API.Services.Learning.Implementation
             var row = await _context.NotificationRecipients.SingleOrDefaultAsync(r => r.NotificationId == notificationId && r.UserId == userId.Value);
             if (row?.DeletedAt != null) return false;
             if (row == null)
-                _context.NotificationRecipients.Add(new NotificationRecipient {
-                    NotificationId = notificationId, UserId = userId.Value, IsRead = true, ReadAt = DateTime.UtcNow
+                _context.NotificationRecipients.Add(new NotificationRecipient
+                {
+                    NotificationId = notificationId,
+                    UserId = userId.Value,
+                    IsRead = true,
+                    ReadAt = DateTime.UtcNow
                 });
             else if (!row.IsRead) { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
             await _context.SaveChangesAsync();
@@ -1568,8 +1595,12 @@ namespace EduTrack.API.Services.Learning.Implementation
                 var row = own.SingleOrDefault(r => r.NotificationId == id);
                 if (row?.DeletedAt != null || row?.IsRead == true) continue;
                 if (row == null)
-                    _context.NotificationRecipients.Add(new NotificationRecipient {
-                        NotificationId = id, UserId = userId, IsRead = true, ReadAt = DateTime.UtcNow
+                    _context.NotificationRecipients.Add(new NotificationRecipient
+                    {
+                        NotificationId = id,
+                        UserId = userId,
+                        IsRead = true,
+                        ReadAt = DateTime.UtcNow
                     });
                 else { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
                 count++;
@@ -1886,7 +1917,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 Type = n.Type,
                 IsRead = isRead,
                 ReadAt = n.Recipients?.FirstOrDefault(r => r.UserId == currentUserId)?.ReadAt is DateTime readAt ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : null,
-                CreatedAt = n.CreatedAt
+                CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc)
             };
         }
 
@@ -1981,17 +2012,29 @@ namespace EduTrack.API.Services.Learning.Implementation
             return string.Concat(lastTwo.Select(p => char.ToUpperInvariant(p[0])));
         }
 
-        private static string FormatScheduleText(ICollection<ClassSchedule>? schedules, DateTime startDate)
+        private static bool IsSingleOrMakeupVersion(ClassScheduleVersion v) =>
+            v.EffectiveTo.HasValue && v.EffectiveTo.Value == v.EffectiveFrom.AddDays(7);
+
+        private static string FormatScheduleText(ICollection<ClassSchedule>? schedules, DateTime startDate, string? status = null)
         {
+            if (string.Equals(status, "upcoming", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Starts: {startDate:dd/MM/yyyy}";
+            }
+
             if (schedules == null || schedules.Count == 0)
             {
                 return $"Starts: {startDate:dd/MM/yyyy}";
             }
 
-            var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate));
+            var orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.ListingDate(startDate))
+                .Where(v => !IsSingleOrMakeupVersion(v))
+                .ToList();
             if (orderedSchedules.Count == 0)
             {
-                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today());
+                orderedSchedules = ScheduleTimeline.At(schedules, ScheduleTimeline.Today())
+                    .Where(v => !IsSingleOrMakeupVersion(v))
+                    .ToList();
             }
             if (orderedSchedules.Count == 0)
             {

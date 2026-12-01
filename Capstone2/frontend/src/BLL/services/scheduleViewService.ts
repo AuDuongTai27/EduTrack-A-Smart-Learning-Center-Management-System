@@ -155,3 +155,74 @@ export function buildSemesterWeeks(
   }
   return weeks;
 }
+
+export interface RecurringWeekOption {
+  monday: string;
+  weekNumber: number;
+  rangeStart: string;
+  rangeEnd: string;
+  label: string;
+}
+
+export function plannedDateInWeek(monday: string, dayOfWeek: string): string {
+  const index = WEEKDAYS.indexOf(dayOfWeek);
+  return addScheduleDays(monday, index >= 0 ? index : 0);
+}
+
+/**
+ * Builds class-scoped week options "[Week x] dd/mm/yyyy - dd/mm/yyyy".
+ * When endDate is null/empty, returns a 4-week rolling window starting from
+ * the current Vietnam week (Week 1 anchored to class startDate).
+ */
+export function buildClassRecurringWeeks(
+  startDate: string,
+  endDate: string | null | undefined,
+  today: string,
+): RecurringWeekOption[] {
+  const start = dateOnly(startDate.slice(0, 10));
+  const startMonday = mondayOf(start);
+  const weeks: RecurringWeekOption[] = [];
+
+  if (endDate) {
+    const end = dateOnly(endDate.slice(0, 10));
+    if (end < start) return [];
+    const lastMonday = mondayOf(end);
+    let cursor = startMonday;
+    let weekNumber = 1;
+    while (cursor <= lastMonday && weekNumber <= 104) {
+      const sunday = addScheduleDays(cursor, 6);
+      const rangeStart = cursor < start ? start : cursor;
+      const rangeEnd = sunday > end ? end : sunday;
+      weeks.push({
+        monday: cursor,
+        weekNumber,
+        rangeStart,
+        rangeEnd,
+        label: `[Week ${weekNumber}] ${displayScheduleDate(rangeStart)} - ${displayScheduleDate(rangeEnd)}`,
+      });
+      cursor = addScheduleDays(cursor, 7);
+      weekNumber += 1;
+    }
+    return weeks;
+  }
+
+  const todayMonday = mondayOf(dateOnly(today));
+  const diffDays = Math.round(
+    (Date.parse(`${todayMonday}T00:00:00Z`) - Date.parse(`${startMonday}T00:00:00Z`)) / 86_400_000,
+  );
+  const firstWeek = diffDays <= 0 ? 1 : Math.floor(diffDays / 7) + 1;
+  for (let offset = 0; offset < 4; offset += 1) {
+    const weekNumber = firstWeek + offset;
+    const cursor = addScheduleDays(startMonday, (weekNumber - 1) * 7);
+    const sunday = addScheduleDays(cursor, 6);
+    const rangeStart = cursor < start ? start : cursor;
+    weeks.push({
+      monday: cursor,
+      weekNumber,
+      rangeStart,
+      rangeEnd: sunday,
+      label: `[Week ${weekNumber}] ${displayScheduleDate(rangeStart)} - ${displayScheduleDate(sunday)}`,
+    });
+  }
+  return weeks;
+}

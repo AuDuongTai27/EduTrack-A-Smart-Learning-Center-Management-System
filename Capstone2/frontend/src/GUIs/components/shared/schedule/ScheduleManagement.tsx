@@ -1,5 +1,7 @@
 import { DataState } from '../../Common/DataState';
+import DateInput from '../../Common/DateInput';
 import ModalIcon from '../../Common/ModalIcon';
+import TimeInput24h from '../../Common/TimeInput24h';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type {
@@ -493,22 +495,16 @@ function ManagementPanel({
                                 </div>
                                 <div className="col-6 col-md-2">
                                   <label className="form-label small fw-semibold mb-1">Start</label>
-                                  <input
-                                    type="time"
-                                    className="form-control form-control-sm"
-                                    required
+                                  <TimeInput24h
                                     value={form.startTime}
-                                    onChange={(e) => changeForm('startTime', e.target.value)}
+                                    onChange={(v) => changeForm('startTime', v)}
                                   />
                                 </div>
                                 <div className="col-6 col-md-2">
                                   <label className="form-label small fw-semibold mb-1">End</label>
-                                  <input
-                                    type="time"
-                                    className="form-control form-control-sm"
-                                    required
+                                  <TimeInput24h
                                     value={form.endTime}
-                                    onChange={(e) => changeForm('endTime', e.target.value)}
+                                    onChange={(v) => changeForm('endTime', v)}
                                   />
                                 </div>
                                 <div className="col-12 col-md-2">
@@ -529,14 +525,11 @@ function ManagementPanel({
                               <label className="form-label small fw-semibold mb-1">
                                 Effective from Monday of week:
                               </label>
-                              <input
-                                type="date"
-                                className="form-control form-control-sm"
+                              <DateInput
                                 required
                                 min={capabilities.earliestEffectiveFrom}
-                                step={7}
                                 value={form.effectiveFrom || capabilities.earliestEffectiveFrom}
-                                onChange={(e) => changeForm('effectiveFrom', e.target.value)}
+                                onChange={(iso) => changeForm('effectiveFrom', iso)}
                               />
                             </div>
                           </div>

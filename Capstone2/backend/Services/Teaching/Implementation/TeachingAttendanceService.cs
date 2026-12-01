@@ -148,7 +148,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 string status = att?.Status?.ToLowerInvariant() ?? "present";
                 string? note = att?.Note;
                 string? recorderName = att?.Recorder?.FullName;
-                string? recordedAt = att?.RecordedAt.ToString("dd/MM/yyyy HH:mm");
+                string? recordedAt = att != null ? TeachingTimeHelper.FormatVietnamDateTime(att.RecordedAt) : null;
 
                 studentItems.Add(new TeachingStudentAttendanceItemDto
                 {
@@ -308,7 +308,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 Note = record.Note,
                 RecordedBy = record.RecordedBy,
                 RecorderName = record.Recorder?.FullName,
-                RecordedAt = record.RecordedAt.ToString("dd/MM/yyyy HH:mm"),
+                RecordedAt = TeachingTimeHelper.FormatVietnamDateTime(record.RecordedAt),
                 IsRecorded = true
             };
         }

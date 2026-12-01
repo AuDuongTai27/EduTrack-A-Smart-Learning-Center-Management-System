@@ -1,4 +1,5 @@
 import ModalIcon from '../../../Common/ModalIcon';
+import DateTimeInput24h from '../../../Common/DateTimeInput24h';
 import ModalSurface from '../../../Common/ModalSurface';
 import { useState, useEffect } from "react";
 import type { AssignmentDto } from "../../../../../BLL/models/AssignmentDto";
@@ -538,11 +539,9 @@ function AssignmentOverviewCard({
                     </div>
                     <div className="col-md-6">
                       <label className="form-label fw-semibold text-dark">Deadline</label>
-                      <input
-                        type="datetime-local"
-                        className="form-control"
+                      <DateTimeInput24h
                         value={editDueDate}
-                        onChange={(e) => setEditDueDate(e.target.value)}
+                        onChange={setEditDueDate}
                         disabled={saving}
                       />
                     </div>

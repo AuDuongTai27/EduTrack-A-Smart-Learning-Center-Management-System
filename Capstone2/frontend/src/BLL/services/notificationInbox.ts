@@ -43,6 +43,17 @@ export function validateSnapshot(value: unknown): InboxSnapshot {
     throw new Error('Inbox state is inconsistent.');
   return s;
 }
-export const notificationTime = (date: string) => new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
-}).format(new Date(date));
+export const notificationTime = (date: string) => {
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(date);
+  const parsed = new Date(hasTz ? date : `${date}Z`);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    hourCycle: 'h23',
+  }).format(parsed);
+};

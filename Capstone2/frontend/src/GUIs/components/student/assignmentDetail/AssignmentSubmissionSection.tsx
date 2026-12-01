@@ -57,7 +57,7 @@ export function AssignmentSubmissionSection({
             <div>
               <div className="overdue-title">Assignment is closed</div>
               <div className="overdue-desc">
-                This assignment has been closed by the teacher and no longer accepts submissions.
+                This assignment has been closed and no longer accepts submissions.
               </div>
             </div>
           </div>

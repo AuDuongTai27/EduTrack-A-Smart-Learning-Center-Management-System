@@ -10,6 +10,7 @@ public sealed class ScheduleQuery
     public int? TaId { get; set; }
     public string? Room { get; set; }
     public string? Status { get; set; }
+    public string? Role { get; set; }
 }
 
 public sealed record SchedulePersonDto(int UserId, string Name);

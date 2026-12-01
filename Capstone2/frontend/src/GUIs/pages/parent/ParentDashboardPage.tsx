@@ -87,7 +87,6 @@ export function ParentDashboardPage() {
                 </div>
               </div>
               <div className="h3 fw-bold text-dark mb-0">{selectedChild.classesCount}</div>
-              <small className="text-muted">Learning overview</small>
             </div>
           </div>
 
@@ -103,15 +102,6 @@ export function ParentDashboardPage() {
                 </div>
               </div>
               <div className="h3 fw-bold text-success mb-0">{selectedChild.attendanceRate}%</div>
-              <small className="text-muted">
-                {selectedChild.attendanceRate >= 90
-                  ? 'Very diligent'
-                  : selectedChild.attendanceRate >= 75
-                  ? 'Good attendance'
-                  : selectedChild.attendanceRate > 0
-                  ? 'Needs improvement'
-                  : 'No attendance data yet'}
-              </small>
             </div>
           </div>
 
@@ -127,15 +117,6 @@ export function ParentDashboardPage() {
                 </div>
               </div>
               <div className="h3 fw-bold text-dark mb-0">{selectedChild.averageScore} <span className="fs-6 text-muted fw-normal">/ 10</span></div>
-              <small className="text-muted">
-                {selectedChild.averageScore >= 8
-                  ? 'Rank: Excellent'
-                  : selectedChild.averageScore >= 6.5
-                  ? 'Rank: Good'
-                  : selectedChild.averageScore > 0
-                  ? 'Rank: Average'
-                  : 'No graded assignments yet'}
-              </small>
             </div>
           </div>
 
@@ -155,15 +136,6 @@ export function ParentDashboardPage() {
                   ? `${selectedChild.unpaidAmount.toLocaleString('vi-VN')} ₫`
                   : '0 ₫'}
               </div>
-              <small className="text-muted">
-                {selectedChild.unpaidAmount > 0 ? (
-                  <Link to="/parent/tuition" className="text-primary fw-semibold">
-                    Pay now <i className="bi bi-arrow-right"></i>
-                  </Link>
-                ) : (
-                  'Fully paid'
-                )}
-              </small>
             </div>
           </div>
         </div>

@@ -52,11 +52,20 @@ export default function TeachingAssistantClassesPage() {
     // Lọc theo trạng thái
     if (statusFilter !== "all") {
       result = result.filter((c) => {
-        const isActive =
-          c.status?.toLowerCase() === "active" ||
-          c.status === "Đang học" ||
-          c.status === "open";
-        return statusFilter === "active" ? isActive : !isActive;
+        const normalized = (c.status || "").trim().toLowerCase();
+        if (statusFilter === "active") {
+          return normalized === "active" || c.status === "Đang học" || normalized === "open";
+        }
+        if (statusFilter === "upcoming") {
+          return normalized === "upcoming" || c.status === "Sắp khai giảng";
+        }
+        if (statusFilter === "inactive") {
+          return normalized === "inactive" || normalized === "suspended";
+        }
+        if (statusFilter === "completed") {
+          return normalized === "completed" || c.status === "Đã hoàn thành";
+        }
+        return normalized === statusFilter;
       });
     }
 

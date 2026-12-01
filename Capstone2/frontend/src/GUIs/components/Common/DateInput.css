@@ -1,0 +1,14 @@
+.et-date-input-group .et-date-segment,
+.et-date-input-group .et-date-segment:focus,
+.et-date-input-group .et-date-segment:focus-visible,
+.edu-modal .et-date-input-group .et-date-segment:focus,
+.edu-modal .et-date-input-group .et-date-segment:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.et-date-input-group .et-date-input-field:focus-within {
+  border-color: var(--et-primary, #078444);
+  box-shadow: 0 0 0 0.2rem rgb(7 132 68 / 15%);
+}

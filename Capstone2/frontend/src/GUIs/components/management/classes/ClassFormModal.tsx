@@ -1,4 +1,5 @@
 import { DataState } from '../../Common/DataState';
+import DateInput from '../../Common/DateInput';
 import ModalIcon from '../../Common/ModalIcon';
 import ModalSurface from '../../Common/ModalSurface';
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +8,8 @@ import managementDAL from "../../../../DAL/managementDAL";
 import MoneyInput from "../../Common/MoneyInput";
 import type { ClassFormValues } from "../../../../BLL/models/ClassManagement";
 import type { ClassDto } from "../../../../BLL/models/ClassDto";
-import { CREATE_CLASS_STATUSES, classError, classFormPayload, classToForm, emptyClassForm, suggestedClassEndDate, validateClassForm } from "../../../../BLL/services/classManagementService";
+import { classError, classFormPayload, classToForm, emptyClassForm, suggestedClassEndDate, validateClassForm } from "../../../../BLL/services/classManagementService";
+import { vietnamClock } from "../../../../BLL/services/scheduleViewService";
 import { useReadQuery } from '../../../hooks/useReadQuery';
 import subjectDAL from '../../../../DAL/subjectDAL';
 import { gradeApi } from '../../../../api/gradeApi';
@@ -24,7 +26,7 @@ const FIELD_PLACEHOLDERS: Partial<Record<keyof ClassFormValues, string>> = {
   room: "e.g., Room A101",
 };
 export default function ClassFormModal({classId, onClose, onSaved}: Props) {
-  const statusOptions = CREATE_CLASS_STATUSES;
+  const todayVietnam = vietnamClock().date;
   const subjects = useReadQuery(async () => {
     const result = await subjectDAL.getAllSubjects();
     if (!Array.isArray(result.data)) throw new Error('Invalid subject list.');
@@ -41,6 +43,7 @@ export default function ClassFormModal({classId, onClose, onSaved}: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [badDates, setBadDates] = useState<{ startDate?: boolean; endDate?: boolean }>({});
   const [retry, setRetry] = useState(0);
   const [allowUnclassified, setAllowUnclassified] = useState(false);
   const mounted = useRef(false);
@@ -59,11 +62,23 @@ export default function ClassFormModal({classId, onClose, onSaved}: Props) {
     return () => {active = false; mounted.current = false;};
   }, [classId, retry]);
 
-  const change = (key: keyof ClassFormValues, value: string) => {
+  const change = (key: keyof ClassFormValues, value: string, badDateInput = false) => {
     const suggestEnd = !classId && key === "startDate";
+    if (key === "startDate" || key === "endDate") {
+      setBadDates(previous => ({ ...previous, [key]: badDateInput, ...(suggestEnd ? { endDate: false } : {}) }));
+    }
     setForm(previous => previous ? {...previous, [key]: value,
       ...(suggestEnd ? {endDate: suggestedClassEndDate(value)} : {})} : previous);
-    setErrors(previous => {const next = {...previous}; delete next[key]; if (suggestEnd) delete next.endDate; return next;});
+    setErrors(previous => {
+      const next = {...previous};
+      if (badDateInput) {
+        next[key] = "Invalid calendar date. Please check the day, month, and leap year.";
+      } else {
+        delete next[key];
+      }
+      if (suggestEnd) delete next.endDate;
+      return next;
+    });
   };
   const input = (key: keyof ClassFormValues, label: string, type = "text", required = false, maxLength?: number) => (
     <div className={key === 'className' ? 'col-12' : 'col-md-6'}>
@@ -72,11 +87,18 @@ export default function ClassFormModal({classId, onClose, onSaved}: Props) {
         placeholder={FIELD_PLACEHOLDERS[key]}
         onValueChange={value => change(key, value)} maxFractionDigits={2} required={required}
         className={errors[key] ? "is-invalid" : ""} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />
+        : type === "date" ? <DateInput id={`class-${key}`} name={key} value={form?.[key] ?? ""}
+        onChange={(iso, isBad) => change(key, iso, Boolean(isBad))}
+        min={key === "endDate" ? form?.startDate || (!classId ? todayVietnam : "1000-01-01") : (!classId ? todayVietnam : "1000-01-01")}
+        max="9999-12-31" required={required}
+        className={errors[key] ? "is-invalid" : ""} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />
         : <input id={`class-${key}`} name={key} type={type} className={`form-control${errors[key] ? " is-invalid" : ""}`}
         placeholder={FIELD_PLACEHOLDERS[key]}
-        value={form?.[key] ?? ""} onChange={event => change(key, event.target.value)} required={required}
-        maxLength={maxLength} min={type === "number" ? "0" : type === "date" ? (key === "endDate" ? form?.startDate || "1000-01-01" : "1000-01-01") : undefined}
-        max={type === "number" ? "9999999999.99" : type === "date" ? "9999-12-31" : undefined}
+        value={form?.[key] ?? ""}
+        onChange={event => change(key, event.target.value)}
+        required={required}
+        maxLength={maxLength} min={type === "number" ? "0" : undefined}
+        max={type === "number" ? "9999999999.99" : undefined}
         step={type === "number" ? "0.01" : undefined} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />}
       {errors[key] && <div id={`error-${key}`} className="invalid-feedback d-block">{errors[key]}</div>}
     </div>
@@ -84,7 +106,12 @@ export default function ClassFormModal({classId, onClose, onSaved}: Props) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form || savingRef.current || subjects.loading || !subjects.data || grades.loading || !grades.data) return;
+    const formEl = event.currentTarget as HTMLFormElement;
+    const startBad = badDates.startDate || formEl.querySelector<HTMLInputElement>('#class-startDate')?.validity.badInput;
+    const endBad = badDates.endDate || formEl.querySelector<HTMLInputElement>('#class-endDate')?.validity.badInput;
     const validation = validateClassForm(form, subjects.data.filter(s => s.status === 'active' || s.subjectId === original?.subjectId), classId ? "edit" : "create", grades.data.filter(g => g.status === 'active' || g.gradeId === original?.gradeId), allowUnclassified);
+    if (startBad) validation.startDate = "Invalid calendar date. Please check the day, month, and leap year.";
+    if (endBad) validation.endDate = "Invalid calendar date. Please check the day, month, and leap year.";
     setErrors(validation); setError(null);
     if (Object.keys(validation).length) return;
     savingRef.current = true; setSaving(true);
@@ -155,13 +182,6 @@ export default function ClassFormModal({classId, onClose, onSaved}: Props) {
                 <div className="row g-3">
                   {input("startDate", "Start Date", "date", true)}
                   {input("endDate", "Expected End Date", "date")}
-                  {!classId && <div className="col-md-6">
-                    <label className="form-label fw-semibold" htmlFor="class-status">Class Status <span className="text-danger">*</span></label>
-                    <select id="class-status" name="status" className="form-select" value={form.status} onChange={event => change("status", event.target.value)}>
-                      {statusOptions.map(status => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
-                    </select>
-                    {errors.status && <div className="text-danger small">{errors.status}</div>}
-                  </div>}
                 </div>
               </fieldset>}
             </div>

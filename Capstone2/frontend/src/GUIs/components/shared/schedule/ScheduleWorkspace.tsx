@@ -1,16 +1,14 @@
 import { classifyDataError } from '../../Common/dataStateModel';
 import { DataState } from '../../Common/DataState';
-import ModalIcon from '../../Common/ModalIcon';
-import ModalSurface from '../../Common/ModalSurface';
-import {useEffect, useMemo, useState, type FormEvent, type ReactNode} from 'react';
-import type {ScheduleRole} from '../../../../BLL/models/ScheduleSession';
-import {addScheduleDays, buildSemesterWeeks, displayScheduleDate, mondayOf, vietnamClock} from '../../../../BLL/services/scheduleViewService';
-import {scheduleManagementDAL} from '../../../../DAL/scheduleManagementDAL';
-import {useScheduleReadModel} from './useScheduleReadModel';
-import {ScheduleCalendar} from './ScheduleCalendar';
-import {ScheduleList} from './ScheduleList';
-import {ScheduleSessionDetail} from './ScheduleSessionDetail';
-import {ScheduleManagement} from './ScheduleManagement';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { ScheduleRole } from '../../../../BLL/models/ScheduleSession';
+import { addScheduleDays, buildSemesterWeeks, displayScheduleDate, mondayOf, vietnamClock } from '../../../../BLL/services/scheduleViewService';
+import { useAutoDismiss } from '../../../hooks/useAutoDismiss';
+import { useScheduleReadModel } from './useScheduleReadModel';
+import { ScheduleCalendar } from './ScheduleCalendar';
+import { ScheduleList } from './ScheduleList';
+import { ScheduleSessionDetail } from './ScheduleSessionDetail';
+import { ManageSessionsModal } from './ManageSessionsModal';
 import ScheduleListToolbar from '../../teacher/Teacher/schedule/ScheduleListToolbar';
 import '../../../../assets/css/schedule-calendar.css';
 import './schedule.css';
@@ -19,6 +17,9 @@ export function ScheduleWorkspace({
   role = 'student',
   userId,
   lockedClassId,
+  className,
+  classStartDate,
+  classEndDate,
   defaultRoom,
   onSessionMutated,
   renderHeader,
@@ -27,6 +28,9 @@ export function ScheduleWorkspace({
   role?: ScheduleRole;
   userId?: number;
   lockedClassId?: number;
+  className?: string;
+  classStartDate?: string;
+  classEndDate?: string | null;
   defaultRoom?: string | null;
   onSessionMutated?: () => void;
   renderHeader?: (actions: ReactNode) => ReactNode;
@@ -34,53 +38,26 @@ export function ScheduleWorkspace({
 }) {
   const model = useScheduleReadModel(role, userId, lockedClassId);
   const refreshSchedule = model.retry;
-  useEffect(() => {const refresh = () => refreshSchedule(); window.addEventListener('edutrack:schedule-applied', refresh);
-    return () => window.removeEventListener('edutrack:schedule-applied', refresh);}, [refreshSchedule]);
+  useEffect(() => {
+    const refresh = () => refreshSchedule();
+    window.addEventListener('edutrack:schedule-applied', refresh);
+    return () => window.removeEventListener('edutrack:schedule-applied', refresh);
+  }, [refreshSchedule]);
   const [expanded, setExpanded] = useState(false);
-  const [managementModalOpen, setManagementModalOpen] = useState(false);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [newDate, setNewDate] = useState(() => vietnamClock().date);
-  const [newStart, setNewStart] = useState('18:00');
-  const [newEnd, setNewEnd] = useState('20:00');
-  const [newRoom, setNewRoom] = useState(defaultRoom || '');
-  const [addBusy, setAddBusy] = useState(false);
-  const [addError, setAddError] = useState('');
-  const [addNotice, setAddNotice] = useState('');
+  const [manageSessionsOpen, setManageSessionsOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const clearNotice = useCallback(() => setNotice(null), []);
+  useAutoDismiss(notice, clearNotice, 5000);
 
-  async function handleCreateDirectSession(e: FormEvent) {
-    e.preventDefault();
-    if (!lockedClassId || addBusy) return;
-    if (!newDate || !newStart || !newEnd || newStart >= newEnd) {
-      setAddError('Please select a date and ensure the start time is before the end time.');
-      return;
-    }
-    setAddBusy(true);
-    setAddError('');
-    setAddNotice('');
-    try {
-      const created = await scheduleManagementDAL.createSessionDirect({
-        classId: lockedClassId,
-        sessionDate: newDate,
-        startTime: newStart,
-        endTime: newEnd,
-        room: newRoom.trim() || null,
-      });
-      setAddNotice(`Added session #${created.sessionId} on ${displayScheduleDate(created.sessionDate)} (${created.startTime.slice(0, 5)}–${created.endTime.slice(0, 5)}).`);
-      model.navigate(mondayOf(created.sessionDate));
-      model.retry();
-      onSessionMutated?.();
-      setTimeout(() => {
-        setAddModalOpen(false);
-        setAddNotice('');
-      }, 1200);
-    } catch (err) {
-      setAddError(err instanceof Error ? err.message : 'Cannot create new session.');
-    } finally {
-      setAddBusy(false);
-    }
-  }
   const todayDate = vietnamClock(model.now).date;
   const currentMonday = mondayOf(todayDate);
+  const lockedClassSummary = useMemo(
+    () => (lockedClassId ? model.classes.find((c) => c.classId === lockedClassId) : undefined),
+    [lockedClassId, model.classes],
+  );
+  const effectiveStartDate = classStartDate || lockedClassSummary?.startDate || todayDate;
+  const effectiveEndDate = classEndDate !== undefined ? classEndDate : (lockedClassSummary?.endDate ?? null);
+  const effectiveClassName = className || lockedClassSummary?.className;
 
   const weeks = useMemo(() => {
     if (!model.classesLoaded || model.classes.length === 0) {
@@ -182,133 +159,38 @@ export function ScheduleWorkspace({
   return <>
     {renderHeader?.(null)}
     <section className="et-schedule schedule-official" aria-label="Official session schedule">
-      {['center-manager','admin-staff'].includes(role) && <div className="d-flex flex-wrap gap-2 mb-3">
-        {lockedClassId && (
+      {['center-manager', 'admin-staff'].includes(role) && lockedClassId && (
+        <div className="d-flex flex-wrap gap-2 mb-3">
           <button
             type="button"
             className="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm"
-            onClick={() => {
-              setAddModalOpen(true);
-              setAddError('');
-              setAddNotice('');
-            }}
+            onClick={() => setManageSessionsOpen(true)}
           >
             <i className="bi bi-calendar-plus" />
-            Add Session / Makeup Session
+            Manage Sessions
           </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
-          onClick={() => setManagementModalOpen(true)}
-        >
-          <i className="bi bi-gear-wide-connected" />
-          Manage Recurring Schedule &amp; Generate Monthly Schedule
-        </button>
-      </div>}
-
-      {/* MODAL 1: ADD DIRECT SESSION / MAKEUP SESSION */}
-      {addModalOpen && ['center-manager','admin-staff'].includes(role) && lockedClassId && (
-        <div className="modal fade show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <ModalSurface className="modal-content border-0 shadow-lg">
-              <div className="modal-header bg-light border-bottom">
-                <h5 className="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-                  <ModalIcon name="schedule" />
-                  Add New Session / Makeup Session
-                </h5>
-                <button type="button" className="btn-close" onClick={() => setAddModalOpen(false)} />
-              </div>
-              <form onSubmit={handleCreateDirectSession}>
-                <div className="modal-body p-4">
-                  <p className="small text-muted mb-3">
-                    The created session will appear immediately on the Class schedule and automatically update in the Attendance session list for Teachers &amp; Teaching Assistants.
-                  </p>
-                  {addError && <div className="alert alert-danger py-2 small" role="alert">{addError}</div>}
-                  {addNotice && <div className="alert alert-success py-2 small" role="status">{addNotice}</div>}
-                  <div className="row g-3">
-                    <div className="col-12">
-                      <label className="form-label small fw-semibold mb-1">Session date (any date)</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        required
-                        value={newDate}
-                        onChange={(e) => setNewDate(e.target.value)}
-                        disabled={addBusy}
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold mb-1">Start time</label>
-                      <input
-                        type="time"
-                        className="form-control"
-                        required
-                        value={newStart}
-                        onChange={(e) => setNewStart(e.target.value)}
-                        disabled={addBusy}
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold mb-1">End time</label>
-                      <input
-                        type="time"
-                        className="form-control"
-                        required
-                        value={newEnd}
-                        onChange={(e) => setNewEnd(e.target.value)}
-                        disabled={addBusy}
-                      />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small fw-semibold mb-1">Room (optional)</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        maxLength={50}
-                        placeholder="e.g. Room 201"
-                        value={newRoom}
-                        onChange={(e) => setNewRoom(e.target.value)}
-                        disabled={addBusy}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer bg-light d-flex justify-content-between">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => setAddModalOpen(false)}
-                    disabled={addBusy}
-                  >
-                    Close
-                  </button>
-                  <button type="submit" className="btn btn-primary btn-sm px-4" disabled={addBusy}>
-                    {addBusy ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status" />
-                        Creating…
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-check-lg me-1" />
-                        Create Session
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </ModalSurface>
-          </div>
         </div>
       )}
 
-      {/* MODAL 2: RECURRING SCHEDULE MANAGEMENT & MONTHLY GENERATION */}
-      {managementModalOpen && ['center-manager','admin-staff'].includes(role) && (
-        <ScheduleManagement
-          initialClassId={lockedClassId}
-          onClose={() => setManagementModalOpen(false)}
-          onCreated={() => {
+      {notice && (
+        <div className="alert alert-success alert-dismissible mb-3" role="status">
+          {notice}
+          <button type="button" className="btn-close" aria-label="Close notification" onClick={clearNotice} />
+        </div>
+      )}
+
+      {manageSessionsOpen && ['center-manager', 'admin-staff'].includes(role) && lockedClassId && (
+        <ManageSessionsModal
+          classId={lockedClassId}
+          className={effectiveClassName}
+          startDate={effectiveStartDate}
+          endDate={effectiveEndDate}
+          defaultRoom={defaultRoom}
+          onClose={() => setManageSessionsOpen(false)}
+          onCreated={(message, navigateDate) => {
+            setManageSessionsOpen(false);
+            setNotice(message);
+            if (navigateDate) model.navigate(mondayOf(navigateDate));
             model.retry();
             onSessionMutated?.();
           }}

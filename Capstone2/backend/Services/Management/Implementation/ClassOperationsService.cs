@@ -38,6 +38,13 @@ public sealed class ClassOperationsService(EduTrackDbContext db)
         {
             if (today < item.StartDate.Date || item.EndDate?.Date < today)
                 throw new ClassRuleException("activation_dates", "Activation requires the current date to be within the stored class dates. Dates will not be changed automatically.");
+            if (item.Status == "upcoming")
+            {
+                if (!await db.TeacherClasses.AnyAsync(tc => tc.ClassId == id && tc.Status == "active"))
+                    throw new ClassRuleException("activation_teacher", "Activation requires at least one active teacher assigned to this class.");
+                if (!await db.ClassSchedules.AnyAsync(cs => cs.ClassId == id))
+                    throw new ClassRuleException("activation_schedule", "Activation requires at least one weekly schedule configured for this class.");
+            }
             if (!await db.Subjects.AnyAsync(s => s.SubjectId == item.SubjectId && s.Status == "active") || item.GradeId == null
                 || !await db.Grades.AnyAsync(g => g.GradeId == item.GradeId && g.Status == "active"))
                 throw new ClassRuleException("activation_references", "Activation requires an active subject and grade. Historical references will not be replaced automatically.");

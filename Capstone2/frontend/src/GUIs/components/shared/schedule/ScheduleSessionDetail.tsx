@@ -1,5 +1,7 @@
 import { DataState } from '../../Common/DataState';
+import DateInput from '../../Common/DateInput';
 import ModalIcon from '../../Common/ModalIcon';
+import TimeInput24h from '../../Common/TimeInput24h';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ScheduleRole, ScheduleSession } from '../../../../BLL/models/ScheduleSession';
 import { displayScheduleDate } from '../../../../BLL/services/scheduleViewService';
@@ -111,13 +113,11 @@ export function ScheduleSessionDetail({
                 <div className="row g-2">
                   <div className="col-12 col-sm-6">
                     <label className="form-label small fw-semibold mb-1">New session date (any)</label>
-                    <input
-                      type="date"
-                      className="form-control form-control-sm"
+                    <DateInput
                       required
                       disabled={busy}
                       value={sessionDate}
-                      onChange={e => setSessionDate(e.target.value)}
+                      onChange={iso => setSessionDate(iso)}
                     />
                   </div>
                   <div className="col-12 col-sm-6">
@@ -134,24 +134,18 @@ export function ScheduleSessionDetail({
                   </div>
                   <div className="col-6">
                     <label className="form-label small fw-semibold mb-1">Start time</label>
-                    <input
-                      type="time"
-                      className="form-control form-control-sm"
-                      required
+                    <TimeInput24h
                       disabled={busy}
                       value={startTime}
-                      onChange={e => setStartTime(e.target.value)}
+                      onChange={setStartTime}
                     />
                   </div>
                   <div className="col-6">
                     <label className="form-label small fw-semibold mb-1">End time</label>
-                    <input
-                      type="time"
-                      className="form-control form-control-sm"
-                      required
+                    <TimeInput24h
                       disabled={busy}
                       value={endTime}
-                      onChange={e => setEndTime(e.target.value)}
+                      onChange={setEndTime}
                     />
                   </div>
                   <div className="col-12">

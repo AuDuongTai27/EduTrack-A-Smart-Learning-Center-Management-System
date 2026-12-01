@@ -1,4 +1,6 @@
 import { DataState } from '../../../Common/DataState';
+import ModalIcon from '../../../Common/ModalIcon';
+import ModalSurface from '../../../Common/ModalSurface';
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { AssignmentDto } from "../../../../../BLL/models/AssignmentDto";
@@ -51,6 +53,8 @@ export default function AssignmentsSection({
   const [filterType, setFilterType] = useState<CourseworkFilterType>("all");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const materials: MaterialItem[] = [];
 
@@ -96,19 +100,19 @@ export default function AssignmentsSection({
     });
   }, [unifiedStream, filterType, searchTerm]);
 
-  const handleDelete = async (asgId: number, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete assignment "${title}"? This action cannot be undone.`)) {
-      return;
-    }
-
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
     try {
-      setDeletingId(asgId);
-      await teachingDAL.deleteAssignment(asgId);
+      setDeletingId(deleteTarget.id);
+      setDeleteError(null);
+      await teachingDAL.deleteAssignment(deleteTarget.id);
+      const deletedId = deleteTarget.id;
+      setDeleteTarget(null);
       if (onAssignmentDeleted) {
-        onAssignmentDeleted(asgId);
+        onAssignmentDeleted(deletedId);
       }
     } catch (err: any) {
-      alert(err?.message || "Error deleting assignment.");
+      setDeleteError(err?.message || "Failed to delete assignment.");
     } finally {
       setDeletingId(null);
     }
@@ -332,7 +336,10 @@ export default function AssignmentsSection({
                           className="btn btn-sm btn-outline-danger rounded-2 px-2 shadow-xs"
                           style={{ fontSize: "12.5px" }}
                           disabled={deletingId === asg.assignmentId}
-                          onClick={() => handleDelete(asg.assignmentId, asg.title)}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget({ id: asg.assignmentId, title: asg.title });
+                          }}
                           title="Delete assignment"
                         >
                           <i className="bi bi-trash" />
@@ -431,7 +438,68 @@ export default function AssignmentsSection({
         </div>
       </details>
 
-
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
+          <div className="modal-dialog modal-dialog-centered modal-sm">
+            <ModalSurface className="modal-content">
+              <div className="modal-header border-bottom-0 pb-0">
+                <h5 className="modal-title fw-bold text-danger">
+                  <ModalIcon name="warning" /> Delete Assignment
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingId === deleteTarget.id}
+                />
+              </div>
+              <div className="modal-body p-4 text-center">
+                <i className="bi bi-trash3 text-danger fs-1 d-block mb-3" />
+                <p className="text-dark fw-medium mb-1">
+                  Are you sure you want to delete assignment <strong>"{deleteTarget.title}"</strong>?
+                </p>
+                <p className="text-muted small mb-0">
+                  This action cannot be undone. All student submissions and grades tied to this assignment will also be permanently removed.
+                </p>
+                {deleteError && (
+                  <div className="alert alert-danger py-2 small mt-3">
+                    {deleteError}
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer border-top-0 pt-0 justify-content-center pb-4">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm px-4"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingId === deleteTarget.id}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm px-4 d-inline-flex align-items-center gap-1"
+                  onClick={handleDeleteConfirm}
+                  disabled={deletingId === deleteTarget.id}
+                >
+                  {deletingId === deleteTarget.id ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm" role="status" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-trash" />
+                      <span>Yes, Delete</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </ModalSurface>
+          </div>
+        </div>
+      )}
     </>
   );
 }

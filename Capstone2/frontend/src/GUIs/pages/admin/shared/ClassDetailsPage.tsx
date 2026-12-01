@@ -1,7 +1,8 @@
 import ClassEnrollmentActions from "../../../components/management/classes/ClassEnrollmentActions";
 import { enrollmentStatus } from '../../../../BLL/services/studentCenterEnrollmentService';
 import InitialsAvatar from '../../../components/Common/InitialsAvatar';
-import { useState, type ReactNode, type KeyboardEvent } from 'react';
+import { useCallback, useState, type ReactNode, type KeyboardEvent } from 'react';
+import { useAutoDismiss } from '../../../hooks/useAutoDismiss';
 import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../../../components/Common/PageHeader';
 import DotStatusBadge from '../../../components/Common/DotStatusBadge';
@@ -20,7 +21,7 @@ import ClassLifecycle from '../../../components/management/classes/ClassLifecycl
 import EnrollStudentsModal from '../../../components/management/classes/EnrollStudentsModal';
 import '../../../../assets/css/management-class-detail.css';
 
-const tabs = ['Overview', 'People', 'Students', 'Schedule'] as const;
+const tabs = ['Overview', 'Teaching Staff', 'Students', 'Schedule'] as const;
 type Tab = typeof tabs[number];
 const active = (row: { status: string }) => ['active', 'studying'].includes(row.status?.trim().toLowerCase());
 const time = (value: string) => value?.slice(0, 5) || '—';
@@ -49,6 +50,8 @@ function ClassDetailWorkspace({ id, role }: { id?: string; role: ManagementRole 
   const [editing, setEditing] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const clearNotice = useCallback(() => setNotice(null), []);
+  useAutoDismiss(notice, clearNotice);
   const item = sections.overview.data;
   const scheduleCapabilities = useReadQuery(() => scheduleManagementDAL.capabilities(), String(classId), !!item);
   const header = <PageHeader title="Class Details" breadcrumbItems={[
@@ -62,15 +65,28 @@ function ClassDetailWorkspace({ id, role }: { id?: string; role: ManagementRole 
   const assistants = sections.assistants.data?.filter(active) ?? [];
   const students = sections.students.data?.filter(active) ?? [];
   const sortedSessions = [...(sections.sessions.data ?? [])].sort((a, b) => a.sessionDate.localeCompare(b.sessionDate) || a.startTime.localeCompare(b.startTime));
-  const upcoming = sortedSessions.filter(session => session.sessionDate.slice(0, 10) >= vietnamClock().date && !['cancelled', 'canceled', 'completed'].includes(session.status.toLowerCase()));
+  const todayVietnam = vietnamClock().date;
+  const startDay = item.startDate?.slice(0, 10) ?? '';
+  const endDay = item.endDate?.slice(0, 10) ?? '';
+  const activationBlockers: string[] = [];
+  if (item.status === 'upcoming') {
+    if (sections.teachers.loading || sections.teachers.data === null || sections.schedules.loading || sections.schedules.data === null) {
+      activationBlockers.push('Checking teacher and schedule setup…');
+    } else {
+      if (teachers.length === 0) activationBlockers.push('Assign at least 1 active teacher');
+      if (sections.schedules.data.length === 0) activationBlockers.push('Add at least 1 weekly schedule');
+    }
+    if (startDay && todayVietnam < startDay) activationBlockers.push(`Starts on ${classDate(item.startDate)}`);
+    if (endDay && endDay < todayVietnam) activationBlockers.push('End date has passed');
+  }
+  const upcoming = sortedSessions.filter(session => session.sessionDate.slice(0, 10) >= todayVietnam && !['cancelled', 'canceled', 'completed'].includes(session.status.toLowerCase()));
   const previewSessions = upcoming.length ? upcoming.slice(0, 3) : sortedSessions.slice(-3).reverse();
   const visibleStudents = (sections.students.data ?? []).filter(student => `${student.studentName} ${student.studentCode}`.toLowerCase().includes(search.trim().toLowerCase()));
   const enroll = <button type="button" className="btn btn-primary" disabled={!['active', 'upcoming'].includes(item.status)} onClick={() => setEnrolling(true)}><ModalIcon name="student" />Enroll Students</button>;
   const eligibleForSchedule = !scheduleCapabilities.error && scheduleCapabilities.data?.classes.some(option => option.classId === item.classId);
   const scheduleAction = () => eligibleForSchedule && (scheduleCapabilities.data?.canCreateSessions || scheduleCapabilities.data?.canManageTemplates)
-    ? <Link className="btn btn-outline-primary" to={`/${role}/schedule?classId=${item.classId}`}><ModalIcon name="schedule" />Manage Schedule</Link> : null;
+    ? <Link className="btn btn-outline-primary" to={`/${role}/schedule?classId=${item.classId}`} state={{ from: 'class-details' }}><ModalIcon name="schedule" />Manage Schedule</Link> : null;
   const view = (name: Tab, label = 'View all') => <button type="button" className="cd-text-action" onClick={() => setTab(name)}>{label}<span aria-hidden="true"> ↗</span></button>;
-  const count = <T,>(query: ClassQuery<T[]>, rows = query.data) => query.error ? '—' : query.loading || rows === null ? '…' : rows.length;
   function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const target = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : null;
     if (target === null) return;
@@ -81,7 +97,7 @@ function ClassDetailWorkspace({ id, role }: { id?: string; role: ManagementRole 
       <div className="cd-hero-top"><div className="cd-hero-identity"><span className="cd-hero-icon"><ModalIcon name="class" /></span><div>
         <h1 id="class-name">{item.className}</h1>
         <div className="cd-chips"><span className="cd-code">#CLS{item.classId}</span><span>{classGradeLabel(item)}</span><span>{item.subjectName || `Subject #${item.subjectId}`}</span><DotStatusBadge status={item.status} /></div>
-      </div></div><div className="cd-hero-actions"><ClassLifecycle item={item} onReload={refresh} onSaved={() => { setNotice("Class status updated successfully."); refresh(); }} /><button type="button" className="btn btn-primary cd-edit" onClick={() => setEditing(true)}><ModalIcon name="edit" />Edit Class</button></div></div>
+      </div></div><div className="cd-hero-actions"><ClassLifecycle item={item} activationBlockers={activationBlockers} onReload={refresh} onSaved={() => { setNotice("Class status updated successfully."); refresh(); }} /><button type="button" className="btn btn-primary cd-edit" onClick={() => setEditing(true)}><ModalIcon name="edit" />Edit Class</button></div></div>
       <div className="cd-hero-meta">
         <div><ModalIcon name="class" /><span>Room<strong>{item.room || 'Not assigned'}</strong></span></div>
         <div><ModalIcon name="schedule" /><span>Start date<strong>{classDate(item.startDate)}</strong></span></div>
@@ -95,27 +111,55 @@ function ClassDetailWorkspace({ id, role }: { id?: string; role: ManagementRole 
     </button>)}</div>
     <div id="class-tab-content" role="tabpanel" aria-labelledby={`class-tab-${tab}`} tabIndex={0} className="cd-tab-content">
       {tab === 'Overview' && <>
-        <div className="cd-stats" aria-label="Class statistics">{[
-          { label: 'Active students', value: count(sections.students, students), detail: '', icon: 'student', target: 'Students' },
-          { label: 'Active teachers', value: count(sections.teachers, teachers), detail: '', icon: 'user', target: 'People' },
-          { label: 'Active assistants', value: count(sections.assistants, assistants), detail: '', icon: 'parent', target: 'People' },
-          { label: 'Weekly slots', value: count(sections.schedules), detail: available(sections.sessions) ? `${sections.sessions.data!.length} created sessions` : sections.sessions.error ? 'Session count unavailable' : 'Loading sessions…', icon: 'schedule', target: 'Schedule' },
-        ].map(stat => <button type="button" className="cd-stat" key={stat.label} onClick={() => setTab(stat.target as Tab)}><div><span>{stat.label}</span><strong>{stat.value}</strong>{stat.detail && <small>{stat.detail}</small>}</div><span className="cd-stat-icon"><ModalIcon name={stat.icon as ModalIconName} /></span></button>)}</div>
         <div className="cd-overview-grid">
-          <Panel title="Teaching team" action={view('People', 'Manage people')}>
-            <ReadContent query={sections.teachers} title="Teachers unavailable" retry={() => retryRelation('teachers')} empty={<Empty icon="user" title="No teachers assigned yet." action={view('People', 'Assign a teacher')} />}>{() => teachers.length ? <ul className="cd-preview-list">{teachers.slice(0, 2).map(teacher => <li key={teacher.teacherClassId}><InitialsAvatar name={teacher.teacherName} className="cd-avatar" /><div><strong>{teacher.teacherName || `Teacher #${teacher.teacherId}`}</strong><small>Teacher{teacher.teacherCode && ` · ${teacher.teacherCode}`}</small></div></li>)}</ul> : <Empty icon="user" title="No active teachers assigned." action={view('People', 'Manage teachers')} />}</ReadContent>
-            <div className="cd-team-divider" />
-            <ReadContent query={sections.assistants} title="Teaching assistants unavailable" retry={() => retryRelation('assistants')} empty={<Empty icon="parent" title="No teaching assistants assigned yet." action={view('People', 'Assign an assistant')} />}>{() => assistants.length ? <ul className="cd-preview-list">{assistants.slice(0, 2).map(assistant => <li key={assistant.taClassId}><InitialsAvatar name={assistant.taName} className="cd-avatar" /><div><strong>{assistant.taName || `Assistant #${assistant.taId}`}</strong><small>Teaching Assistant{assistant.taCode && ` · ${assistant.taCode}`}</small></div></li>)}</ul> : <Empty icon="parent" title="No active teaching assistants assigned." action={view('People', 'Manage assistants')} />}</ReadContent>
+          <Panel title="Teaching Staff" action={view('Teaching Staff', 'Manage Teaching Staff')}>
+            {sections.teachers.error || sections.assistants.error ? (
+              <DataState
+                size="compact"
+                error
+                title="Teaching staff unavailable"
+                message={sections.teachers.error || sections.assistants.error || 'Unable to load teaching staff.'}
+                onRetry={() => {
+                  if (sections.teachers.error) void retryRelation('teachers');
+                  if (sections.assistants.error) void retryRelation('assistants');
+                }}
+              />
+            ) : sections.teachers.loading || sections.teachers.data === null || sections.assistants.loading || sections.assistants.data === null ? (
+              <p className="cd-loading" role="status"><span className="spinner-border spinner-border-sm" /> Loading information…</p>
+            ) : teachers.length === 0 && assistants.length === 0 ? (
+              <Empty icon="user" title="No teacher and assistant assigned yet." />
+            ) : (
+              <ul className="cd-preview-list">
+                {teachers.slice(0, 2).map(teacher => (
+                  <li key={`t-${teacher.teacherClassId}`}>
+                    <InitialsAvatar name={teacher.teacherName} className="cd-avatar" />
+                    <div>
+                      <strong>{teacher.teacherName || `Teacher #${teacher.teacherId}`}</strong>
+                      <small>Teacher{teacher.teacherCode && ` · ${teacher.teacherCode}`}</small>
+                    </div>
+                  </li>
+                ))}
+                {assistants.slice(0, 2).map(assistant => (
+                  <li key={`a-${assistant.taClassId}`}>
+                    <InitialsAvatar name={assistant.taName} className="cd-avatar" />
+                    <div>
+                      <strong>{assistant.taName || `Assistant #${assistant.taId}`}</strong>
+                      <small>Teaching Assistant{assistant.taCode && ` · ${assistant.taCode}`}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
-          <Panel title="Student roster" action={view('Students')}>
-            <ReadContent query={sections.students} title="Students unavailable" retry={() => retryRelation('students')} empty={<Empty icon="student" title="No students enrolled yet." />}>{() => students.length ? <ul className="cd-preview-list">{students.slice(0, 4).map(student => <li key={student.scId}><InitialsAvatar name={student.studentName} className="cd-avatar" /><div><strong>{student.studentName || `Student #${student.studentId}`}</strong><small>{student.studentCode || 'Code not provided'}</small></div><span className="cd-student-dot" aria-label="Active enrollment" /></li>)}</ul> : <Empty icon="student" title="No active enrollments." action={view('Students', 'View enrollment history')} />}</ReadContent>
+          <Panel title="Enrolled Students" action={view('Students')}>
+            <ReadContent query={sections.students} title="Students unavailable" retry={() => retryRelation('students')} empty={<Empty icon="student" title="No students enrolled yet." />}>{() => students.length ? <><ul className="cd-preview-list">{students.slice(0, 4).map(student => <li key={student.scId}><InitialsAvatar name={student.studentName} className="cd-avatar" /><div><strong>{student.studentName || `Student #${student.studentId}`}</strong><small>{student.studentCode || 'Code not provided'}</small></div><span className="cd-student-dot" aria-label="Active enrollment" /></li>)}</ul>{students.length > 4 && <p className="text-muted small mb-0 mt-2">+{students.length - 4} more {students.length - 4 === 1 ? 'student' : 'students'}</p>}</> : <Empty icon="student" title="No active enrollments." action={view('Students', 'View enrollment history')} />}</ReadContent>
           </Panel>
           <Panel className="cd-sessions-preview" title={upcoming.length ? 'Upcoming sessions' : 'Class sessions'} action={view('Schedule', 'View schedule')}>
             <ReadContent query={sections.sessions} title="Sessions unavailable" retry={() => retryRelation('sessions')} empty={<Empty icon="schedule" title="No sessions have been created yet." description="Plan the next learning session for your class." action={scheduleAction()} />}>{() => <div className="cd-session-previews">{previewSessions.map(session => <div className="cd-session-preview" key={session.sessionId}><span className="cd-date-tile"><ModalIcon name="schedule" /></span><div><strong>{classDate(session.sessionDate)}</strong><span>{time(session.startTime)} – {time(session.endTime)} · {session.room || 'Room not assigned'}</span></div><DotStatusBadge status={session.status} /></div>)}</div>}</ReadContent>
           </Panel>
         </div>
       </>}
-      {tab === 'People' && <ClassStaffAssignments key={item.classId} item={item} teachers={sections.teachers} assistants={sections.assistants} onRetry={retryRelation} onSaved={message => { setNotice(message); void retryRelation('teachers'); void retryRelation('assistants'); }} />}
+      {tab === 'Teaching Staff' && <ClassStaffAssignments key={item.classId} item={item} teachers={sections.teachers} assistants={sections.assistants} onRetry={retryRelation} onSaved={message => { setNotice(message); void retryRelation('teachers'); void retryRelation('assistants'); }} />}
       {tab === 'Students' && <Panel title="Enrolled Students" action={enroll}>
         <ReadContent query={sections.students} title="Students unavailable" retry={() => retryRelation('students')} empty={<Empty icon="student" title="No students enrolled yet." description="Enroll eligible existing students directly in this class." />}>{() => <>
           <div className="cd-roster-toolbar"><label className="cd-search"><span><ModalIcon name="search" /></span><input type="search" aria-label="Search enrolled students" placeholder="Search students..." value={search} onChange={event => setSearch(event.target.value)} /></label>{search.trim() && <span role="status">{visibleStudents.length} matching {visibleStudents.length === 1 ? 'record' : 'records'}</span>}</div>

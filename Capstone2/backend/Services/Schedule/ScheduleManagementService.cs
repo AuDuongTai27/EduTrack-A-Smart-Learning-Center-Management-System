@@ -137,7 +137,7 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
     {
         var day = Weekday(x.DayOfWeek);
         if (day != Weekday(y.DayOfWeek)) return false;
-        var start = new[] {a.StartDate.Date, b.StartDate.Date, x.EffectiveFrom.ToDateTime(TimeOnly.MinValue), y.EffectiveFrom.ToDateTime(TimeOnly.MinValue)}.Max();
+        var start = new[] { a.StartDate.Date, b.StartDate.Date, x.EffectiveFrom.ToDateTime(TimeOnly.MinValue), y.EffectiveFrom.ToDateTime(TimeOnly.MinValue) }.Max();
         var end = new[] {a.EndDate?.Date ?? DateTime.MaxValue.Date, b.EndDate?.Date ?? DateTime.MaxValue.Date,
             x.EffectiveTo?.AddDays(-1).ToDateTime(TimeOnly.MinValue) ?? DateTime.MaxValue.Date,
             y.EffectiveTo?.AddDays(-1).ToDateTime(TimeOnly.MinValue) ?? DateTime.MaxValue.Date}.Min();
@@ -191,17 +191,36 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
         ClassScheduleVersion? candidate = null;
         if (input.Operation != "retire")
         {
-            candidate = new() {ScheduleId = root?.ScheduleId ?? 0, EffectiveFrom = from, DayOfWeek = Weekday(input.DayOfWeek).ToString(),
-                StartTime = Time(input.StartTime), EndTime = Time(input.EndTime), Room = string.IsNullOrWhiteSpace(input.Room) ? null : input.Room.Trim()};
+            candidate = new()
+            {
+                ScheduleId = root?.ScheduleId ?? 0,
+                EffectiveFrom = from,
+                DayOfWeek = Weekday(input.DayOfWeek).ToString(),
+                StartTime = Time(input.StartTime),
+                EndTime = Time(input.EndTime),
+                Room = string.IsNullOrWhiteSpace(input.Room) ? null : input.Room.Trim()
+            };
             if (!ValidSlot(candidate.StartTime, candidate.EndTime) || candidate.Room?.Length > 50) throw new ArgumentException("Giờ bắt đầu phải trước kết thúc; phòng tối đa 50 ký tự.");
             ValidateAllocation(c, root?.ScheduleId, candidate, state);
         }
         var affected = state.Sessions.Where(s => root != null && s.ScheduleId == root.ScheduleId && s.OccurrenceWeekStart >= from)
             .Select(s => new ScheduleAffectedSession(s.SessionId, s.ScheduleVersionId, s.PlannedOccurrenceDate?.ToString("yyyy-MM-dd"), s.OccurrenceWeekStart!.Value.ToString("yyyy-MM-dd"),
                 FormatDate(s.SessionDate), FormatTime(s.StartTime), FormatTime(s.EndTime), s.Room, s.Status, s.Attendances.Count > 0)).ToList();
-        var token = Hash(new {actor.Id, input.ClassId, input.ScheduleId, input.Operation, from, Timeline = root == null ? null : Version(root),
-            Candidate = candidate == null ? null : new {candidate.DayOfWeek, candidate.StartTime, candidate.EndTime, candidate.Room},
-            c.StartDate, c.EndDate, c.Status, Staff = Staff(c).Order().ToArray(), affected});
+        var token = Hash(new
+        {
+            actor.Id,
+            input.ClassId,
+            input.ScheduleId,
+            input.Operation,
+            from,
+            Timeline = root == null ? null : Version(root),
+            Candidate = candidate == null ? null : new { candidate.DayOfWeek, candidate.StartTime, candidate.EndTime, candidate.Room },
+            c.StartDate,
+            c.EndDate,
+            c.Status,
+            Staff = Staff(c).Order().ToArray(),
+            affected
+        });
         return (new(token, input.Operation, from.ToString("yyyy-MM-dd"), affected,
             $"Giữ nguyên {affected.Count} phiên đã tạo, kể cả buổi đã dời/hủy hoặc có Attendance. Đổi template không áp lại các phiên này."), candidate);
     }
@@ -227,7 +246,7 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
             {
                 // Legacy columns are an immutable initial snapshot until the remaining
                 // legacy seeder/consumers are retired. All schedule reads use Versions.
-                root = new() {ClassId = input.ClassId, DayOfWeek = candidate!.DayOfWeek, StartTime = candidate.StartTime, EndTime = candidate.EndTime, Room = candidate.Room};
+                root = new() { ClassId = input.ClassId, DayOfWeek = candidate!.DayOfWeek, StartTime = candidate.StartTime, EndTime = candidate.EndTime, Room = candidate.Room };
                 db.ClassSchedules.Add(root); await db.SaveChangesAsync(ct);
             }
             else
@@ -237,10 +256,10 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
                 if (!old.EffectiveTo.HasValue)
                     (await db.ClassScheduleVersions.SingleAsync(v => v.ScheduleVersionId == old.ScheduleVersionId, ct)).EffectiveTo = DateOnly.FromDateTime(Date(input.EffectiveFrom));
             }
-            if (candidate != null) {candidate.ScheduleId = root.ScheduleId; db.ClassScheduleVersions.Add(candidate);}
+            if (candidate != null) { candidate.ScheduleId = root.ScheduleId; db.ClassScheduleVersions.Add(candidate); }
             await db.SaveChangesAsync(ct);
             var after = await Load(ct);
-            return preview with {Template = Map(after.Templates.Single(s => s.ScheduleId == root.ScheduleId), after)};
+            return preview with { Template = Map(after.Templates.Single(s => s.ScheduleId == root.ScheduleId), after) };
         }, ct);
     }
     public async Task<ScheduleGenerationPreview> Preview(int userId, ScheduleGenerationInput input, CancellationToken ct)
@@ -288,7 +307,7 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
         var roots = state.Templates.Where(s => s.ClassId == c.ClassId && (input.Mode == "month" || s.ScheduleId == input.ScheduleId)).ToList();
         if (roots.Count == 0 || roots.Count > 50) throw new ArgumentException("Class chưa được cấp ca lịch phù hợp hoặc vượt 50 ca.");
         DateOnly from, until;
-        if (input.Mode == "single") {from = DateOnly.FromDateTime(Date(input.SessionDate)); until = from.AddDays(1);}
+        if (input.Mode == "single") { from = DateOnly.FromDateTime(Date(input.SessionDate)); until = from.AddDays(1); }
         else
         {
             if (input.Year is null or < 2000 or > 2100 || input.Month is null or < 1 or > 12) throw new ArgumentException("Tháng/năm không hợp lệ (2000–2100).");
@@ -304,14 +323,14 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
                 var v = At(root, week);
                 var existing = owned.SingleOrDefault(s => s.OccurrenceWeekStart == week);
                 var date = v == null ? (DateOnly?)null : PlannedDate(v, week);
-                if (input.Mode == "single" && existing != null) {rows.Add(Key(root.ScheduleId, week), Existing(root, existing, v)); continue;}
+                if (input.Mode == "single" && existing != null) { rows.Add(Key(root.ScheduleId, week), Existing(root, existing, v)); continue; }
                 if (input.Mode == "single" && (v == null || date != from)) throw new ArgumentException("Ngày planned phải đúng thứ/version đang hiệu lực; ca có thể đã retire.");
                 if (!date.HasValue || date < from || date >= until) continue;
-                if (existing != null) {rows.Add(Key(root.ScheduleId, week), Existing(root, existing, v)); continue;}
+                if (existing != null) { rows.Add(Key(root.ScheduleId, week), Existing(root, existing, v)); continue; }
                 if (!ValidSlot(v!.StartTime, v.EndTime)) throw new ArgumentException("Version có giờ không hợp lệ; cần kiểm tra lịch.");
                 var outcome = "eligible"; var reason = "Hợp lệ, sẵn sàng tạo occurrence chính thức.";
-                if (!InClass(c, date.Value.ToDateTime(TimeOnly.MinValue))) {outcome = "outside_class"; reason = "Ngoài thời gian hoạt động của Class.";}
-                else if (SessionConflict(state, c, v, date.Value) is { } conflict) {outcome = "conflict"; reason = conflict;}
+                if (!InClass(c, date.Value.ToDateTime(TimeOnly.MinValue))) { outcome = "outside_class"; reason = "Ngoài thời gian hoạt động của Class."; }
+                else if (SessionConflict(state, c, v, date.Value) is { } conflict) { outcome = "conflict"; reason = conflict; }
                 rows.Add(Key(root.ScheduleId, week), new(Key(root.ScheduleId, week), root.ScheduleId, c.ClassId, date.Value.ToString("yyyy-MM-dd"),
                     FormatTime(v.StartTime), FormatTime(v.EndTime), v.Room, outcome, reason, null, date.Value.ToString("yyyy-MM-dd"), week.ToString("yyyy-MM-dd"),
                     v.ScheduleVersionId, date.Value.ToString("yyyy-MM-dd"), "scheduled"));
@@ -322,14 +341,28 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
                 rows.TryAdd(Key(root.ScheduleId, s.OccurrenceWeekStart!.Value), Existing(root, s, At(root, s.OccurrenceWeekStart.Value)));
         }
         var result = rows.Values.OrderBy(r => r.OccurrenceWeekStart).ThenBy(r => r.StartTime).ThenBy(r => r.ScheduleId).ToList();
-        var token = Hash(new {actor.Id, c.ClassId, c.Status, c.StartDate, c.EndDate, Staff = Staff(c).Order().ToArray(),
-            input.Mode, input.ScheduleId, input.SessionDate, input.Year, input.Month, Timelines = roots.Select(Version).ToArray(), Keys = result.Select(r => r.Key).Order().ToArray()});
+        var token = Hash(new
+        {
+            actor.Id,
+            c.ClassId,
+            c.Status,
+            c.StartDate,
+            c.EndDate,
+            Staff = Staff(c).Order().ToArray(),
+            input.Mode,
+            input.ScheduleId,
+            input.SessionDate,
+            input.Year,
+            input.Month,
+            Timelines = roots.Select(Version).ToArray(),
+            Keys = result.Select(r => r.Key).Order().ToArray()
+        });
         return new(token, result);
     }
     public async Task<ScheduleGenerationPreview> Confirm(int userId, ScheduleGenerationInput input, CancellationToken ct)
     {
         await RequireActor(userId, false, ct);
-        if (string.IsNullOrWhiteSpace(input.PreviewToken) || input.SelectedKeys is not {Count: > 0 and <= 1550} || input.SelectedKeys.Distinct().Count() != input.SelectedKeys.Count)
+        if (string.IsNullOrWhiteSpace(input.PreviewToken) || input.SelectedKeys is not { Count: > 0 and <= 1550 } || input.SelectedKeys.Distinct().Count() != input.SelectedKeys.Count)
             throw new ArgumentException("Hãy Preview và chọn occurrence hợp lệ trước khi xác nhận.");
         async Task<ScheduleGenerationPreview> Write(bool insert)
         {
@@ -343,17 +376,30 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
             foreach (var row in selected.Where(r => insert && r.Outcome == "eligible"))
             {
                 var source = state.Templates.Single(s => s.ScheduleId == row.ScheduleId).Versions.Single(v => v.ScheduleVersionId == row.ScheduleVersionId);
-                var session = new ClassSession {ClassId = row.ClassId, ScheduleId = row.ScheduleId, ScheduleVersionId = row.ScheduleVersionId,
-                    PlannedOccurrenceDate = DateOnly.FromDateTime(Date(row.PlannedOccurrenceDate)), SessionDate = Date(row.SessionDate),
-                    StartTime = source.StartTime, EndTime = source.EndTime, Room = source.Room, Status = "scheduled"};
+                var session = new ClassSession
+                {
+                    ClassId = row.ClassId,
+                    ScheduleId = row.ScheduleId,
+                    ScheduleVersionId = row.ScheduleVersionId,
+                    PlannedOccurrenceDate = DateOnly.FromDateTime(Date(row.PlannedOccurrenceDate)),
+                    SessionDate = Date(row.SessionDate),
+                    StartTime = source.StartTime,
+                    EndTime = source.EndTime,
+                    Room = source.Room,
+                    Status = "scheduled"
+                };
                 db.ClassSessions.Add(session); added.Add(row.Key, session);
             }
             await db.SaveChangesAsync(ct);
-            return preview with {Created = added.Count, Rows = preview.Rows.Select(r => added.TryGetValue(r.Key, out var session)
-                ? r with {Outcome = "created", Reason = "Đã tạo occurrence chính thức.", SessionId = session.SessionId} : r).ToList()};
+            return preview with
+            {
+                Created = added.Count,
+                Rows = preview.Rows.Select(r => added.TryGetValue(r.Key, out var session)
+                ? r with { Outcome = "created", Reason = "Đã tạo occurrence chính thức.", SessionId = session.SessionId } : r).ToList()
+            };
         }
-        try {return await ScheduleWriteTransaction.Run(db, () => Write(true), ct);}
-        catch (DbUpdateException ex) when (ex.InnerException is MySqlException {Number: 1062} sql && sql.Message.Contains("UQ_schedule_occurrence_week", StringComparison.Ordinal))
+        try { return await ScheduleWriteTransaction.Run(db, () => Write(true), ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: 1062 } sql && sql.Message.Contains("UQ_schedule_occurrence_week", StringComparison.Ordinal))
         {
             // The failed transaction is disposed/rolled back before re-reading, and no
             // failed Added entities can leak into the new transaction's SaveChanges.
@@ -468,6 +514,13 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
         {
             var state = await Load(ct);
             var c = RequireClass(state, actor, input.ClassId);
+            if (!InClass(c, targetDate))
+            {
+                var rangeText = c.EndDate.HasValue
+                    ? $"{FormatDate(c.StartDate)} to {FormatDate(c.EndDate.Value)}"
+                    : $"from {FormatDate(c.StartDate)} onwards";
+                throw new ArgumentException($"Session date must be within the class duration ({rangeText}).");
+            }
             var room = string.IsNullOrWhiteSpace(input.Room) ? c.Room : input.Room.Trim();
 
             foreach (var other in state.Sessions.Where(s => s.Status != "cancelled" && s.SessionDate.Date == targetDate.Date))
@@ -476,10 +529,6 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
                 if (reason != null && Overlap(start, end, other.StartTime, other.EndTime))
                     throw new ScheduleAccessException(409, $"{reason} (Trùng với phiên #{other.SessionId} ngày {FormatDate(other.SessionDate)} {FormatTime(other.StartTime)}–{FormatTime(other.EndTime)}).");
             }
-
-            var trackedClass = await db.Classes.SingleAsync(x => x.ClassId == c.ClassId, ct);
-            if (targetDate.Date < trackedClass.StartDate.Date) trackedClass.StartDate = targetDate.Date;
-            if (trackedClass.EndDate.HasValue && targetDate.Date > trackedClass.EndDate.Value.Date) trackedClass.EndDate = targetDate.Date;
 
             var targetDay = DateOnly.FromDateTime(targetDate);
             var targetWeek = Monday(targetDay);
@@ -553,6 +602,207 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
                 ct);
 
             return (await new ScheduleReadService(db).GetSession(userId, session.SessionId, ct))!;
+        }, ct);
+    }
+
+    public async Task<RecurringScheduleCreateResult> CreateRecurringSchedule(int userId, RecurringScheduleCreateInput input, CancellationToken ct)
+    {
+        var actor = await Manager(userId, ct);
+        var day = Weekday(input.DayOfWeek);
+        var start = Time(input.StartTime);
+        var end = Time(input.EndTime);
+        var room = string.IsNullOrWhiteSpace(input.Room) ? null : input.Room.Trim();
+        if (!ValidSlot(start, end) || room?.Length > 50)
+            throw new ArgumentException("Start time must be before end time, and room must be at most 50 characters.");
+
+        if (input.WeekMondays is not { Count: > 0 and <= 200 })
+            throw new ArgumentException("Please select at least one study week.");
+
+        var weekMondays = input.WeekMondays
+            .Select(w => DateOnly.FromDateTime(Date(w)))
+            .Distinct()
+            .OrderBy(w => w)
+            .ToList();
+
+        if (weekMondays.Any(w => Monday(w) != w))
+            throw new ArgumentException("Each selected week must start on a Monday (yyyy-MM-dd).");
+
+        return await ScheduleWriteTransaction.Run(db, async () =>
+        {
+            var state = await Load(ct);
+            var c = RequireClass(state, actor, input.ClassId);
+
+            var classStart = DateOnly.FromDateTime(c.StartDate.Date);
+            var startMonday = Monday(classStart);
+            DateOnly? classEnd = c.EndDate.HasValue ? DateOnly.FromDateTime(c.EndDate.Value.Date) : null;
+
+            if (classEnd.HasValue)
+            {
+                var lastMonday = Monday(classEnd.Value);
+                if (weekMondays.Any(w => w < startMonday || w > lastMonday))
+                    throw new ArgumentException("Selected weeks must fall within the class start and end dates.");
+            }
+            else
+            {
+                var todayMonday = Monday(Today(clock));
+                var currentWeekIdx = todayMonday <= startMonday ? 0 : (todayMonday.DayNumber - startMonday.DayNumber) / 7;
+                var allowedFirst = startMonday.AddDays(currentWeekIdx * 7);
+                var allowedLast = allowedFirst.AddDays(3 * 7);
+                if (weekMondays.Any(w => w < allowedFirst || w > allowedLast))
+                    throw new ArgumentException("Without a class end date, sessions can only be scheduled within the current 4-week rolling window.");
+            }
+
+            var dayOffset = ((int)day + 6) % 7;
+            var candidates = weekMondays
+                .Select(w => (WeekMonday: w, SessionDate: w.AddDays(dayOffset)))
+                .Where(x => x.SessionDate >= classStart && (!classEnd.HasValue || x.SessionDate <= classEnd.Value))
+                .ToList();
+
+            if (candidates.Count == 0)
+                throw new ArgumentException("No valid session dates fall within the class duration for the selected weekday and weeks.");
+
+            var validItems = new List<(DateOnly WeekMonday, DateOnly SessionDate)>();
+            var conflicts = new List<RecurringScheduleConflictDto>();
+
+            foreach (var candidate in candidates)
+            {
+                string? conflictReason = null;
+                foreach (var other in state.Sessions.Where(s => s.Status != "cancelled" && DateOnly.FromDateTime(s.SessionDate) == candidate.SessionDate))
+                {
+                    if (!ValidSlot(other.StartTime, other.EndTime) || !Overlap(start, end, other.StartTime, other.EndTime))
+                        continue;
+
+                    var otherClass = state.Classes.Single(x => x.ClassId == other.ClassId);
+                    var timeLabel = $"{FormatTime(other.StartTime)[..5]}–{FormatTime(other.EndTime)[..5]}";
+                    if (otherClass.ClassId == c.ClassId)
+                    {
+                        conflictReason = $"Class already has a session ({timeLabel}).";
+                        break;
+                    }
+                    if (Staff(c).Overlaps(Staff(otherClass)))
+                    {
+                        conflictReason = $"Assigned teacher/TA has an overlapping session in \"{otherClass.ClassName}\" ({timeLabel}).";
+                        break;
+                    }
+                    if (SameRoom(room, other.Room))
+                    {
+                        conflictReason = $"Room \"{room}\" is already booked by \"{otherClass.ClassName}\" ({timeLabel}).";
+                        break;
+                    }
+                }
+
+                if (conflictReason != null)
+                {
+                    conflicts.Add(new RecurringScheduleConflictDto(
+                        candidate.SessionDate.ToString("yyyy-MM-dd"),
+                        candidate.WeekMonday.ToString("yyyy-MM-dd"),
+                        FormatTime(start)[..5],
+                        FormatTime(end)[..5],
+                        conflictReason));
+                }
+                else
+                {
+                    validItems.Add(candidate);
+                }
+            }
+
+            if (conflicts.Count > 0 && !input.SkipConflicts)
+            {
+                return new RecurringScheduleCreateResult(true, 0, 0, validItems.Count, conflicts);
+            }
+
+            if (validItems.Count == 0)
+            {
+                throw new ArgumentException("All selected weeks have schedule conflicts; no valid sessions can be created.");
+            }
+
+            var minMonday = validItems.Min(x => x.WeekMonday);
+            var effectiveFrom = minMonday < startMonday ? minMonday : startMonday;
+            var validWeeksSet = validItems.Select(x => x.WeekMonday).ToHashSet();
+
+            var reusableTemplate = state.Templates
+                .Where(t => t.ClassId == c.ClassId && t.Versions.Count == 1)
+                .Select(t => new { Template = t, Version = t.Versions.First() })
+                .FirstOrDefault(x =>
+                    !x.Version.EffectiveTo.HasValue &&
+                    Weekday(x.Version.DayOfWeek) == day &&
+                    x.Version.StartTime == start &&
+                    x.Version.EndTime == end &&
+                    string.Equals(x.Version.Room ?? string.Empty, room ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                    !state.Sessions.Any(s =>
+                        s.ScheduleId == x.Template.ScheduleId &&
+                        s.OccurrenceWeekStart.HasValue &&
+                        validWeeksSet.Contains(s.OccurrenceWeekStart.Value)));
+
+            int scheduleId;
+            int scheduleVersionId;
+            if (reusableTemplate != null)
+            {
+                scheduleId = reusableTemplate.Template.ScheduleId;
+                scheduleVersionId = reusableTemplate.Version.ScheduleVersionId;
+                if (effectiveFrom < reusableTemplate.Version.EffectiveFrom)
+                {
+                    var trackedVer = await db.ClassScheduleVersions.SingleAsync(v => v.ScheduleVersionId == scheduleVersionId, ct);
+                    trackedVer.EffectiveFrom = effectiveFrom;
+                }
+            }
+            else
+            {
+                var root = new ClassSchedule
+                {
+                    ClassId = c.ClassId,
+                    DayOfWeek = day.ToString(),
+                    StartTime = start,
+                    EndTime = end,
+                    Room = room
+                };
+                db.ClassSchedules.Add(root);
+                await db.SaveChangesAsync(ct);
+
+                var ver = new ClassScheduleVersion
+                {
+                    ScheduleId = root.ScheduleId,
+                    EffectiveFrom = effectiveFrom,
+                    EffectiveTo = null,
+                    DayOfWeek = day.ToString(),
+                    StartTime = start,
+                    EndTime = end,
+                    Room = room
+                };
+                db.ClassScheduleVersions.Add(ver);
+                await db.SaveChangesAsync(ct);
+
+                scheduleId = root.ScheduleId;
+                scheduleVersionId = ver.ScheduleVersionId;
+            }
+
+            foreach (var item in validItems)
+            {
+                db.ClassSessions.Add(new ClassSession
+                {
+                    ClassId = c.ClassId,
+                    ScheduleId = scheduleId,
+                    ScheduleVersionId = scheduleVersionId,
+                    PlannedOccurrenceDate = item.SessionDate,
+                    SessionDate = item.SessionDate.ToDateTime(TimeOnly.MinValue),
+                    StartTime = start,
+                    EndTime = end,
+                    Room = room,
+                    Status = "scheduled"
+                });
+            }
+
+            await db.SaveChangesAsync(ct);
+
+            var roomNote = string.IsNullOrWhiteSpace(room) ? "" : $", phòng {room}";
+            await NotifyScheduleChangeAsync(
+                userId,
+                c.ClassId,
+                $"Lịch học cố định mới lớp {c.ClassName}",
+                $"Lớp {c.ClassName} vừa được tạo {validItems.Count} buổi học cố định vào {day} ({FormatTime(start)[..5]} – {FormatTime(end)[..5]}){roomNote}.",
+                ct);
+
+            return new RecurringScheduleCreateResult(false, validItems.Count, conflicts.Count, validItems.Count, conflicts);
         }, ct);
     }
 

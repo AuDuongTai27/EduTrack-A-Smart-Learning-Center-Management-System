@@ -42,7 +42,7 @@ namespace EduTrack.API.Services.Implementation
                 Content = x.Content,
                 Type = x.Type,
                 IsRead = x.IsRead,
-                CreatedAt = x.CreatedAt,
+                CreatedAt = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
                 SenderId = x.SenderId,
                 SenderName = x.Sender?.FullName,
                 TargetScope = x.TargetScope,

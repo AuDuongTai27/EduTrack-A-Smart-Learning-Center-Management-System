@@ -2,11 +2,12 @@ import type { ClassDto } from "../models/ClassDto";
 import type { SubjectDto } from "../models/SubjectDto";
 import type { ClassFormValues } from "../models/ClassManagement";
 import type { GradeDto } from "../models/GradeDto";
+import { vietnamClock } from "./scheduleViewService";
 
 export const CLASS_STATUSES = ["active", "upcoming", "completed", "inactive"];
-export const CREATE_CLASS_STATUSES = ["active", "upcoming"];
+export const CREATE_CLASS_STATUSES = ["upcoming"];
 export function emptyClassForm(): ClassFormValues {
-  return {className: "", gradeId: "", subjectId: "", room: "", tuitionFee: "", startDate: "", endDate: "", status: "active"};
+  return {className: "", gradeId: "", subjectId: "", room: "", tuitionFee: "", startDate: "", endDate: "", status: "upcoming"};
 }
 export function classToForm(item: ClassDto): ClassFormValues {
   return {className: item.className, gradeId: item.gradeId == null ? "" : String(item.gradeId), subjectId: String(item.subjectId), room: item.room ?? "",
@@ -42,12 +43,14 @@ export function validateClassForm(form: ClassFormValues, subjects: SubjectDto[],
   if (!form.tuitionFee.trim() || !/^\d+(?:\.\d{1,2})?$/.test(form.tuitionFee.trim()) || !Number.isFinite(fee) || fee < 0 || fee > 9_999_999_999.99)
     errors.tuitionFee = "Tuition fee must be non-negative, up to 9,999,999,999.99 VND and 2 decimal places.";
   if (!validDate(form.startDate)) errors.startDate = "Please select a valid start date.";
+  else if (mode === "create" && form.startDate < vietnamClock().date)
+    errors.startDate = "Start date cannot be in the past.";
   if (form.endDate && !validDate(form.endDate)) errors.endDate = "Invalid end date.";
   else if (form.endDate && validDate(form.startDate) && form.endDate < form.startDate)
     errors.endDate = "End date cannot be before start date.";
   if (!form.status.trim() || form.status.length > 20) errors.status = "Please select a valid status.";
   else if (mode === "create" && !CREATE_CLASS_STATUSES.includes(form.status.trim().toLowerCase()))
-    errors.status = "New class status can only be Active or Upcoming.";
+    errors.status = "New class status defaults to Upcoming.";
   return errors;
 }
 export function classFormPayload(form: ClassFormValues) {

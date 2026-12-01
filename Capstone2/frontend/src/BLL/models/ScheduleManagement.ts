@@ -53,3 +53,29 @@ export interface ScheduleGenerationRow {
   plannedOccurrenceDate: string; occurrenceWeekStart: string; scheduleVersionId: number; proposedPlannedDate: string | null; status: string;
 }
 export interface ScheduleGenerationPreview {previewToken: string; rows: ScheduleGenerationRow[]; created: number}
+
+export interface RecurringScheduleCreateInput {
+  classId: number;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  room?: string | null;
+  weekMondays: string[];
+  skipConflicts?: boolean;
+}
+
+export interface RecurringScheduleConflict {
+  sessionDate: string;
+  weekMonday: string;
+  startTime: string;
+  endTime: string;
+  reason: string;
+}
+
+export interface RecurringScheduleCreateResult {
+  requiresConfirmation: boolean;
+  createdCount: number;
+  skippedCount: number;
+  validCount: number;
+  conflicts: RecurringScheduleConflict[];
+}

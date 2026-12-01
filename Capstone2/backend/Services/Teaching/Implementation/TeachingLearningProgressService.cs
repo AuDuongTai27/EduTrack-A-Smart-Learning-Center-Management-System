@@ -75,7 +75,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .ToListAsync();
 
             int totalSessions = sessions.Count;
-            int completedSessions = sessions.Count(s => s.SessionDate <= DateTime.UtcNow || s.Status == "completed");
+            var vietnamNow = TeachingTimeHelper.VietnamNow();
+            int completedSessions = sessions.Count(s => s.SessionDate <= vietnamNow || s.Status == "completed");
 
             // 4. Lấy bài tập mới nhất của lớp
             var latestAssignment = await _context.Assignments
@@ -248,8 +249,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     AssignmentId = assign.AssignmentId,
                     Title = assign.Title,
                     WeekTitle = $"Tuần {aIdx}. {assign.Title}",
-                    DueDate = assign.DueDate.ToString("dd/MM/yyyy HH:mm"),
-                    SubmittedAt = sub?.SubmittedAt?.ToString("dd/MM/yyyy HH:mm"),
+                    DueDate = TeachingTimeHelper.FormatVietnamDateTime(assign.DueDate),
+                    SubmittedAt = sub?.SubmittedAt.HasValue == true ? TeachingTimeHelper.FormatVietnamDateTime(sub.SubmittedAt.Value) : null,
                     Status = sub != null ? (string.Equals(sub.Status, "graded", StringComparison.OrdinalIgnoreCase) ? "graded" : "submitted") : "pending",
                     Score = sub?.Score ?? sub?.AiScore,
                     MaxScore = assign.MaxScore,
@@ -313,7 +314,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     RatingLabel = ratingLabel,
                     Content = content,
                     Suggestions = suggestions,
-                    CreatedAt = n.CreatedAt.ToString("dd/MM/yyyy")
+                    CreatedAt = TeachingTimeHelper.FormatVietnamDate(n.CreatedAt)
                 });
             }
 
@@ -431,7 +432,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 RatingLabel = string.IsNullOrWhiteSpace(request.RatingLabel) ? "Good / Satisfactory" : request.RatingLabel,
                 Content = rawContent,
                 Suggestions = request.Suggestions,
-                CreatedAt = entity.CreatedAt.ToString("dd/MM/yyyy")
+                CreatedAt = TeachingTimeHelper.FormatVietnamDate(entity.CreatedAt)
             };
         }
 

@@ -16,9 +16,9 @@ export function useScheduleReadModel(role: ScheduleRole, userIdOverride?: number
   const [sort, setSort] = useState(role === 'teacher' ? 'className:asc' : 'dayOfWeek:asc');
   const [requestedPage, setPage] = useState(1);
   const [selection, setSelection] = useState<{id: number; monday: string; actor: typeof selectedUserKey} | null>(null);
-  const scope = String(userIdOverride ?? selectedUser?.userId ?? 'none');
-  const week = useReadQuery(() => scheduleSessionDAL.getWeek(monday, addScheduleDays(monday, 7), undefined, userIdOverride), scope + '/' + monday);
-  const catalogue = useReadQuery(() => scheduleSessionDAL.getClasses(undefined, userIdOverride), scope);
+  const scope = `${role}/${String(userIdOverride ?? selectedUser?.userId ?? 'none')}`;
+  const week = useReadQuery(() => scheduleSessionDAL.getWeek(monday, addScheduleDays(monday, 7), undefined, userIdOverride, role), scope + '/' + monday);
+  const catalogue = useReadQuery(() => scheduleSessionDAL.getClasses(undefined, userIdOverride, role), scope);
   const refresh = () => Promise.all([week.reload(), catalogue.reload()]);
   const toExclusive = addScheduleDays(monday, 7);
   const pageSize = 10;

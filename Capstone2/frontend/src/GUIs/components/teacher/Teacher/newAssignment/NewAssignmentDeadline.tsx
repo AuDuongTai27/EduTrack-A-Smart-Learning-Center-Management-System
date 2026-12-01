@@ -1,4 +1,5 @@
 import React from "react";
+import DateTimeInput24h from "../../../Common/DateTimeInput24h";
 
 interface NewAssignmentDeadlineProps {
   value: string;
@@ -14,23 +15,22 @@ export default function NewAssignmentDeadline({
   disabled = false,
 }: NewAssignmentDeadlineProps) {
   return (
-    <div className="col-md-4">
+    <div className="col-md-5">
       <label
         htmlFor="assignmentDeadline"
         className="form-label fw-semibold text-dark"
       >
         Deadline <span className="text-danger">*</span>
       </label>
-      <input
-        type="datetime-local"
-        className={`form-control ${error ? "is-invalid" : ""}`}
+      <DateTimeInput24h
         id="assignmentDeadline"
+        className={error ? "is-invalid" : ""}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         disabled={disabled}
         required
       />
-      {error && <div className="invalid-feedback">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
     </div>
   );
 }

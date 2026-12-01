@@ -1,5 +1,5 @@
 import {selectedUrl} from '../BLL/services/userSelection.ts';
-import type {DirectSessionCreateInput, DirectSessionUpdateInput, ScheduleCapabilities, ScheduleGenerationInput, ScheduleGenerationPreview, ScheduleTemplate, ScheduleTemplateInput, ScheduleTemplatePreview, ScheduleVersion} from '../BLL/models/ScheduleManagement';
+import type {DirectSessionCreateInput, DirectSessionUpdateInput, RecurringScheduleCreateInput, RecurringScheduleCreateResult, ScheduleCapabilities, ScheduleGenerationInput, ScheduleGenerationPreview, ScheduleTemplate, ScheduleTemplateInput, ScheduleTemplatePreview, ScheduleVersion} from '../BLL/models/ScheduleManagement';
 import type {ScheduleSession} from '../BLL/models/ScheduleSession';
 import {dateOnly, mondayOf} from '../BLL/services/scheduleViewService';
 import { getAuthHeaders } from './authApi';
@@ -100,6 +100,9 @@ export function createScheduleManagementApi(baseUrl: string, selectedUserId?: nu
     },
     async createSessionDirect(input: DirectSessionCreateInput): Promise<ScheduleSession> {
       return await request('/sessions/direct', 'POST', input) as ScheduleSession;
+    },
+    async createRecurringSchedule(input: RecurringScheduleCreateInput): Promise<RecurringScheduleCreateResult> {
+      return await request('/recurring', 'POST', input) as RecurringScheduleCreateResult;
     },
     async updateSessionDirect(sessionId: number, input: DirectSessionUpdateInput): Promise<ScheduleSession> {
       return await request(`/sessions/${sessionId}`, 'PUT', input) as ScheduleSession;

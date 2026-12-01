@@ -74,3 +74,28 @@ public sealed record ScheduleGenerationRow(string Key, int ScheduleId, int Class
     string StartTime, string EndTime, string? Room, string Outcome, string Reason, int? SessionId,
     string PlannedOccurrenceDate, string OccurrenceWeekStart, int ScheduleVersionId, string? ProposedPlannedDate, string Status);
 public sealed record ScheduleGenerationPreview(string PreviewToken, List<ScheduleGenerationRow> Rows, int Created = 0);
+
+public sealed class RecurringScheduleCreateInput
+{
+    [Range(1, int.MaxValue)] public int ClassId { get; set; }
+    [Required, StringLength(20)] public string DayOfWeek { get; set; } = "";
+    [Required] public string StartTime { get; set; } = "";
+    [Required] public string EndTime { get; set; } = "";
+    [StringLength(50)] public string? Room { get; set; }
+    [Required] public List<string> WeekMondays { get; set; } = [];
+    public bool SkipConflicts { get; set; }
+}
+
+public sealed record RecurringScheduleConflictDto(
+    string SessionDate,
+    string WeekMonday,
+    string StartTime,
+    string EndTime,
+    string Reason);
+
+public sealed record RecurringScheduleCreateResult(
+    bool RequiresConfirmation,
+    int CreatedCount,
+    int SkippedCount,
+    int ValidCount,
+    List<RecurringScheduleConflictDto> Conflicts);

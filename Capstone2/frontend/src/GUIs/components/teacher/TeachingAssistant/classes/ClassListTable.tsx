@@ -28,10 +28,15 @@ export function ClassListTable({
           {classes.length > 0 ? (
             classes.map((cls) => {
               const item = cls as any;
+              const normalizedStatus = (cls.status || "").trim().toLowerCase();
               const isActive =
-                cls.status?.toLowerCase() === "active" ||
+                normalizedStatus === "active" ||
                 cls.status === "Đang học" ||
-                cls.status === "open";
+                normalizedStatus === "open";
+              const isUpcoming =
+                normalizedStatus === "upcoming" || cls.status === "Sắp khai giảng";
+              const isInactive =
+                normalizedStatus === "inactive" || normalizedStatus === "suspended";
               const isTeacherRoleInClass = item.myRoleInClass === "teacher";
               const partnerDisplayName = isTeacherRoleInClass
                 ? item.taName || item.partnerName || "Unassigned"
@@ -63,13 +68,19 @@ export function ClassListTable({
                     )}
                   </td>
                   <td>
-                    <span
-                      className={`badge-status ${
-                        isActive ? "badge-status-active" : "badge-status-inactive"
-                      }`}
-                    >
-                      {isActive ? "Assisting" : "Completed"}
-                    </span>
+                    {isUpcoming ? (
+                      <span className="badge-status bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                        Upcoming
+                      </span>
+                    ) : (
+                      <span
+                        className={`badge-status ${
+                          isActive ? "badge-status-active" : "badge-status-inactive"
+                        }`}
+                      >
+                        {isActive ? "Assisting" : isInactive ? "Inactive" : "Completed"}
+                      </span>
+                    )}
                   </td>
                   <td className="text-end">
                     <Link

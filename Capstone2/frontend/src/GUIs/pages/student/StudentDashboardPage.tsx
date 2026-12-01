@@ -18,6 +18,8 @@ export function StudentDashboardPage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(null);
   const [enrolledClassesCount, setEnrolledClassesCount] = useState<number>(0);
   const [pendingAssignmentsCount, setPendingAssignmentsCount] = useState<number>(0);
+  const [attendanceRate, setAttendanceRate] = useState<number>(0);
+  const [averageScore, setAverageScore] = useState<number | null>(null);
   const [classes, setClasses] = useState<EnrolledClassItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -36,6 +38,8 @@ export function StudentDashboardPage() {
           setAvatarUrl(dashboardData.avatarUrl);
           setEnrolledClassesCount(dashboardData.enrolledClassesCount);
           setPendingAssignmentsCount(dashboardData.pendingAssignmentsCount);
+          setAttendanceRate(dashboardData.attendanceRate);
+          setAverageScore(dashboardData.averageScore);
           setClasses(dashboardData.classes);
         }
       } catch (err) {
@@ -85,6 +89,8 @@ export function StudentDashboardPage() {
         <DashboardStatsGrid
           enrolledClassesCount={enrolledClassesCount}
           pendingAssignmentsCount={pendingAssignmentsCount}
+          attendanceRate={attendanceRate}
+          averageScore={averageScore}
         />
 
         {/* 4 & 5. Section Header & Classes Grid */}

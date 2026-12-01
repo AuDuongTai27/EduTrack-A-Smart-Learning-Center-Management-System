@@ -111,7 +111,7 @@ export function StudentAssignmentDetailPage() {
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (msg.toLowerCase().includes('closed') || msg.includes('đã bị đóng')) {
-        setActionError('This assignment was just closed by your teacher and no longer accepts submissions.');
+        setActionError('This assignment has been closed and no longer accepts submissions.');
         setAsg((prev) => (prev ? { ...prev, isClosed: true } : prev));
         setStatus((prev) => (prev === 'submitted' ? 'submitted' : 'closed'));
       } else {
@@ -149,7 +149,7 @@ export function StudentAssignmentDetailPage() {
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (msg.toLowerCase().includes('closed') || msg.includes('đã bị đóng')) {
-        setActionError('This assignment was just closed by your teacher and your submission can no longer be deleted.');
+        setActionError('This assignment has been closed and can no longer be deleted.');
         setAsg((prev) => (prev ? { ...prev, isClosed: true } : prev));
         setShowDeleteModal(false);
       } else {
