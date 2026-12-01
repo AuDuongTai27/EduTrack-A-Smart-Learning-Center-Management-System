@@ -15,7 +15,6 @@ export const CENTER_SETTINGS_UPDATED_EVENT = "edutrack:center-settings-updated";
 
 type CenterSettingsValue = {
   centerName: string;
-  academicYear: string;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -33,22 +32,25 @@ function settingValue(settings: CenterSettingDto[], key: string): string {
  */
 export function CenterSettingsProvider({ children }: { children: ReactNode }) {
   const mounted = useRef(false);
+  const readVersion = useRef(0);
   const [settings, setSettings] = useState<CenterSettingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    // Initial reads, retries and post-save refreshes may overlap; only the newest owns the state.
+    const version = ++readVersion.current;
     setLoading(true);
     try {
       const result = await centerSettingDAL.getAllSettings();
-      if (!mounted.current) return;
+      if (!mounted.current || version !== readVersion.current) return;
       setSettings(result.data);
       setError(null);
     } catch (err) {
-      if (!mounted.current) return;
+      if (!mounted.current || version !== readVersion.current) return;
       setError(err instanceof Error ? err.message : "Cannot load center settings.");
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && version === readVersion.current) setLoading(false);
     }
   }, []);
 
@@ -59,6 +61,7 @@ export function CenterSettingsProvider({ children }: { children: ReactNode }) {
     window.addEventListener(CENTER_SETTINGS_UPDATED_EVENT, onSaved);
     return () => {
       mounted.current = false;
+      readVersion.current++;
       window.removeEventListener(CENTER_SETTINGS_UPDATED_EVENT, onSaved);
     };
   }, [refresh]);
@@ -66,7 +69,6 @@ export function CenterSettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CenterSettingsValue>(
     () => ({
       centerName: settingValue(settings, "center_name"),
-      academicYear: settingValue(settings, "academic_year"),
       loading,
       error,
       refresh,

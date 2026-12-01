@@ -13,6 +13,9 @@ export interface CenterSettingDetailFetchResult {
 }
 
 export const centerSettingDAL = {
+  async getManagementSettings(): Promise<CenterSettingsFetchResult> {
+    return {data: await centerSettingApi.getManagement(), isLiveApi: true};
+  },
   async getAllSettings(): Promise<CenterSettingsFetchResult> {
     const data = await centerSettingApi.getAll();
     return { data, isLiveApi: true };

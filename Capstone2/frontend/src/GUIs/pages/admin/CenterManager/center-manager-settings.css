@@ -1,0 +1,21 @@
+.et-settings { display: grid; width: 100%; min-width: 0; gap: 1rem; }
+.et-settings-card { min-width: 0; border-radius: 16px; overflow: hidden; }
+.et-settings-card .card-body { padding: 1.25rem; }
+.et-settings-card h2 { display: flex; align-items: center; gap: .75rem; margin: 0 0 1rem; font-size: 1.25rem; font-weight: 700; color: var(--et-text, #203b31); }
+.et-settings-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: #eaf8f1; color: #078444; font-size: 1.125rem; }
+.et-settings-card .form-label { font-size: .9375rem; font-weight: 600; }
+.et-settings-card .form-control, .et-settings-card .form-select { font-size: .9375rem; }
+.et-settings-fields > * { min-width: 0; }
+.et-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 0; }
+.et-setting-row:first-child { padding-top: 0; }
+.et-setting-row:last-child { padding-bottom: 0; }
+.et-setting-row + .et-setting-row { border-top: 1px solid #e6eee9; }
+.et-setting-copy { min-width: 0; }
+.et-setting-copy p { font-size: .875rem; line-height: 1.5; }
+.et-setting-control { flex: 0 0 132px; }
+.et-setting-control .invalid-feedback { overflow-wrap: anywhere; }
+.et-settings-policy { display: inline-flex; padding: .375rem .75rem; border-radius: 8px; background: #eaf8f1; color: #05643c; font-size: .875rem; font-weight: 600; }
+.et-settings-footer { display: flex; justify-content: flex-end; padding: .875rem 1.25rem; border-top: 1px solid #e6eee9; }
+.et-settings-success { color: var(--et-primary, #05643c); }
+.et-settings-card :is(input,select,button):focus-visible { outline: 2px solid var(--et-primary, #05643c); outline-offset: 3px; }
+@media (max-width: 575px) { .et-settings-card .card-body { padding: 1rem; } .et-settings-footer { padding: .875rem 1rem; } .et-setting-row { gap: .75rem; } .et-setting-control { flex-basis: 110px; } }

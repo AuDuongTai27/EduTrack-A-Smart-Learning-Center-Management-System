@@ -10,6 +10,6 @@ namespace EduTrack.API.Services.Interfaces
         Task<IEnumerable<CenterSettingDto>> GetAllCenterSettingsAsync();
         Task<CenterSettingDto?> GetCenterSettingByIdAsync(int id);
         Task<IReadOnlyList<CenterSettingDto>> SaveSettingsAsync(
-            IReadOnlyList<CenterSettingValueInputDto> changes);
+            IReadOnlyList<CenterSettingValueInputDto> changes, int updaterId);
     }
 }
