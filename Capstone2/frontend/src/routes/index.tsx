@@ -1,8 +1,9 @@
-import React from "react";
-import { useNavigate, useRoutes } from "react-router-dom";
+import React, { useEffect } from "react";
+import { useLocation, useNavigate, useRoutes } from "react-router-dom";
 import { StateRecoveryContext } from '../GUIs/components/Common/DataState';
 import { authApi, getAuthUser } from '../api/authApi';
 import { resolveDashboardPath } from './RoleRouteGuard';
+import { resolveRouteTitle } from './routeTitles';
 import type { RouteObject } from "react-router-dom";
 import { landingRoutes } from "./landing.routes";
 import { studentRoutes } from "./student.routes";
@@ -30,6 +31,11 @@ export const routes: RouteObject[] = [
 export const AppRoutes: React.FC = () => {
   const content = useRoutes(routes);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    document.title = resolveRouteTitle(pathname);
+  }, [pathname]);
   return <StateRecoveryContext.Provider value={{
     signIn: { label: 'Sign In', onClick: () => { authApi.logout(); navigate('/'); } },
     dashboard: { label: 'Back to Dashboard', onClick: () => {
