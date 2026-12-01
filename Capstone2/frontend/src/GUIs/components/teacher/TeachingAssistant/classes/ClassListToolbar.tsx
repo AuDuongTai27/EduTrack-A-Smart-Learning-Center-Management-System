@@ -32,6 +32,8 @@ export default function ClassListToolbar({
         >
           <option value="all">All statuses</option>
           <option value="active">Assisting</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="inactive">Inactive</option>
           <option value="completed">Completed</option>
         </select>
 

@@ -64,9 +64,9 @@ public sealed class ScheduleController(
 
     [HttpGet("~/api/schedule/classes")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> GetClasses([FromQuery] int userId, CancellationToken ct)
+    public async Task<IActionResult> GetClasses([FromQuery] int userId, [FromQuery] string? role, CancellationToken ct)
     {
-        try { return Ok(await new ScheduleReadService(context).GetScopedClasses(ResolveScheduleCaller(userId), ct)); }
+        try { return Ok(await new ScheduleReadService(context).GetScopedClasses(ResolveScheduleCaller(userId), role, ct)); }
         catch (ScheduleAccessException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
     }
 

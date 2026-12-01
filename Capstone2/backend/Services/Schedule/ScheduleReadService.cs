@@ -24,20 +24,44 @@ public sealed class ScheduleReadService(EduTrackDbContext context)
         return userId;
     }
 
-    private async Task<IQueryable<ClassSession>> ScopedSessions(int userId, CancellationToken ct)
+    private static string? NormalizeRole(string? requestedRole)
+    {
+        if (string.IsNullOrWhiteSpace(requestedRole)) return null;
+        return requestedRole.Trim().ToLowerInvariant() switch
+        {
+            "center-manager" or "center_manager" => "center_manager",
+            "admin-staff" or "admin_staff" => "admin_staff",
+            "teacher" => "teacher",
+            "teaching-assistant" or "teaching_assistant" or "ta" => "teaching_assistant",
+            "student" => "student",
+            "parent" => "parent",
+            _ => throw new ScheduleAccessException(400, "Vai trò xem lịch học không hợp lệ.")
+        };
+    }
+
+    private static HashSet<string> ResolveEffectiveRoles(HashSet<string> userRoles, string? requestedRole)
+    {
+        var normalized = NormalizeRole(requestedRole);
+        if (normalized == null) return userRoles;
+        if (!userRoles.Contains(normalized))
+            throw new ScheduleAccessException(403, "Tài khoản không có quyền xem lịch học ở vai trò này.");
+        return new HashSet<string>(StringComparer.Ordinal) { normalized };
+    }
+
+    private async Task<IQueryable<ClassSession>> ScopedSessions(int userId, string? requestedRole, CancellationToken ct)
     {
         RequireSelectedUser(userId);
         var user = await context.Users.AsNoTracking().Include(u => u.UserRoles).ThenInclude(r => r.Role)
             .SingleOrDefaultAsync(u => u.UserId == userId, ct);
         if (user == null || user.Status != "active")
             throw new ScheduleAccessException(400, "Tài khoản không có quyền xem lịch học.");
-        var roles = user.UserRoles.Select(r => r.Role.RoleName).Where(Actors.Contains).ToHashSet(StringComparer.Ordinal);
-        if (roles.Count == 0) throw new ScheduleAccessException(400, "Tài khoản không có quyền xem lịch học.");
+        var userRoles = user.UserRoles.Select(r => r.Role.RoleName).Where(Actors.Contains).ToHashSet(StringComparer.Ordinal);
+        if (userRoles.Count == 0) throw new ScheduleAccessException(400, "Tài khoản không có quyền xem lịch học.");
+        var roles = ResolveEffectiveRoles(userRoles, requestedRole);
 
         var sessions = context.ClassSessions.AsNoTracking();
         if (roles.Contains("center_manager") || roles.Contains("admin_staff")) return sessions;
-        var teacher = roles.Contains("teacher");
-        var ta = roles.Contains("teaching_assistant");
+        var teachingScope = roles.Contains("teacher") || roles.Contains("teaching_assistant");
         var student = roles.Contains("student");
         var parent = roles.Contains("parent");
         var childIds = parent
@@ -46,8 +70,9 @@ public sealed class ScheduleReadService(EduTrackDbContext context)
         // Enrollment timestamps are UTC; session date and time are Vietnam civil time.
         // Unknown/missing enrollment evidence fails closed, including dropped without DroppedAt.
         return sessions.Where(s =>
-            (teacher && s.Class.TeacherClasses.Any(a => a.TeacherId == userId && a.Status == "active")) ||
-            (ta && s.Class.TaClasses.Any(a => a.TaId == userId && a.Status == "active")) ||
+            (teachingScope && (
+                s.Class.TeacherClasses.Any(a => a.TeacherId == userId && a.Status == "active") ||
+                s.Class.TaClasses.Any(a => a.TaId == userId && a.Status == "active"))) ||
             ((student || parent) && s.SessionDate.Date >= s.Class.StartDate.Date &&
                 (!s.Class.EndDate.HasValue || s.SessionDate.Date <= s.Class.EndDate.Value.Date) &&
                 s.Class.StudentClasses.Any(e => (e.StudentId == userId || childIds.Contains(e.StudentId)) && e.EnrolledDate.HasValue &&
@@ -74,7 +99,7 @@ public sealed class ScheduleReadService(EduTrackDbContext context)
     public async Task<List<ScheduleSessionDto>> GetSessions(int userId, ScheduleQuery query, CancellationToken ct = default)
     {
         // Validate the data selector before applying business filters.
-        var sessions = await ScopedSessions(userId, ct);
+        var sessions = await ScopedSessions(userId, query.Role, ct);
         var (from, to) = ValidateRange(query);
         sessions = sessions.Where(s => s.SessionDate >= from && s.SessionDate < to);
         if (query.ClassId.HasValue) sessions = sessions.Where(s => s.ClassId == query.ClassId);
@@ -87,32 +112,33 @@ public sealed class ScheduleReadService(EduTrackDbContext context)
     }
 
     public async Task<ScheduleSessionDto?> GetSession(int userId, int id, CancellationToken ct = default) =>
-        (await Read((await ScopedSessions(userId, ct)).Where(s => s.SessionId == id), ct)).SingleOrDefault();
+        (await Read((await ScopedSessions(userId, null, ct)).Where(s => s.SessionId == id), ct)).SingleOrDefault();
 
-    public async Task<List<ScheduleClassSummaryDto>> GetScopedClasses(int userId, CancellationToken ct = default)
+    public async Task<List<ScheduleClassSummaryDto>> GetScopedClasses(int userId, string? requestedRole = null, CancellationToken ct = default)
     {
         RequireSelectedUser(userId);
         var user = await context.Users.AsNoTracking().Include(u => u.UserRoles).ThenInclude(r => r.Role)
             .SingleOrDefaultAsync(u => u.UserId == userId, ct);
         if (user == null || user.Status != "active")
             throw new ScheduleAccessException(400, "Account does not have permission to view schedule.");
-        var roles = user.UserRoles.Select(r => r.Role.RoleName).Where(Actors.Contains).ToHashSet(StringComparer.Ordinal);
-        if (roles.Count == 0)
+        var userRoles = user.UserRoles.Select(r => r.Role.RoleName).Where(Actors.Contains).ToHashSet(StringComparer.Ordinal);
+        if (userRoles.Count == 0)
             throw new ScheduleAccessException(400, "Account does not have permission to view schedule.");
+        var roles = ResolveEffectiveRoles(userRoles, requestedRole);
 
         IQueryable<Class> classes = context.Classes.AsNoTracking();
         if (!roles.Contains("center_manager") && !roles.Contains("admin_staff"))
         {
-            var teacher = roles.Contains("teacher");
-            var ta = roles.Contains("teaching_assistant");
+            var teachingScope = roles.Contains("teacher") || roles.Contains("teaching_assistant");
             var student = roles.Contains("student");
             var parent = roles.Contains("parent");
             var childIds = parent
                 ? await context.ParentStudents.AsNoTracking().Where(ps => ps.ParentId == userId).Select(ps => ps.StudentId).ToListAsync(ct)
                 : [];
             classes = classes.Where(c =>
-                (teacher && c.TeacherClasses.Any(a => a.TeacherId == userId && a.Status == "active")) ||
-                (ta && c.TaClasses.Any(a => a.TaId == userId && a.Status == "active")) ||
+                (teachingScope && (
+                    c.TeacherClasses.Any(a => a.TeacherId == userId && a.Status == "active") ||
+                    c.TaClasses.Any(a => a.TaId == userId && a.Status == "active"))) ||
                 ((student || parent) && c.StudentClasses.Any(e =>
                     (e.StudentId == userId || childIds.Contains(e.StudentId)) &&
                     (e.Status == "active" || e.Status == "completed"))));

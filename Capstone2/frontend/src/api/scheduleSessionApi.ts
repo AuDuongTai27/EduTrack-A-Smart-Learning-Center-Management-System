@@ -28,8 +28,9 @@ function isSession(value: unknown): value is ScheduleSession {
 
 export function createScheduleSessionApi(baseUrl: string, selectedUserId?: number) {
   return {
-    async getWeek(from: string, toExclusive: string, signal?: AbortSignal, userIdOverride?: number): Promise<ScheduleSession[]> {
+    async getWeek(from: string, toExclusive: string, signal?: AbortSignal, userIdOverride?: number, role?: string): Promise<ScheduleSession[]> {
       const query = new URLSearchParams({from: dateOnly(from), toExclusive: dateOnly(toExclusive)});
+      if (role) query.set('role', role);
       const response = await fetch(await selectedUrl(`${baseUrl}/schedule/sessions?${query}`, 'userId', userIdOverride ?? selectedUserId), {credentials: 'omit', cache: 'no-store', signal, headers: {Accept: 'application/json', ...getAuthHeaders()}});
       if (!response.ok) {
         throw new Error(`Failed to load schedule (HTTP ${response.status}). Please try again.`);
@@ -39,8 +40,9 @@ export function createScheduleSessionApi(baseUrl: string, selectedUserId?: numbe
         throw new Error('Invalid schedule data from server. Please try again.');
       return data;
     },
-    async getClasses(signal?: AbortSignal, userIdOverride?: number): Promise<ScheduleClassSummary[]> {
-      const response = await fetch(await selectedUrl(`${baseUrl}/schedule/classes`, 'userId', userIdOverride ?? selectedUserId), {credentials: 'omit', cache: 'no-store', signal, headers: {Accept: 'application/json', ...getAuthHeaders()}});
+    async getClasses(signal?: AbortSignal, userIdOverride?: number, role?: string): Promise<ScheduleClassSummary[]> {
+      const query = role ? `?${new URLSearchParams({role})}` : '';
+      const response = await fetch(await selectedUrl(`${baseUrl}/schedule/classes${query}`, 'userId', userIdOverride ?? selectedUserId), {credentials: 'omit', cache: 'no-store', signal, headers: {Accept: 'application/json', ...getAuthHeaders()}});
       if (!response.ok) {
         throw new Error(`Failed to load classes (HTTP ${response.status}). Please try again.`);
       }
