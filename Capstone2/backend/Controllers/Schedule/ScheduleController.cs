@@ -28,14 +28,38 @@ public sealed class ScheduleController(
     IClassScheduleService? classScheduleService = null,
     IClassSessionService? classSessionService = null) : ControllerBase
 {
-    private int ResolveScheduleCaller(int userId) =>
-        JwtAuthHelper.ResolveEffectiveUserId(
+    private async Task<int> ResolveScheduleCallerAsync(int userId, CancellationToken ct)
+    {
+        if (!JwtAuthHelper.IsManagementUser(User) && userId > 0 && User.IsInRole(JwtAuthHelper.RoleParent))
+        {
+            var tokenUserId = JwtAuthHelper.GetAuthenticatedUserId(User);
+            if (tokenUserId.HasValue && tokenUserId.Value > 0 && userId != tokenUserId.Value)
+            {
+                var isLinkedChild = await context.ParentStudents
+                    .AsNoTracking()
+                    .AnyAsync(ps => ps.ParentId == tokenUserId.Value && ps.StudentId == userId, ct);
+                if (isLinkedChild)
+                {
+                    return userId;
+                }
+
+                if (!User.IsInRole(JwtAuthHelper.RoleTeacher) &&
+                    !User.IsInRole(JwtAuthHelper.RoleTeachingAssistant) &&
+                    !User.IsInRole(JwtAuthHelper.RoleStudent))
+                {
+                    throw new ScheduleAccessException(403, "Bạn không có quyền xem thời khóa biểu của học sinh này.");
+                }
+            }
+        }
+
+        return JwtAuthHelper.ResolveEffectiveUserId(
             User,
             userId,
             JwtAuthHelper.RoleStudent,
             JwtAuthHelper.RoleParent,
             JwtAuthHelper.RoleTeacher,
             JwtAuthHelper.RoleTeachingAssistant);
+    }
 
     // =====================================================================
     // 1. SCHEDULE SESSIONS READ (/api/schedule/sessions)
@@ -45,7 +69,7 @@ public sealed class ScheduleController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Get([FromQuery] ScheduleQuery query, [FromQuery] int userId, CancellationToken ct)
     {
-        try { return Ok(await new ScheduleReadService(context).GetSessions(ResolveScheduleCaller(userId), query, ct)); }
+        try { return Ok(await new ScheduleReadService(context).GetSessions(await ResolveScheduleCallerAsync(userId, ct), query, ct)); }
         catch (ScheduleAccessException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
@@ -56,7 +80,7 @@ public sealed class ScheduleController(
     {
         try
         {
-            var session = await new ScheduleReadService(context).GetSession(ResolveScheduleCaller(userId), id, ct);
+            var session = await new ScheduleReadService(context).GetSession(await ResolveScheduleCallerAsync(userId, ct), id, ct);
             return session == null ? NotFound(new { message = "Không tìm thấy phiên học trong phạm vi được phép." }) : Ok(session);
         }
         catch (ScheduleAccessException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
@@ -66,7 +90,7 @@ public sealed class ScheduleController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetClasses([FromQuery] int userId, [FromQuery] string? role, CancellationToken ct)
     {
-        try { return Ok(await new ScheduleReadService(context).GetScopedClasses(ResolveScheduleCaller(userId), role, ct)); }
+        try { return Ok(await new ScheduleReadService(context).GetScopedClasses(await ResolveScheduleCallerAsync(userId, ct), role, ct)); }
         catch (ScheduleAccessException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
     }
 
@@ -88,7 +112,7 @@ public sealed class ScheduleController(
     [HttpGet("management/capabilities")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> Capabilities([FromQuery] int userId, CancellationToken ct) =>
-        ExecuteManagement(s => s.Capabilities(ResolveScheduleCaller(userId), ct));
+        ExecuteManagement(async s => s.Capabilities(await ResolveScheduleCallerAsync(userId, ct), ct));
 
     [HttpGet("management/templates")]
     [Authorize(Roles = JwtAuthHelper.RolesManagement)]
