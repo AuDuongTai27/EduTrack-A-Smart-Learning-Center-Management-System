@@ -1,5 +1,7 @@
 # KAN-109 — User & Student Status Management and Audit History
 
+> Latest owner decision: Viet's merged Manage Sessions workflow is explicitly accepted as the current Schedule Management implementation. The previous recurring-template/monthly-preview regression finding below is historical and superseded by this acceptance. Compatibility verification now targets Single/Makeup and selected-week recurring sessions, conflict review and Class Details navigation; the old interface will not be restored. See the final accepted-workflow section for current verification and delivery status.
+
 Implemented on `Duy` and accepted by the owner, pending explicit approval to commit. No commit, push, merge, or pull request was created. Final read-only verification on December 1, 2026 confirms that development database `edutrack_dev_fresh` **now has** `20261201024648_AddUserStatusLogs` applied and `user_status_logs` exists. No development migration was performed during this verification.
 
 Latest delivery adds individual enrollment actions to Class Details and standardizes existing search placeholders across all six roles. Approved All Statuses defaults, shared account badges, account actions, menus and validation remain intact. The final section records current behavior; earlier implementation details remain as delivery history.
@@ -404,3 +406,81 @@ Added repository-level `/tmp/` exclusion so local screenshots, logs, preview scr
 No new failing tests or commit-preparation blockers were found. The two follow-up tasks above remain explicitly outside the accepted scope. All changes remain unstaged and ready for owner review. **Do not commit or push until the owner confirms this readiness report.**
 
 Proposed commit message: `CM & AD - Implement account status management and audit history`.
+
+## Post-merge CI compatibility and focused regression — December 1, 2026
+
+This section covers the merged KAN-108/KAN-109 integration and supersedes earlier local readiness counts for this checkout. Branch `Duy` is at expected baseline `041097de1ea77284ad488ba12ad861b48053e432`; comparison with the existing local `origin/main` reference is **0 ahead / 0 behind**. The starting working tree was clean. No fetch, commit or push was performed.
+
+### Root cause and scoped changes
+
+Node 24 runs the unit tests directly against TypeScript using native ESM resolution. The new runtime import from `classManagementService.ts` used extensionless `./scheduleViewService`, which Vite resolves but Node does not. Reproduced `ERR_MODULE_NOT_FOUND` in both reported test files. The only application-code change is the explicit `./scheduleViewService.ts` extension, already supported by the frontend TypeScript configuration. Viet's business logic and UI remain intact.
+
+Once module loading succeeded, stale test expectations became visible: Active creation, a default Active payload, and fixed November dates that now fail the merged past-date rule. Tests now freeze the Vietnam clock, require Upcoming creation, reject Active creation, preserve edit lifecycle states, and explicitly check past/today/future date behavior. No tests were removed, skipped or weakened.
+
+Changed files:
+
+- `Capstone2/frontend/src/BLL/services/classManagementService.ts`: explicit runtime import extension.
+- `Capstone2/frontend/tests/classManagement.test.mjs` and `tests/gradeManagement.test.mjs`: deterministic clock and merged creation contract.
+- `Capstone2/frontend/tests/classDetailsFunctional.browser.mjs`: merged Teaching Staff/Enrolled Students labels, retained Students tab count, separate missing-teacher/missing-schedule activation assertions, and actual Class Details navigation versus direct schedule entry.
+- `Capstone2/frontend/tests/notificationInbox.test.mjs`: UTC, legacy timestamp, explicit-offset and Vietnam midnight/24-hour formatting assertions.
+- This existing consolidated report; no additional task document was created.
+
+### Focused preservation review
+
+- KAN-108: frontend and backend agree on Upcoming-only creation and Vietnam date validation. Activation requires the existing active teacher assignment and weekly schedule records; Upcoming classes remain eligible for schedule setup. Existing transition graph, date/reference checks, stale-status rejection, unfinished-session/academic checks and guarded suspension/reactivation remain intact.
+- KAN-109: account transition authorization, required reasons, deactivation blockers, atomic status/audit persistence and paginated history were retained. Account-status and Drop Enrollment implementations were not changed by this fix.
+- Class Details Drop Enrollment: both management roles retain active-only availability, confirmation, optional reason, error/retry, duplicate prevention, confirmed roster/count refresh, history and account preservation.
+- Locked students' linked parents: source review confirms schedule reads require an active viewing parent and retained parent/student links and enrollment evidence; they do not require the linked child's account to be active. Account locking does not delete those links or enrollments. This was a source-level verification, not a new database mutation scenario.
+- Student/Parent dashboards: merged Student DTO fields flow through the DAL and stats grid; nullable score/older-response defaults remain supported. Parent child selection and dashboard reads remain compatible. Existing dashboard fixture acceptance covers recovery and independent notification failures.
+- Notifications: retained Vietnam civil dates, 24-hour output and UTC interpretation, including explicit offsets and unzoned legacy values. No notification application code was changed.
+
+One confirmed workflow conflict was found in schedule management, described below. No application policy was silently changed.
+
+### Validation and database state
+
+- Complete frontend unit suite: **270/270 PASS**, zero failures or skips.
+- Frontend lint, typecheck and production build: **PASS**; existing lint warnings remain.
+- Existing Release backend harnesses: **131 checks PASS** — ClassOperations 19, StudentEnrollment 26, ScheduleRead 8, ScheduleManagement 27, ScheduleCompatibility 13, AccountStatus 36 and Notifications 2. Default offline modes only; no relational `--mysql` mode or database creation/reset was invoked.
+- Account status/history Chromium acceptance: **PASS**, all five management page/tab groups, including blockers, reasons, failed/confirmed transitions, history/pagination and mobile behavior.
+- Drop Enrollment Chromium acceptance: **PASS**, both management roles.
+- Existing dashboard/notification Chromium acceptance: **PASS**, 71 checks, including Student and Parent dashboard cases.
+- Class Details functional Chromium acceptance: **FAIL** at the retained recurring/monthly schedule workflow assertion. The preceding shared picker/status-menu checks, Center Manager missing-teacher/missing-schedule activation guards, confirmed activation, enrollment/reconciliation and actual Class Details-to-schedule navigation executed successfully. The suite stopped at this failure; remaining Admin Staff and responsive groups are not claimed as passing in this round.
+- `git diff --check`: **PASS**.
+- Read-only SELECT probe of configured local `edutrack_dev_fresh` on MySQL 8.0.44: **15 applied migrations**, matching all 15 repository migration IDs, latest `20261201024648_AddUserStatusLogs`; `user_status_logs` exists. All 11 current accounts are active. No migrations or database writes were performed.
+
+Local validation uses Node 24.19.0 and .NET SDK 10.0.301 targeting .NET 8 on Windows; hosted Linux/.NET 8 CI has not been rerun. NuGet vulnerability network auditing was disabled for local backend builds only. Initial concurrent backend builds contended for the same output DLL; sequential rerun passed. Sandboxed database/Chrome restrictions were resolved by running the same SELECT-only probe and intercepted-API browser harnesses outside the sandbox.
+
+Evidence stays ignored under `tmp/postmerge/`; existing browser harnesses also write ignored artifacts under `tmp/kan109/` and `tmp/kan120/`. Previous optional MySQL migration-fingerprint and persistent JWT revocation follow-ups remain outside this compatibility fix; this round makes no claim that they are resolved.
+
+### Historical finding, superseded by owner acceptance: previous recurring/monthly workflow is unreachable
+
+The production-build browser reaches Schedule from the actual Class Details link, then fails at the existing **Manage Recurring Schedule & Generate Monthly Schedule** action. This is more than a renamed button: the merge removed the `ScheduleManagement` import/render from `ScheduleWorkspace.tsx`, replacing it with `ManageSessionsModal`. A source search confirms that `ScheduleManagement` has no remaining import/render caller. Its template edit/retire and monthly preview/apply interfaces therefore cannot be reached from the current management schedule page. The new modal provides single/makeup creation and selected-week recurring creation, which does not expose those existing interfaces.
+
+The original recurring/monthly workflow assertion remains in the test. It was not skipped or replaced with acceptance of a different flow. Restoring the approved entry point or approving its replacement requires an owner/teammate workflow decision; no schedule UI or backend policy was modified here. This remains a focused-regression blocker even though all requested unit, lint, typecheck, build and offline backend checks pass. Evidence: `tmp/postmerge/class-details-browser.log` and `tmp/postmerge/class-details/failure.json`/`failure.png`.
+
+No commit, push, migration, database reset/recreation, or database data write was performed.
+
+## Owner-accepted Schedule Management compatibility finalization
+
+The owner explicitly accepted Viet's new Schedule Management implementation and authorized updating the outdated browser regression, committing as `CI - Restore frontend test compatibility`, pushing to `origin/Duy` after verification, and checking GitHub Actions. This supersedes the preceding workflow blocker and older instructions to wait for commit/push approval. The accepted `ManageSessionsModal` implementation is unchanged. No previous ScheduleManagement interface, recurring-template controls or monthly preview/apply workflow was restored.
+
+The existing Class Details functional browser now verifies the accepted workflow for each management role using intercepted API fixtures: Single/Makeup time validation, default/custom room, conflict rejection with retained input, successful retry and calendar refresh; selected recurring weeks and request payloads; successful recurring creation; mixed-conflict review without persistence, Back to Edit with retained selections, explicit valid-only creation/skipping; all-conflict disabled confirmation and cancellation. Separate browser mouse events verify busy-state duplicate prevention. Synchronous same-task programmatic double submission is not represented as a verified guarantee of the production modal.
+
+Class Details-to-Schedule entry follows the real link and its navigation state, then returns through Back to Class Details. Direct schedule entry, class-list return/history, invalid selection, unavailable capabilities and responsive coverage remain in the existing harness. Unrelated picker, avatar, roster/history/count, enrollment/reconciliation, lifecycle/references, failure/retry and responsive assertions are retained. Only obsolete schedule-specific expectations are replaced with checks of the owner's accepted behavior; no tests are skipped.
+
+Application changes remain limited to the explicit `.ts` import extension. There are no production business-logic/UI changes, backend changes, migrations or database writes in this compatibility delivery. QA scripts, screenshots and logs stay ignored under `tmp/`.
+
+Final local verification:
+
+| Check | Result |
+|---|---|
+| Complete frontend unit suite | **270/270 PASS**, zero failures/skips |
+| Class Details functional Chromium regression | **11 groups PASS**, both roles, accepted Manage Sessions workflow and all retained responsive groups |
+| Drop Enrollment Chromium regression | **PASS**, both management roles |
+| Account status/history Chromium regression | **PASS**, all five management page/tab groups |
+| Frontend lint / typecheck / production build | **PASS**, existing warnings remain |
+| Git diff whitespace check | **PASS** |
+
+The earlier backend **131 offline checks**, database SELECT-only confirmation and dashboard/notification **71 browser checks** remain the focused post-merge evidence; this finalization changes test code and documentation only beyond the already validated import extension. The previous Class Details browser failure is resolved against the owner's accepted contract. There is no remaining compatibility blocker. Test evidence is retained in ignored `tmp/postmerge/accepted-*.log` and `accepted-class-details/results.json`. Hosted GitHub Actions status will be verified for the pushed commit and reported separately; the local results above do not claim a hosted CI result.
+
+Authorized delivery scope: the one import-extension fix, four frontend regression test files and this consolidated report. Commit message: `CI - Restore frontend test compatibility`. Push target: `origin/Duy`; no automatic merge into `main`.

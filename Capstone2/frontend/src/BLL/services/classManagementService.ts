@@ -2,7 +2,7 @@ import type { ClassDto } from "../models/ClassDto";
 import type { SubjectDto } from "../models/SubjectDto";
 import type { ClassFormValues } from "../models/ClassManagement";
 import type { GradeDto } from "../models/GradeDto";
-import { vietnamClock } from "./scheduleViewService";
+import { vietnamClock } from "./scheduleViewService.ts";
 
 export const CLASS_STATUSES = ["active", "upcoming", "completed", "inactive"];
 export const CREATE_CLASS_STATUSES = ["upcoming"];
