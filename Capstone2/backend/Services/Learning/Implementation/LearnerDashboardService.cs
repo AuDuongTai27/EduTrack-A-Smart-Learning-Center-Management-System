@@ -1917,7 +1917,7 @@ namespace EduTrack.API.Services.Learning.Implementation
                 Type = n.Type,
                 IsRead = isRead,
                 ReadAt = n.Recipients?.FirstOrDefault(r => r.UserId == currentUserId)?.ReadAt is DateTime readAt ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : null,
-                CreatedAt = n.CreatedAt
+                CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc)
             };
         }
 

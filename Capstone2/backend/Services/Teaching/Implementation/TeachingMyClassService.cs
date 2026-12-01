@@ -177,7 +177,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     Phone = s.Phone ?? string.Empty,
                     Gender = s.Gender ?? "Nam",
                     Dob = s.DateOfBirth?.ToString("dd/MM/yyyy") ?? string.Empty,
-                    EnrollmentDate = sc.EnrolledDate?.ToString("dd/MM/yyyy") ?? string.Empty,
+                    EnrollmentDate = sc.EnrolledDate.HasValue ? TeachingTimeHelper.FormatVietnamDate(sc.EnrolledDate.Value) : string.Empty,
                     Status = sc.Status ?? "active",
                     ParentName = primaryParent?.FullName ?? "Chưa liên kết",
                     ParentPhone = primaryParent?.Phone ?? string.Empty,

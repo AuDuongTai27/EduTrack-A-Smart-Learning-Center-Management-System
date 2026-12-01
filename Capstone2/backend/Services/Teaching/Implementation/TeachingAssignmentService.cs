@@ -54,7 +54,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 ClassId = request.ClassId,
                 Title = request.Title.Trim(),
                 Description = request.Description?.Trim(),
-                DueDate = request.DueDate != default ? request.DueDate : DateTime.UtcNow.AddDays(7),
+                DueDate = request.DueDate != default ? TeachingTimeHelper.NormalizeUtc(request.DueDate) : DateTime.UtcNow.AddDays(7),
                 MaxScore = request.MaxScore > 0 ? request.MaxScore : 10.00m,
                 FileUrl = !string.IsNullOrWhiteSpace(request.FileUrl) ? request.FileUrl.Trim() : "/assets/docs/assignment_default.pdf",
                 AnswerKeyFileUrl = !string.IsNullOrWhiteSpace(request.AnswerKeyFileUrl) ? request.AnswerKeyFileUrl.Trim() : null,
@@ -97,8 +97,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     FileUrl = a.FileUrl,
                     AnswerKeyFileUrl = NormalizeFileUrl(a.AnswerKeyFileUrl, "teaching"),
                     AnswerKeyText = a.AnswerKeyText,
-                    DueDate = a.DueDate.ToString("yyyy-MM-ddTHH:mm:ss"),
-                    DueDateFormatted = a.DueDate.ToString("dd/MM/yyyy HH:mm"),
+                    DueDate = TeachingTimeHelper.ToUtcIsoString(a.DueDate),
+                    DueDateFormatted = TeachingTimeHelper.FormatVietnamDateTime(a.DueDate),
                     MaxScore = a.MaxScore,
                     CreatedBy = a.CreatedBy,
                     CreatorName = a.Creator?.FullName ?? "Giáo viên chuyên môn",
@@ -107,9 +107,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     GradedCount = gradedCount,
                     Status = status,
                     IsClosed = a.IsClosed,
-                    ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    ClosedAt = a.ClosedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(a.ClosedAt.Value) : null,
                     IsAiGradingEnabled = a.IsAiGradingEnabled,
-                    CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
+                    CreatedAt = TeachingTimeHelper.FormatVietnamDate(DateTime.UtcNow)
                 });
             }
 
@@ -141,8 +141,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 FileUrl = NormalizeFileUrl(a.FileUrl, "teaching"),
                 AnswerKeyFileUrl = NormalizeFileUrl(a.AnswerKeyFileUrl, "teaching"),
                 AnswerKeyText = a.AnswerKeyText,
-                DueDate = a.DueDate.ToString("yyyy-MM-ddTHH:mm:ss"),
-                DueDateFormatted = a.DueDate.ToString("dd/MM/yyyy HH:mm"),
+                DueDate = TeachingTimeHelper.ToUtcIsoString(a.DueDate),
+                DueDateFormatted = TeachingTimeHelper.FormatVietnamDateTime(a.DueDate),
                 MaxScore = a.MaxScore,
                 CreatedBy = a.CreatedBy,
                 CreatorName = a.Creator?.FullName ?? "Giáo viên chuyên môn",
@@ -151,9 +151,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 GradedCount = gradedCount,
                 Status = status,
                 IsClosed = a.IsClosed,
-                ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
+                ClosedAt = a.ClosedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(a.ClosedAt.Value) : null,
                 IsAiGradingEnabled = a.IsAiGradingEnabled,
-                CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
+                CreatedAt = TeachingTimeHelper.FormatVietnamDate(DateTime.UtcNow)
             };
         }
 
@@ -177,7 +177,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
 
             if (request.DueDate.HasValue && request.DueDate.Value != default)
             {
-                assignment.DueDate = request.DueDate.Value;
+                assignment.DueDate = TeachingTimeHelper.NormalizeUtc(request.DueDate.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(request.FileUrl))
@@ -295,8 +295,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                         StudentCode = student.UserCode,
                         StudentAvatarUrl = student.AvatarUrl,
                         FileUrl = NormalizeFileUrl(sub.FileUrl, "submissions"),
-                        SubmittedAt = sub.SubmittedAt?.ToString("yyyy-MM-ddTHH:mm:ss") ?? string.Empty,
-                        SubmittedAtFormatted = sub.SubmittedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—",
+                        SubmittedAt = sub.SubmittedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(sub.SubmittedAt.Value) : string.Empty,
+                        SubmittedAtFormatted = sub.SubmittedAt.HasValue ? TeachingTimeHelper.FormatVietnamDateTime(sub.SubmittedAt.Value) : "—",
                         Score = sub.Score,
                         Feedback = sub.Feedback,
                         AiScore = sub.AiScore,
@@ -343,8 +343,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                     StudentCode = sub.Student?.UserCode ?? $"STU{sub.StudentId:D3}",
                     StudentAvatarUrl = sub.Student?.AvatarUrl,
                     FileUrl = sub.FileUrl,
-                    SubmittedAt = sub.SubmittedAt?.ToString("yyyy-MM-ddTHH:mm:ss") ?? string.Empty,
-                    SubmittedAtFormatted = sub.SubmittedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—",
+                    SubmittedAt = sub.SubmittedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(sub.SubmittedAt.Value) : string.Empty,
+                    SubmittedAtFormatted = sub.SubmittedAt.HasValue ? TeachingTimeHelper.FormatVietnamDateTime(sub.SubmittedAt.Value) : "—",
                     Score = sub.Score,
                     Feedback = sub.Feedback,
                     AiScore = sub.AiScore,
@@ -547,7 +547,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 AssignmentId = assignment.AssignmentId,
                 AiScore = aiScore,
                 AiFeedback = aiFeedback,
-                EvaluatedAt = evalEntity.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                EvaluatedAt = TeachingTimeHelper.FormatVietnamDateTime(evalEntity.CreatedAt)
             };
         }
 
@@ -605,8 +605,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 StudentName = sub.Student?.FullName ?? $"Học sinh #{sub.StudentId}",
                 StudentCode = sub.Student?.UserCode ?? $"STU{sub.StudentId:D3}",
                 FileUrl = sub.FileUrl,
-                SubmittedAt = sub.SubmittedAt?.ToString("yyyy-MM-ddTHH:mm:ss") ?? string.Empty,
-                SubmittedAtFormatted = sub.SubmittedAt?.ToString("dd/MM/yyyy HH:mm") ?? string.Empty,
+                SubmittedAt = sub.SubmittedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(sub.SubmittedAt.Value) : string.Empty,
+                SubmittedAtFormatted = sub.SubmittedAt.HasValue ? TeachingTimeHelper.FormatVietnamDateTime(sub.SubmittedAt.Value) : string.Empty,
                 Score = sub.Score,
                 Feedback = sub.Feedback,
                 AiScore = sub.AiScore,
@@ -675,8 +675,8 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 FileUrl = NormalizeFileUrl(a.FileUrl, "teaching"),
                 AnswerKeyFileUrl = NormalizeFileUrl(a.AnswerKeyFileUrl, "teaching"),
                 AnswerKeyText = a.AnswerKeyText,
-                DueDate = a.DueDate.ToString("yyyy-MM-ddTHH:mm:ss"),
-                DueDateFormatted = a.DueDate.ToString("dd/MM/yyyy HH:mm"),
+                DueDate = TeachingTimeHelper.ToUtcIsoString(a.DueDate),
+                DueDateFormatted = TeachingTimeHelper.FormatVietnamDateTime(a.DueDate),
                 MaxScore = a.MaxScore,
                 CreatedBy = a.CreatedBy,
                 CreatorName = creator?.FullName ?? "ThS. Hoàng Quốc Việt",
@@ -685,9 +685,9 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 GradedCount = gradedCount,
                 Status = a.IsClosed ? "closed" : (DateTime.UtcNow > a.DueDate ? "overdue" : "active"),
                 IsClosed = a.IsClosed,
-                ClosedAt = a.ClosedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
+                ClosedAt = a.ClosedAt.HasValue ? TeachingTimeHelper.ToUtcIsoString(a.ClosedAt.Value) : null,
                 IsAiGradingEnabled = a.IsAiGradingEnabled,
-                CreatedAt = DateTime.UtcNow.ToString("dd/MM/yyyy")
+                CreatedAt = TeachingTimeHelper.FormatVietnamDate(DateTime.UtcNow)
             };
         }
     }

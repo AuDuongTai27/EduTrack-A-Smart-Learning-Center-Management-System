@@ -126,7 +126,7 @@ namespace EduTrack.API.Services.Teaching.Implementation
             {
                 return $"{(int)diff.TotalDays} ngày trước";
             }
-            return createdAt.ToString("dd/MM/yyyy");
+            return TeachingTimeHelper.FormatVietnamDate(createdAt);
         }
     }
 }
