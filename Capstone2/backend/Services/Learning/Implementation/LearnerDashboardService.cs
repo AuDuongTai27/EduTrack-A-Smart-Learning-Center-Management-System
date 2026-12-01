@@ -57,17 +57,38 @@ namespace EduTrack.API.Services.Learning.Implementation
                 .Where(c => c != null)
                 .ToList();
 
-            var enrolledClassIds = enrolledClassEntities.Select(c => c.ClassId).ToList();
+            var activeClassIds = enrolledClassEntities
+                .Where(c => !string.Equals(c.Status, "completed", StringComparison.OrdinalIgnoreCase))
+                .Select(c => c.ClassId)
+                .ToList();
 
-            // Đếm số bài tập chưa nộp của học sinh trong các lớp đang học
-            var assignmentsInClasses = await _context.Assignments
+            // Đếm số bài tập đang mở (chưa đóng) và chưa nộp trong các lớp đang theo học
+            int pendingAssignmentsCount = activeClassIds.Count > 0
+                ? await _context.Assignments
+                    .AsNoTracking()
+                    .Where(a => activeClassIds.Contains(a.ClassId) && !a.IsClosed)
+                    .CountAsync(a => !a.Submissions.Any(s => s.StudentId == studentId))
+                : 0;
+
+            var attendances = await _context.Attendances
                 .AsNoTracking()
-                .Where(a => enrolledClassIds.Contains(a.ClassId))
-                .Include(a => a.Submissions)
+                .Where(a => a.StudentId == studentId)
+                .Select(a => a.Status)
                 .ToListAsync();
 
-            int pendingAssignmentsCount = assignmentsInClasses
-                .Count(a => !a.Submissions.Any(s => s.StudentId == studentId));
+            int attendanceRate = attendances.Count > 0
+                ? (int)Math.Round(attendances.Count(status => status == "present" || status == "late") * 100.0 / attendances.Count)
+                : 0;
+
+            var gradedScores = await _context.Submissions
+                .AsNoTracking()
+                .Where(s => s.StudentId == studentId && s.Score.HasValue)
+                .Select(s => s.Score!.Value)
+                .ToListAsync();
+
+            decimal? averageScore = gradedScores.Count > 0
+                ? Math.Round(gradedScores.Average(), 1)
+                : null;
 
             var classDtos = enrolledClassEntities.Select(cls =>
             {
@@ -112,6 +133,8 @@ namespace EduTrack.API.Services.Learning.Implementation
                 AvatarUrl = student.AvatarUrl,
                 EnrolledClassesCount = classDtos.Count,
                 PendingAssignmentsCount = pendingAssignmentsCount,
+                AttendanceRate = attendanceRate,
+                AverageScore = averageScore,
                 Classes = classDtos
             };
         }
@@ -1541,8 +1564,12 @@ namespace EduTrack.API.Services.Learning.Implementation
             var row = await _context.NotificationRecipients.SingleOrDefaultAsync(r => r.NotificationId == notificationId && r.UserId == userId.Value);
             if (row?.DeletedAt != null) return false;
             if (row == null)
-                _context.NotificationRecipients.Add(new NotificationRecipient {
-                    NotificationId = notificationId, UserId = userId.Value, IsRead = true, ReadAt = DateTime.UtcNow
+                _context.NotificationRecipients.Add(new NotificationRecipient
+                {
+                    NotificationId = notificationId,
+                    UserId = userId.Value,
+                    IsRead = true,
+                    ReadAt = DateTime.UtcNow
                 });
             else if (!row.IsRead) { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
             await _context.SaveChangesAsync();
@@ -1568,8 +1595,12 @@ namespace EduTrack.API.Services.Learning.Implementation
                 var row = own.SingleOrDefault(r => r.NotificationId == id);
                 if (row?.DeletedAt != null || row?.IsRead == true) continue;
                 if (row == null)
-                    _context.NotificationRecipients.Add(new NotificationRecipient {
-                        NotificationId = id, UserId = userId, IsRead = true, ReadAt = DateTime.UtcNow
+                    _context.NotificationRecipients.Add(new NotificationRecipient
+                    {
+                        NotificationId = id,
+                        UserId = userId,
+                        IsRead = true,
+                        ReadAt = DateTime.UtcNow
                     });
                 else { row.IsRead = true; row.ReadAt = DateTime.UtcNow; }
                 count++;

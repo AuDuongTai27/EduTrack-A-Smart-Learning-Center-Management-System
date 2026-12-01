@@ -4,11 +4,15 @@ import { DASHBOARD_STATS, type DashboardStatItem } from './dashboardData';
 export interface DashboardStatsGridProps {
   enrolledClassesCount?: number;
   pendingAssignmentsCount?: number;
+  attendanceRate?: number;
+  averageScore?: number | null;
 }
 
 export function DashboardStatsGrid({
   enrolledClassesCount,
   pendingAssignmentsCount,
+  attendanceRate,
+  averageScore,
 }: DashboardStatsGridProps) {
   const stats: DashboardStatItem[] = DASHBOARD_STATS.map((stat) => {
     if (stat.id === 'classes' && typeof enrolledClassesCount === 'number') {
@@ -18,7 +22,19 @@ export function DashboardStatsGrid({
       return {
         ...stat,
         value: pendingAssignmentsCount,
-        badge: pendingAssignmentsCount > 0 ? 'Due Soon' : 'Completed',
+        badge: pendingAssignmentsCount > 0 ? 'Pending' : 'All Caught Up',
+      };
+    }
+    if (stat.id === 'attendance' && typeof attendanceRate === 'number') {
+      return {
+        ...stat,
+        value: `${attendanceRate}%`,
+      };
+    }
+    if (stat.id === 'averageScore') {
+      return {
+        ...stat,
+        value: typeof averageScore === 'number' ? `${averageScore.toFixed(1)} / 10` : '—',
       };
     }
     return { ...stat, value: "—", badge: undefined };

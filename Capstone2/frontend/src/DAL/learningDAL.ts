@@ -80,6 +80,8 @@ export interface StudentDashboardViewModel {
   avatarUrl?: string | null;
   enrolledClassesCount: number;
   pendingAssignmentsCount: number;
+  attendanceRate: number;
+  averageScore: number | null;
   classes: EnrolledClassItem[];
   source: 'api';
 }
@@ -511,6 +513,8 @@ export const learningDAL = {
         avatarUrl: apiData.avatarUrl,
         enrolledClassesCount: apiData.enrolledClassesCount ?? mappedClasses.length,
         pendingAssignmentsCount: apiData.pendingAssignmentsCount ?? 0,
+        attendanceRate: apiData.attendanceRate ?? 0,
+        averageScore: apiData.averageScore ?? null,
         classes: mappedClasses,
         source: 'api',
       };

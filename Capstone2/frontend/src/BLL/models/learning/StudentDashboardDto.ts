@@ -21,6 +21,8 @@ export interface StudentDashboardApiDto {
   avatarUrl?: string | null;
   enrolledClassesCount: number;
   pendingAssignmentsCount: number;
+  attendanceRate?: number;
+  averageScore?: number | null;
   classes: StudentEnrolledClassApiDto[];
 }
 

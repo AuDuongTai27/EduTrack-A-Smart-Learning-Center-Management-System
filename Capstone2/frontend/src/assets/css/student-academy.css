@@ -78,7 +78,7 @@
 .student-scope .et-student-academy .stat-info { min-width: 0; }
 .student-scope .et-student-academy .stat-label { font-size: 13px; font-weight: 600; line-height: 1.5; }
 .student-scope .et-student-academy .stat-value-group { flex-wrap: wrap; row-gap: 6px; }
-.student-scope .et-student-academy .stat-number { font-size: 40px; letter-spacing: -.04em; }
+.student-scope .et-student-academy .stat-number { font-size: 30px; letter-spacing: -.04em; }
 
 /* The single real class stays one card. 4 cards per row on desktop. */
 .student-scope .et-student-academy .classes-grid {
@@ -142,7 +142,7 @@
   .student-scope .et-student-academy .banner-avatar { width: 48px; height: 48px; font-size: 18px; }
   .student-scope .et-student-academy .banner-title { font-size: 20px; }
   .student-scope .et-student-academy .stat-card { padding: 20px 68px 20px 20px; gap: 14px; }
-  .student-scope .et-student-academy .stat-number { font-size: 36px; }
+  .student-scope .et-student-academy .stat-number { font-size: 28px; }
   .student-scope .et-student-academy .class-card-body { padding-inline: 20px; }
   .student-scope .et-student-academy .class-card-header { margin-inline: -20px; padding-inline: 20px; }
   .student-scope .et-student-academy .class-card-footer { padding-inline: 20px; }

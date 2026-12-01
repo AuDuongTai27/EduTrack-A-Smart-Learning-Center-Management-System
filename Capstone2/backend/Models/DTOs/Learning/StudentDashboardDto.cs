@@ -11,6 +11,8 @@ namespace EduTrack.API.Models.DTOs.Learning
         public string? AvatarUrl { get; set; }
         public int EnrolledClassesCount { get; set; }
         public int PendingAssignmentsCount { get; set; }
+        public int AttendanceRate { get; set; }
+        public decimal? AverageScore { get; set; }
         public List<StudentEnrolledClassDto> Classes { get; set; } = new List<StudentEnrolledClassDto>();
     }
 

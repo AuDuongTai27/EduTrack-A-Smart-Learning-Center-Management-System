@@ -31,9 +31,6 @@ export function DashboardClassesHeader({
     <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-3">
       <div className="section-title-wrap">
         <h2 className={titleClassName}>{title}</h2>
-        <span className="section-count-badge">
-          {totalCount} {totalCount === 1 ? 'class' : 'classes'}
-        </span>
       </div>
 
       <div className="d-flex align-items-center gap-2 flex-shrink-0">
