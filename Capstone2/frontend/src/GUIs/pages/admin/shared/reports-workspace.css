@@ -1,0 +1,123 @@
+.reports-workspace{min-width:0;color:var(--et-text,#19372f);padding-bottom:20px}
+.reports-workspace .page-title{font-size:24px}
+.reports-workspace .report-tabs{margin:18px 0 22px;gap:28px}
+.reports-workspace .report-tabs>button{font-size:14px;padding:12px 2px 15px;gap:9px}
+.reports-workspace .report-tabs i{font-size:18px}
+.reports-workspace .report-filters{display:flex;flex-wrap:wrap;gap:16px;align-items:end}
+.reports-workspace .report-filter{display:flex;flex-direction:column;gap:7px;flex:1 1 155px;font-size:14px;color:#52665c;font-weight:500;min-width:0}
+.reports-workspace .report-search{flex:2 1 230px}
+.reports-workspace .report-filter input,.reports-workspace .report-filter select{font-size:14px;min-height:42px;border-radius:8px}
+.reports-workspace .report-search-control{position:relative;display:block}
+.reports-workspace .report-search-control>i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#82928a;pointer-events:none}
+.reports-workspace .report-search-control input{padding-left:40px}
+.reports-workspace .report-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:22px 0}
+.reports-workspace .report-metrics-five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.reports-workspace .report-kpi{min-width:0}
+.reports-workspace .dashboard-kpi{height:100%;min-height:148px;border-radius:var(--et-radius,14px);box-shadow:var(--et-shadow,0 3px 12px #19372f06);cursor:default;transform:none;transition:none}
+.reports-workspace .dashboard-kpi .card-body{position:relative;padding:20px}
+.reports-workspace .dashboard-kpi .card-body>.d-flex{display:block!important}
+.reports-workspace .dashboard-kpi p{font-size:14px;line-height:20px;min-height:40px;padding-right:35px;margin-bottom:10px!important;font-weight:500}
+.reports-workspace .dashboard-kpi h3{font-size:28px;line-height:1.3;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.reports-workspace .dashboard-kpi .kpi-currency-value{font-size:26px}
+.reports-workspace .dashboard-kpi .kpi-currency-unit{font-size:12px;font-weight:500;letter-spacing:.5px;color:#7c8c83;margin-top:5px}
+.reports-workspace .dashboard-kpi .kpi-icon{position:absolute;right:18px;top:18px;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.reports-workspace .report-kpi[data-tone=muted] .kpi-icon{background:#edf0f2!important;color:#6c757d!important}
+.reports-workspace .report-kpi[data-tone=danger] .kpi-icon{background:#fcebed!important;color:#ce424f!important}
+.reports-workspace .report-kpi[data-tone=warning] .kpi-icon{background:#fff5dd!important;color:#a77a1e!important}
+.reports-workspace .report-kpi[data-tone=success] .kpi-icon{background:#e6f5ed!important;color:#078444!important}
+.reports-workspace .report-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:20px;margin-bottom:22px}
+.reports-workspace .report-chart{min-width:0;padding:20px;margin-bottom:0;border-radius:var(--et-radius,14px);box-shadow:var(--et-shadow,0 3px 12px #19372f06)}
+.reports-workspace .report-section-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.reports-workspace .report-section-header h5{font-size:18px;font-weight:600;line-height:1.4;margin:0}
+.reports-workspace .report-section-header>span{font-size:12px}
+.reports-workspace .report-plot-scroll{overflow-x:auto;scrollbar-width:thin}
+.reports-workspace .report-columns{width:100%;height:240px;display:block;overflow:visible}
+.reports-workspace .report-axis-label{font-size:14px;fill:#6d7e74;font-family:inherit}
+.reports-workspace .report-donut-layout{min-height:240px;display:flex;align-items:center;justify-content:center;gap:15px}
+.reports-workspace .report-donut{width:240px;height:240px;flex:0 0 auto;max-width:50%}
+.reports-workspace .report-donut-caption{font-size:13px;fill:#6d7e74;font-family:inherit}
+.reports-workspace .report-donut-value{font-size:24px;font-weight:650;fill:#19372f;font-family:inherit}
+.reports-workspace .report-chart-legend{list-style:none;margin:0;padding:0;display:grid;gap:16px;flex:1;max-width:430px;font-size:14px;min-width:0}
+.reports-workspace .report-chart-legend li{display:flex;align-items:center;gap:8px;min-width:0}
+.reports-workspace .report-chart-legend li>span:nth-child(2){overflow-wrap:anywhere}
+.reports-workspace .report-chart-legend strong{margin-left:auto;font-size:14px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.reports-workspace .report-legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.reports-workspace .report-chart-tooltip{min-height:30px;padding-top:7px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#687e71;text-align:center}
+.reports-workspace .report-chart-tooltip strong{font-weight:600;color:#244b37}
+.reports-workspace .report-chart-empty{height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#7c8b83;font-size:14px}
+.reports-workspace .report-chart-empty i{font-size:30px;color:#8cb6a0}
+.reports-workspace .report-details{border-radius:var(--et-radius,14px);box-shadow:var(--et-shadow,0 3px 12px #19372f06)}
+.reports-workspace .report-details>.report-section-header{padding:20px 22px;margin:0;border-bottom:1px solid #e3ebe6}
+.reports-workspace .user-table-toolbar{padding:14px 22px;font-size:14px}
+.reports-workspace .user-table th{font-size:14px;font-weight:600;white-space:nowrap;padding:15px 12px}
+.reports-workspace .user-table td{font-size:14px;padding:16px 12px;line-height:1.5}
+.reports-workspace .report-cell{display:inline-block;max-width:245px;vertical-align:middle;overflow-wrap:anywhere}
+.reports-workspace .report-amount{font-weight:600;font-variant-numeric:tabular-nums}
+.reports-workspace .report-student{display:flex;align-items:center;gap:10px;min-width:170px}
+.reports-workspace .report-student strong{font-size:14px;font-weight:600}
+.reports-workspace .report-student .initials-avatar{flex-shrink:0}
+.reports-workspace .user-table .status-badge,.reports-workspace .user-table .tuition-status{font-size:12px;white-space:nowrap}
+.reports-workspace .report-export-details{display:grid;grid-template-columns:90px 1fr;gap:10px}
+.reports-workspace .report-export-details dd{margin:0}
+.reports-workspace .modal{background:#122c2359}
+@media(max-width:1199px){.reports-workspace .report-metrics,.reports-workspace .report-metrics-five{grid-template-columns:repeat(2,minmax(0,1fr))}.reports-workspace .report-metrics-five>.report-kpi:last-child{grid-column:1/-1}.reports-workspace .report-charts{grid-template-columns:1fr}}
+@media(max-width:575px){.reports-workspace .report-tabs{gap:10px;margin:12px 0 18px}.reports-workspace .report-tabs>button{font-size:13.5px;gap:6px}.reports-workspace .report-tabs i{font-size:16px}.reports-workspace .report-filters{gap:12px}.reports-workspace .report-filter{flex-basis:calc(50% - 12px)}.reports-workspace .report-search{flex-basis:100%}.reports-workspace .report-metrics{gap:12px}.reports-workspace .dashboard-kpi .card-body{padding:16px}.reports-workspace .dashboard-kpi .kpi-icon{right:12px;top:14px;width:28px;height:28px}.reports-workspace .dashboard-kpi p{font-size:13px;padding-right:25px}.reports-workspace .dashboard-kpi h3,.reports-workspace .dashboard-kpi .kpi-currency-value{font-size:24px}.reports-workspace .report-chart{padding:16px}.reports-workspace .report-donut-layout{flex-direction:column;gap:0}.reports-workspace .report-donut{max-width:100%;width:220px;height:220px}.reports-workspace .report-chart-legend{width:100%;gap:12px}.reports-workspace .report-section-header h5{font-size:18px}.reports-workspace .report-axis-label{font-size:12px}.reports-workspace .report-chart-tooltip{margin-top:6px}.reports-workspace .user-table-toolbar{padding:14px 16px}.reports-workspace .report-details>.report-section-header{padding:18px 16px}}
+
+.reports-workspace td[data-column="Class"]{min-width:135px}
+.reports-workspace td[data-column="Subject"],.reports-workspace td[data-column="Grade"]{min-width:125px}
+.reports-workspace td[data-column="Teachers"],.reports-workspace td[data-column="Teaching Assistants"]{min-width:150px}
+.reports-workspace td[data-column="Student"]{min-width:190px}
+
+/* KAN-123 Financial: scoped composition of the approved report components. */
+
+
+
+.reports-workspace .financial-period-note{font-size:13px;color:#687e71;margin-top:14px;line-height:1.6}
+.reports-workspace .financial-charts-manager{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.reports-workspace .financial-charts .report-donut-layout{flex-direction:column;gap:8px}
+.reports-workspace .financial-charts .report-donut{width:140px;height:140px;max-width:100%}
+.reports-workspace .financial-charts .report-chart-legend{width:100%;gap:9px;font-size:12px}
+.reports-workspace .financial-charts .report-chart-legend strong{font-size:12px}
+
+.reports-workspace .financial-chart-state{border:1px solid #e3ebe6;border-radius:var(--et-radius,14px);background:white;padding:20px;min-height:300px;min-width:0}
+.reports-workspace .financial-chart-state h5{font-size:18px;font-weight:600}
+.reports-workspace .financial-record-selector{min-width:205px;max-width:100%}
+.reports-workspace .financial-record-selector select{font-size:14px;min-height:40px}
+.reports-workspace .financial-record-filters{padding:16px 22px;border-bottom:1px solid #e3ebe6}
+.reports-workspace .financial-record-filters .report-search{flex:2 1 240px}
+.reports-workspace .financial-record-filters>.report-filter:not(.report-search){flex:1 1 190px;max-width:280px}
+
+@media(max-width:1199px){.reports-workspace .financial-charts-manager{grid-template-columns:repeat(2,minmax(0,1fr))}.reports-workspace .financial-charts-manager>:last-child{grid-column:1/-1}.reports-workspace .financial-charts-manager>:last-child .report-donut-layout{flex-direction:row}.reports-workspace .financial-charts-manager>:last-child .report-chart-legend{max-width:340px}}
+@media(max-width:767px){.reports-workspace .financial-charts-manager{grid-template-columns:1fr}.reports-workspace .financial-charts-manager>:last-child .report-donut-layout{flex-direction:column}.reports-workspace .financial-record-filters{padding:16px}.reports-workspace .financial-record-filters>.report-filter:not(.report-search){max-width:none}.reports-workspace .financial-record-selector{min-width:175px}.reports-workspace .financial-workspace .report-details>.report-section-header{flex-wrap:wrap}.reports-workspace .financial-workspace .report-details>.report-section-header h5{font-size:18px}}
+/* Report SVG points have native black focus bounds around their transparent hit areas.
+   Replace only those point outlines; retain a mint indicator for keyboard focus. */
+.reports-workspace .report-chart{position:relative}
+.reports-workspace .report-chart .report-chart-point:focus{outline:none}
+.reports-workspace .report-chart .report-focus-ring{opacity:0;fill:none;stroke:#078444;stroke-width:2;pointer-events:none}
+.reports-workspace .report-chart .report-chart-point:focus-visible .report-focus-ring{opacity:1}
+.reports-workspace .report-chart .report-donut-segment:focus-visible{stroke:#078444;stroke-width:38;filter:drop-shadow(0 0 2px #07844466)}
+.reports-workspace .report-chart .report-donut-segment{transition:stroke-width 120ms ease}
+.reports-workspace .report-chart .report-month-label{font-size:12px}
+.reports-workspace .report-chart-meta{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:12px;color:#6d7e74}
+.reports-workspace .report-chart-info{position:relative;display:inline-flex}
+.reports-workspace .report-chart-info button{border:0;background:transparent;color:#668b76;padding:2px;border-radius:50%;line-height:1;display:inline-flex}
+.reports-workspace .report-chart-info button:focus-visible{outline:2px solid #078444;outline-offset:3px}
+.reports-workspace .report-info-tooltip{display:none;position:absolute;right:0;top:26px;z-index:5;width:230px;padding:9px 11px;border:1px solid #dcebe3;border-radius:8px;background:white;box-shadow:0 4px 15px #19372f17;color:#496456;font-size:12px;line-height:1.5;font-weight:400}
+.reports-workspace .report-chart-info:hover .report-info-tooltip,.reports-workspace .report-chart-info:focus-within .report-info-tooltip{display:block}
+.reports-workspace .report-chart .report-chart-tooltip{position:absolute;right:16px;top:55px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:7px;min-height:0;margin:0;padding:8px 11px;max-width:calc(100% - 32px);border:1px solid #dcebe3;border-radius:8px;background:#fff;box-shadow:0 4px 15px #19372f17;color:#496456;font-size:12px;line-height:1.4;pointer-events:none}
+.reports-workspace .report-chart .report-chart-tooltip strong{color:#19372f;font-weight:600}
+.reports-workspace .report-chart-percentage{display:inline;color:#7c8c83;font-size:11px;font-weight:400;margin-left:6px}
+.reports-workspace .financial-charts .report-donut{width:200px;height:200px}
+.reports-workspace .financial-charts .report-donut-layout{min-height:0;gap:12px}
+.reports-workspace .financial-record-filters .report-search{flex:2 1 240px}
+.reports-workspace .financial-record-filters>.report-filter:not(.report-search){max-width:350px}
+.reports-workspace .report-kpi{position:relative}
+.reports-workspace .report-kpi .kpi-icon i{font-size:20px;line-height:1}
+.reports-workspace .report-kpi-info{display:contents}
+.reports-workspace .report-kpi-info>button{position:absolute;right:16px;bottom:14px;border:0;background:transparent;color:#668b76;padding:2px;border-radius:50%;line-height:1}
+.reports-workspace .report-kpi-info>button:focus-visible{outline:2px solid #078444;outline-offset:3px}
+.reports-workspace .report-kpi-info .report-info-tooltip{left:10px;right:10px;top:auto;bottom:40px;width:auto}
+.reports-workspace .report-kpi-info:hover .report-info-tooltip,.reports-workspace .report-kpi-info:focus-within .report-info-tooltip{display:block}
+.reports-workspace .report-horizontal-scroll{max-height:260px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.reports-workspace .report-horizontal{display:block;width:100%;overflow:visible}
+.reports-workspace .report-horizontal-count{font-family:inherit;font-size:14px;font-weight:600;fill:#244b37}

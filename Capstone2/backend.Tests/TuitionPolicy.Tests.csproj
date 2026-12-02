@@ -16,6 +16,7 @@
     <Compile Remove="ScheduleCompatibility/**/*.cs" />
     <Compile Remove="AccountStatus/**/*.cs" />
     <Compile Remove="CenterSettings/**/*.cs" />
+    <Compile Remove="Reports/**/*.cs" />
     <Compile Remove="**/obj/**/*.cs" />
     <Compile Include="../backend/Services/Management/TuitionPolicy.cs" Link="TuitionPolicy.cs" />
   </ItemGroup>

@@ -117,6 +117,9 @@ obj/
 !/Capstone2/backend.Tests/CenterSettings/
 !/Capstone2/backend.Tests/CenterSettings/*.cs
 !/Capstone2/backend.Tests/CenterSettings/*.csproj
+!/Capstone2/backend.Tests/Reports/
+!/Capstone2/backend.Tests/Reports/*.cs
+!/Capstone2/backend.Tests/Reports/*.csproj
 
 # Operating System Files
 .DS_Store
