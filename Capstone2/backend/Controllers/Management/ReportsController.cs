@@ -1,52 +1,43 @@
-using System;
-using System.Threading.Tasks;
+using EduTrack.API.Helpers.Auth;
 using EduTrack.API.Services.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
-namespace EduTrack.API.Controllers.Management
+namespace EduTrack.API.Controllers.Management;
+
+[ApiController, Route("api/reports"), Authorize(Roles = JwtAuthHelper.RolesManagement)]
+public sealed class ReportsController(ReportReadService reports, IReportExportService exports) : ControllerBase
 {
-    [ApiController]
-    [Route("api/reports")]
-    public class ReportsController : ControllerBase
+    private bool Allowed(string category) => category is "students" or "tuition"
+        || (category is "classes" or "revenue" && User.IsInRole(JwtAuthHelper.RoleCenterManager));
+
+    [HttpGet("tuition/overdue")]
+    public async Task<IActionResult> Overdue([FromQuery, Range(1, int.MaxValue)] int? classId = null) =>
+        Ok(await reports.ReadOverdue(classId));
+
+    [HttpGet("{category}")]
+    public async Task<IActionResult> Read(string category, [FromQuery] ReportFilter filter)
     {
-        private readonly IReportExportService _reportExportService;
-
-        public ReportsController(IReportExportService reportExportService)
-        {
-            _reportExportService = reportExportService;
-        }
-
-        /// <summary>
-        /// Xuất báo cáo học phí & công nợ ra định dạng file Excel (.xlsx) bằng ClosedXML
-        /// GET: /api/reports/tuition/export
-        /// </summary>
-        [HttpGet("tuition/export")]
-        [AllowAnonymous] // Cho phép trình duyệt tải trực tiếp tệp tin
-        public async Task<IActionResult> ExportTuitionReport(
-            [FromQuery] int? classId = null,
-            [FromQuery] string? status = null,
-            [FromQuery] string? searchTerm = null,
-            [FromQuery] string? role = "Admin Staff")
-        {
-            try
-            {
-                var roleTitle = !string.IsNullOrWhiteSpace(role) && role.Equals("Center Manager", StringComparison.OrdinalIgnoreCase)
-                    ? "Center Manager"
-                    : "Admin Staff";
-
-                var fileBytes = await _reportExportService.ExportTuitionReportToExcelAsync(
-                    classId, status, searchTerm, roleTitle);
-
-                var fileName = $"Bao_Cao_Hoc_Phi_EduTrack_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-                const string contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-                return File(fileBytes, contentType, fileName);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { success = false, message = "Lỗi khi xuất file báo cáo Excel: " + ex.Message });
-            }
-        }
+        if (!Known(category)) return NotFound();
+        if (!Allowed(category)) return Forbid();
+        try { return Ok(await reports.Read(category, filter)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
+
+    [HttpGet("{category}/export")]
+    public async Task<IActionResult> Export(string category, [FromQuery] ReportFilter filter)
+    {
+        if (!Known(category)) return NotFound();
+        if (!Allowed(category)) return Forbid();
+        try
+        {
+            var role = User.IsInRole(JwtAuthHelper.RoleCenterManager) ? "Center Manager" : "Admin Staff";
+            var bytes = await exports.Export(category, filter, role);
+            var title = category switch { "students" => "Student", "classes" => "Class", "tuition" => "Tuition", _ => "Revenue" };
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"EduTrack_{title}_Report_{DateTimeOffset.UtcNow.ToOffset(ReportReadService.VietnamOffset):yyyyMMdd}.xlsx");
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+    private static bool Known(string category) => category is "students" or "classes" or "tuition" or "revenue";
 }

@@ -17,10 +17,11 @@ interface Props {
   value: string | number | null;
   currency?: 'VND';
   decorativeWatermark?: boolean;
+  iconName?: string;
 }
 
 /** Display-only presentation used exclusively by the two management dashboards. */
-export default function ManagementDashboardKpi({ kind, title, value, currency, decorativeWatermark = false }: Props) {
+export default function ManagementDashboardKpi({ kind, title, value, currency, decorativeWatermark = false, iconName }: Props) {
   const icon = icons[kind];
   const amount = currency ? formatVND(typeof value === 'number' ? value : null) : null;
   return <div className={`card dashboard-kpi h-100${currency ? ' dashboard-kpi--currency' : ''}`}>
@@ -33,8 +34,8 @@ export default function ManagementDashboardKpi({ kind, title, value, currency, d
             {currency ? <>{amount === '—' ? amount : amount!.slice(0, -4)}<span className="d-block kpi-currency-unit">VND</span></> : value}
           </h3>
         </div>
-        <div className={`kpi-icon bg-${icon.color}-subtle text-${icon.color}-emphasis`} data-kpi-icon={icon.label}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon.path} /></svg>
+        <div className={`kpi-icon bg-${icon.color}-subtle text-${icon.color}-emphasis`} data-kpi-icon={iconName ?? icon.label}>
+          {iconName ? <i className={`bi ${iconName}`} aria-hidden="true" /> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon.path} /></svg>}
         </div>
       </div>
     </div>

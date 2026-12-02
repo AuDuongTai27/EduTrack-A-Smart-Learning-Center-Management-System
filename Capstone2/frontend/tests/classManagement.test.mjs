@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, {before, after, mock} from "node:test";
 import {emptyClassForm, classToForm, validateClassForm as validateForm, classFormPayload, filterClasses, classDate, suggestedClassEndDate, classGradeLabel, groupClassesByGrade}
   from "../src/BLL/services/classManagementService.ts";
 
 const subjects = [{subjectId: 42, subjectName: "Toán", subjectCode: "MATH"}];
 const grades = [{gradeId: 7, gradeName: "Khối 7"}, {gradeId: 8, gradeName: "Khối 8"}];
 const validateClassForm = (form, subjects, mode = "create") => validateForm(form, subjects, mode, grades);
+// Keep date validation deterministic at the start of November 6 in Vietnam.
+before(() => mock.timers.enable({apis: ['Date'], now: new Date('2026-11-05T17:00:00Z')}));
+after(() => mock.timers.reset());
 const valid = (patch = {}) => ({...emptyClassForm(), className: " 7A ", gradeId: "7", subjectId: "42", tuitionFee: "0", startDate: "2026-11-06", ...patch});
 test("new classes have no invented room, fee, subject or dates", () => {
   const form = emptyClassForm();
@@ -43,17 +46,24 @@ test("names and room lengths match the backend fields", () => {
   assert.ok(validateClassForm(valid({className: "x".repeat(151)}), subjects).className);
   assert.ok(validateClassForm(valid({room: "x".repeat(51)}), subjects).room);
 });
-test("new classes allow only active/upcoming while existing classes retain their lifecycle states", () => {
-  for (const status of ["active", "upcoming"])
-    assert.deepEqual(validateClassForm(valid({status}), subjects, "create"), {});
-  for (const status of ["inactive", "completed", "unknown"])
+test("new classes allow only upcoming while existing classes retain their lifecycle states", () => {
+  assert.equal(emptyClassForm().status, "upcoming");
+  assert.deepEqual(validateClassForm(valid({status: "upcoming"}), subjects, "create"), {});
+  for (const status of ["active", "inactive", "completed", "unknown"])
     assert.ok(validateClassForm(valid({status}), subjects, "create").status);
-  for (const status of ["inactive", "completed"])
+  for (const status of ["upcoming", "active", "inactive", "completed"])
     assert.deepEqual(validateClassForm(valid({status}), subjects, "edit"), {});
 });
 test("payload has one explicitly selected subject and only editable scalar fields", () => {
   assert.deepEqual(classFormPayload(valid()), {className: "7A", gradeId: 7, subjectId: 42, room: null, tuitionFee: 0,
-    startDate: "2026-11-06", endDate: null, status: "active"});
+    startDate: "2026-11-06", endDate: null, status: "upcoming"});
+});
+
+test("creation rejects past Vietnam dates while metadata edits preserve historical dates", () => {
+  assert.equal(validateClassForm(valid({startDate: "2026-11-05"}), subjects).startDate, "Start date cannot be in the past.");
+  assert.deepEqual(validateClassForm(valid(), subjects), {});
+  assert.deepEqual(validateClassForm(valid({startDate: "2026-11-07"}), subjects), {});
+  assert.deepEqual(validateClassForm(valid({startDate: "2026-11-05"}), subjects, "edit"), {});
 });
 test("editing starts from exact server data including zero fee and missing room", () => {
   const form = classToForm({classId: 90, className: "9A", subjectId: 57, tuitionFee: 0,

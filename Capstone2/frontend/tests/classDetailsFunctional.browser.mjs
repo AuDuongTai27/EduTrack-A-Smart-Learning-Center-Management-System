@@ -41,6 +41,8 @@ async function until(expression, label) {
 }
 let classStatus='active', protectedReferences=false, enrolled=[], batchRejected=false, lostResponse=false, refreshFails=false;
 let savedName='English 8 · Evening', assignedTeacher=false, endedTeacher=false, writeFailure=false;
+let scheduleResponse = 'success', addedSessions = [], nextSessionId = 200;
+const scheduledSession = (sessionDate, input) => ({sessionId:nextSessionId++,classId:41,className:'API Class 41',subjectId:1,subjectName:'Science',sessionDate,startTime:input.startTime+':00',endTime:input.endTime+':00',room:input.room,status:'scheduled',hasAttendance:false,teachers:[],teachingAssistants:[]});
 const classItem=()=>({classId:41,className:savedName,gradeId:8,gradeName:'Grade 8',subjectId:1,subjectName:'English',subjectCode:'ENG',room:'Room A204',tuitionFee:1500000,startDate:'2026-11-01',endDate:'2027-05-31',status:classStatus});
 const teacher=()=>({teacherClassId:11,teacherId:703,teacherName:'Olivia Nguyen',teacherCode:'TCH003',classId:41,assignedAt:'2026-11-01',status:endedTeacher?'inactive':'active'});
 const assistant=()=>({taClassId:12,taId:704,taName:'Minh Tran',taCode:'TA004',classId:41,assignedAt:'2026-11-01',status:'active'});
@@ -56,17 +58,17 @@ function fixture(url) {
   if(p==='/api/classes/41')return classItem();
   if(p==='/api/classes')return [classItem()];
   if(p==='/api/grades')return [{gradeId:8,gradeName:'Grade 8',status:mode==='inactive-references'?'inactive':'active'},{gradeId:9,gradeName:'Inactive Grade',status:'inactive'}];
-  if(p==='/api/teacherclasses')return mode==='empty'?[]:[teacher(),...(assignedTeacher?[{...teacher(),teacherClassId:13,teacherId:705,teacherName:'Linh Pham',teacherCode:'TCH005',status:'active'}]:[])];
+  if(p==='/api/teacherclasses')return ['empty','no-teacher'].includes(mode)?[]:[teacher(),...(assignedTeacher?[{...teacher(),teacherClassId:13,teacherId:705,teacherName:'Linh Pham',teacherCode:'TCH005',status:'active'}]:[])];
   if(p==='/api/taclasses')return mode==='empty'?[]:[assistant()];
   if(p==='/api/studentclasses')return enrolled.length?enrolled.map(id=>({scId:id,studentId:id,studentCode:'ST'+id,studentName:id===805?'Linh Pham':'An Nguyen',classId:41,status:'active',enrolledDate:'2026-11-29'})):mode==='empty'?[]:[{scId:21,studentId:801,studentCode:'ST801',studentName:'An Nguyen',classId:41,status:'active',enrolledDate:'2026-11-02'}, {scId:22,studentId:802,studentCode:'ST802',studentName:'Bao Tran',classId:41,status:'active',enrolledDate:'2026-11-03'}, {scId:23,studentId:803,studentCode:'ST803',studentName:'Chi Le',classId:41,status:'dropped',enrolledDate:'2026-11-03'}, {scId:24,studentId:804,studentName:'Other Class Student',studentCode:'ST804',classId:99,status:'active'}];
-  if(p==='/api/classschedules')return mode==='empty'?[]:[{scheduleId:31,classId:41,dayOfWeek:'Monday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}, {scheduleId:32,classId:41,dayOfWeek:'Wednesday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}];
+  if(p==='/api/classschedules')return ['empty','no-schedule'].includes(mode)?[]:[{scheduleId:31,classId:41,dayOfWeek:'Monday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}, {scheduleId:32,classId:41,dayOfWeek:'Wednesday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}];
   if(p==='/api/classsessions')return mode==='empty'?[]:[{sessionId:91,classId:41,sessionDate:'2026-12-01',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'scheduled'}, {sessionId:92,classId:41,sessionDate:'2026-12-03',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'scheduled'}, {sessionId:93,classId:41,sessionDate:'2026-11-20',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',status:'completed'}];
   if(p==='/api/users')return [actor,{userId:703,userCode:'TCH003',fullName:'Olivia Nguyen',roles:['teacher'],status:'active'}, {userId:704,userCode:'TA004',fullName:'Minh Tran',roles:['teaching_assistant'],status:'active'}, {avatarUrl:'/uploads/fixture-teacher-profile.png',userId:705,userCode:'TCH005',fullName:'Linh Pham',roles:['teacher'],status:'active'}, {avatarUrl:'/uploads/fixture-assistant-profile.png',userId:706,userCode:'TA006',fullName:'Trang Vu',roles:['teaching_assistant'],status:'active'}];
   if(p==='/api/schedule/management/capabilities')return {canManageTemplates:mode!=='readonly',canCreateSessions:mode!=='readonly',classes:mode==='ineligible'?[]:[{...classItem(),teachers:[],teachingAssistants:[]}],earliestEffectiveFrom:'2026-11-30'};
   if(p==='/api/schedule/management/templates')return [{scheduleId:31,classId:41,dayOfWeek:'Monday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204',hasSessions:true,version:'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',versions:[{scheduleVersionId:301,effectiveFrom:'2026-11-02',effectiveTo:null,dayOfWeek:'Monday',startTime:'18:00:00',endTime:'19:30:00',room:'Room A204'}]}];
   if (p === '/api/schedule/classes') return mode === 'empty' ? [] : [{classId:41,className:'API Class 41',startDate:'2026-01-01',endDate:'2027-12-31',status:'active'}];
   if (p === '/api/schedule/management/capabilities') return {canManageTemplates:true,canCreateSessions:true,classes:mode==='empty'?[]:[{classId:41,className:'API Class 41',startDate:'2026-01-01',endDate:'2027-12-31',status:'active'}],earliestEffectiveFrom:'2026-11-30'};
-  if (p === '/api/schedule/sessions') return mode === 'empty' ? [] : [{sessionId:91,classId:41,className:'API Class 41',subjectId:1,subjectName:'Science',sessionDate:url.searchParams.get('from'),startTime:'18:00:00',endTime:'20:00:00',room:'R1',status:'scheduled',hasAttendance:false,teachers:[],teachingAssistants:[]}];
+  if (p === '/api/schedule/sessions') return mode === 'empty' ? [] : [{sessionId:91,classId:41,className:'API Class 41',subjectId:1,subjectName:'Science',sessionDate:url.searchParams.get('from'),startTime:'18:00:00',endTime:'20:00:00',room:'R1',status:'scheduled',hasAttendance:false,teachers:[],teachingAssistants:[]},...addedSessions.filter(s=>s.sessionDate>=url.searchParams.get('from')&&s.sessionDate<url.searchParams.get('toExclusive'))];
   if (p === '/api/management/notifications/sent') return mode === 'empty' ? [] : [{notificationId:91,title:'Confirmed sent notification',content:'Confirmed API content',type:'system',isRead:true,createdAt:'2026-11-28T01:00:00Z',recipientCount:1}];
   if (p === '/api/users') return mode === 'empty' ? [] : [actor,{...actor,userId:801,userCode:'FIXTURE801',fullName:'Fixture Student',roles:['student'],primaryRole:'student'}];
   if (/^\/api\/users\/\d+$/.test(p)) return actor;
@@ -107,6 +109,23 @@ async function paused(event) {
   if (method === 'GET') { reads.push(p); if (responseDelay) await delay(responseDelay); if (failures.has('*feature') && !['/api/auth/me','/api/user-selection','/api/centersettings'].includes(p) || failures.has(p) || failures.has('*learning') && (p.startsWith('/api/learning/') || p.startsWith('/api/teaching/'))) return fulfill({message:'HTTP Error '+failureStatus+': Controlled failure http://internal.example/private'},failureStatus); }
   if (method !== 'GET') {
     writes.push({ path: p, method, body: event.request.postData });
+    if(method==='POST'&&p.startsWith('/api/schedule/management/')) {
+      const input=JSON.parse(event.request.postData);
+      await delay(100);
+      if(scheduleResponse==='reject')return fulfill({message:'Room is already booked for this session.'},409);
+      if(p.endsWith('/sessions/direct')) {
+        const row=scheduledSession(input.sessionDate,input);addedSessions.push(row);return fulfill(row);
+      }
+      if(p.endsWith('/recurring')) {
+        const conflicts=scheduleResponse==='mixed'?input.weekMondays.slice(0,1):scheduleResponse==='all-conflicts'?input.weekMondays:[];
+        const rows=conflicts.map(weekMonday=>({weekMonday,sessionDate:weekMonday,startTime:input.startTime,endTime:input.endTime,reason:'Teacher is already assigned to another class.'}));
+        const valid=input.weekMondays.filter(week=>!conflicts.includes(week));
+        if(conflicts.length&&!input.skipConflicts)return fulfill({requiresConfirmation:true,createdCount:0,skippedCount:0,validCount:valid.length,conflicts:rows});
+        addedSessions.push(...valid.map(week=>scheduledSession(week,input)));
+        return fulfill({requiresConfirmation:false,createdCount:valid.length,skippedCount:conflicts.length,validCount:valid.length,conflicts:rows});
+      }
+      throw Error('Unexpected schedule write: '+p);
+    }
     if(p.endsWith('/enrollments/bulk')){if(batchRejected)return fulfill({message:'Student #805 is no longer eligible. No students were enrolled.'},409);const selected=JSON.parse(event.request.postData).studentIds;enrolled=[...new Set([...enrolled,...selected])];if(refreshFails)failures.add('/api/studentclasses');if(lostResponse){lostResponse=false;return send('Fetch.failRequest',{requestId:event.requestId,errorReason:'ConnectionFailed'},event.sessionId);}return fulfill({classId:41,newlyEnrolledStudentIds:selected,alreadyEnrolledStudentIds:[],totalConfirmed:selected.length});}
     if(p.endsWith('/status-transitions')){if(batchRejected)return fulfill({message:'Class status has changed. Reload the class before confirming.'},409);classStatus=JSON.parse(event.request.postData).targetStatus;return fulfill(classItem());}
     if(writeFailure)return fulfill({message:'Controlled save failure'},500);
@@ -190,9 +209,81 @@ try {
   async function selectTab(name){await evaluate("Array.from(document.querySelectorAll('[role=tab]')).find(b=>b.textContent.trim().startsWith("+JSON.stringify(name)+")).click()");await delay(150);}
   async function input(selector,value){await evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(value)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()");}
 
+  async function verifyManageSessions(role) {
+    addedSessions=[];scheduleResponse='success';
+    await button('Manage Sessions');await until("document.querySelector('#singleRoom')",'single/makeup form');
+    assert.equal(await evaluate("document.querySelector('#singleRoom').value"),'Room A204');
+    const sessionDate=await evaluate("['#singleSessionDate-year','#singleSessionDate-month','#singleSessionDate'].map(s=>document.querySelector(s).value).join('-')");
+    await input('#singleRoom','Verified Makeup Room');
+    await input('#singleEndTime','18');
+    const invalidWrites=writes.length;
+    await button('Create Session');await until("document.body.innerText.includes('start time is before the end time')",'single time validation');
+    assert.equal(writes.length,invalidWrites);
+    await input('#singleEndTime','20');scheduleResponse='reject';
+    await button('Create Session');await until("document.body.innerText.includes('Room is already booked')",'single conflict rejection');
+    assert.equal(addedSessions.length,0);
+    assert.equal(await evaluate("document.querySelector('#singleRoom').value"),'Verified Makeup Room');
+    assert.deepEqual(JSON.parse(writes.at(-1).body),{classId:41,sessionDate,startTime:'18:00',endTime:'20:00',room:'Verified Makeup Room'});
+    scheduleResponse='success';const singleWrites=writes.length,readCount=reads.length;
+    // Dispatch separate browser input events, allowing React to paint the busy state
+    // between user clicks rather than invoking two submits in one JavaScript task.
+    const createPoint=await evaluate("(()=>{const r=[...document.querySelectorAll('.modal button')].find(b=>b.textContent.trim()==='Create Session').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    for(const clickCount of [1,2]) {
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount,...createPoint});
+      await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount,...createPoint});
+    }
+    await until("!document.querySelector('.modal')&&document.body.innerText.includes('Added session on')",'confirmed single/makeup session');
+    assert.equal(writes.length,singleWrites+1,'busy single submission cannot duplicate');
+    assert.equal(addedSessions.length,1);
+    await until("document.body.innerText.includes('Verified Makeup Room')",'confirmed session reread in calendar');
+    assert.ok(reads.slice(readCount).includes('/api/schedule/sessions'));
+
+    async function recurringForm() {
+      await button('Manage Sessions');await button('Recurring Schedule');await until("document.querySelector('#recWeeksToggle')",'recurring form');
+      const before=writes.length;await button('Create Recurring Schedule');
+      await until("document.body.innerText.includes('Please select at least one study week')",'required study weeks');assert.equal(writes.length,before);
+      await button('Select study weeks...');
+      await evaluate("[...document.querySelectorAll('.modal input[type=checkbox]')].filter(e=>!e.disabled).slice(1,3).forEach(e=>e.click())");
+      await evaluate("document.querySelector('#recWeeksToggle').click()");
+      assert.equal(await evaluate("document.querySelector('#recWeeksToggle').textContent.trim()"),'2 weeks selected');
+      await input('#recRoom','Verified Recurring Room');
+    }
+    await recurringForm();const recurringWrites=writes.length;
+    await button('Create Recurring Schedule');await until("!document.querySelector('.modal')&&document.body.innerText.includes('Created 2 Monday session(s)')",'confirmed recurring sessions');
+    assert.equal(writes.length,recurringWrites+1);assert.equal(addedSessions.length,3);
+    const recurringInput=JSON.parse(writes.at(-1).body);
+    assert.deepEqual({...recurringInput,weekMondays:[]},{classId:41,dayOfWeek:'Monday',startTime:'18:00',endTime:'20:00',room:'Verified Recurring Room',weekMondays:[],skipConflicts:false});
+    assert.equal(recurringInput.weekMondays.length,2);
+    for(const week of recurringInput.weekMondays)assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(week)&&new Date(week+'T00:00:00Z').getUTCDay()===1&&week>='2026-11-01'&&week<='2027-05-31');
+    await until("document.body.innerText.includes('Verified Recurring Room')",'recurring calendar refresh');
+
+    await recurringForm();scheduleResponse='mixed';const beforeConflict=addedSessions.length;
+    await button('Create Recurring Schedule');await until("document.body.innerText.includes('Schedule Conflicts Detected')",'recurring conflict review');
+    assert.equal(addedSessions.length,beforeConflict,'conflict review persists nothing');
+    assert.match(await text(),/Teacher is already assigned to another class/);
+    await button('Back to Edit');assert.equal(await evaluate("document.querySelector('#recRoom').value"),'Verified Recurring Room');
+    assert.equal(await evaluate("document.querySelector('#recWeeksToggle').textContent.trim()"),'2 weeks selected');
+    await button('Create Recurring Schedule');await until("document.body.innerText.includes('Schedule Conflicts Detected')",'conflicts rechecked');
+    const skipWrites=writes.length;
+    await button('Create Valid Sessions Only (1) & Skip 1 Conflict(s)');
+    await until("!document.querySelector('.modal')&&document.body.innerText.includes('1 conflicting session(s) skipped')",'explicit valid-only confirmation');
+    assert.equal(writes.length,skipWrites+1);assert.equal(addedSessions.length,beforeConflict+1);
+    assert.deepEqual(JSON.parse(writes.at(-1).body),{...recurringInput,skipConflicts:true});
+
+    await recurringForm();scheduleResponse='all-conflicts';
+    await button('Create Recurring Schedule');await until("document.body.innerText.includes('Schedule Conflicts Detected')",'all-conflict review');
+    const allWrites=writes.length,allRows=addedSessions.length;
+    assert.equal(await evaluate("[...document.querySelectorAll('.modal button')].find(b=>b.textContent.includes('Create Valid Sessions Only')).disabled"),true);
+    await button('Create Valid Sessions Only (0) & Skip 2 Conflict(s)');assert.equal(writes.length,allWrites);assert.equal(addedSessions.length,allRows);
+    await button('Back to Edit');await button('Cancel');assert.equal(await evaluate("!!document.querySelector('.modal')"),false);
+    scheduleResponse='success';
+    await shot(role+'-manage-sessions-confirmed');
+    results.push(role+' single/makeup validation, conflict/retry, confirmed refresh, recurring weeks, conflict review/back/edit/skip and all-conflict guard');
+  }
+
   // Shared selection and final presentation acceptance, entirely isolated fixtures.
   await setActor('center-manager',1001); classStatus='active';
-  await visit('/center-manager/classes/41','data'); await selectTab('People');
+  await visit('/center-manager/classes/41','data'); await selectTab('Teaching Staff');
   for(const title of ['Assign Teacher','Assign Teaching Assistant']) {
     await button(title); await until("document.querySelector('.usp-row input')", title);
     await evaluate("document.querySelector('.usp-search').focus()");assert.equal(await evaluate("getComputedStyle(document.querySelector('.usp-search')).outlineStyle"),'none');assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.usp-search')).boxShadow"),'none');
@@ -221,7 +312,7 @@ try {
   classStatus='active';await visit('/center-manager/classes/41','data');
   await button('Manage Status');await evaluate("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);
   await button('Manage Status');await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);
-  await button('Manage Status');await selectTab('People');assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);
+  await button('Manage Status');await selectTab('Teaching Staff');assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);
   for(const title of ['Edit Class','Assign Teacher','Assign Teaching Assistant']) {await button('Manage Status');await button(title);await until("document.querySelector('.modal')",'other dialog');assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);await button('Cancel');}
   await button('Manage Status');await evaluate("document.querySelector('.cd-lifecycle > button').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))");await until("document.activeElement.getAttribute('role')==='menuitem'",'keyboard menu');await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await selectTab('Students');await button('Manage Status');await button('Enroll Students');await until("document.querySelector('.usp-row')",'enroll list');assert.equal(await evaluate("!!document.querySelector('[role=menu]')"),false);
@@ -239,7 +330,7 @@ try {
     for(const rosterMode of ['empty','data']) {
       await visit('/'+role+'/classes/41',rosterMode);
       assert.equal(await evaluate("Array.from(document.querySelectorAll('.cd-tab-content button')).some(b=>b.textContent.includes('Enroll Students'))"),false,'Overview is navigation only');
-      const roster="Array.from(document.querySelectorAll('.cd-panel')).find(p=>p.querySelector('h2')?.textContent==='Student roster')";
+      const roster="Array.from(document.querySelectorAll('.cd-panel')).find(p=>p.querySelector('h2')?.textContent==='Enrolled Students')";
       await shot(role+'-polish-overview-'+rosterMode);
       await evaluate(roster+".querySelector('.cd-panel-heading button').click()");
       assert.equal(await evaluate("document.querySelector('[role=tab][aria-selected=true]').id"),'class-tab-Students');
@@ -272,14 +363,14 @@ try {
       assert.ok(geometry.delta<=1,'chevron vertically centered');assert.equal(geometry.width,16);assert.equal(geometry.height,16);assert.equal(geometry.shrink,'0');await shot(role+'-polish-status-'+(opened?'open':'closed'));
     }
     await button('Manage Status');await selectTab('Overview');
-    for(const name of ['Overview','People','Students','Schedule']){await selectTab(name);await shot(role+'-'+name.toLowerCase());assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);}
-    for(const tab of ['Overview','People','Students']) {
+    for(const name of ['Overview','Teaching Staff','Students','Schedule']){await selectTab(name);await shot(role+'-'+name.toLowerCase());assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);}
+    for(const tab of ['Overview','Teaching Staff','Students']) {
       await selectTab(tab);
       const avatars=await evaluate("Array.from(document.querySelectorAll('.cd-tab-content .initials-avatar')).map(e=>({text:e.textContent,bg:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,width:getComputedStyle(e).width,radius:getComputedStyle(e).borderRadius}))");
       assert.ok(avatars.length>0,tab+' uses shared avatars');for(const avatar of avatars){assert.equal(avatar.bg,'rgb(234, 248, 241)');assert.equal(avatar.color,'rgb(5, 100, 60)');assert.equal(avatar.radius,'50%');assert.equal(avatar.width,tab==='Students'?'30px':'38px');}
       assert.equal(await evaluate("document.querySelectorAll('.cd-tab-content img').length"),0);await shot(role+'-initials-'+tab.toLowerCase());
     }
-    await selectTab('People');
+    await selectTab('Teaching Staff');
     for(const [title,expected] of [['Assign Teacher','LP'],['Assign Teaching Assistant','TV']]){
       await button(title);await until("document.querySelector('.usp-row .initials-avatar')",'initials picker');assert.equal(await evaluate("document.querySelector('.usp-row .initials-avatar').textContent"),expected);assert.equal(await evaluate("document.querySelectorAll('.user-selection-picker img').length"),0);assert.equal(await evaluate("getComputedStyle(document.querySelector('.usp-row .initials-avatar')).width"),'38px');await shot(role+'-initials-'+title.toLowerCase().replaceAll(' ','-'));await button('Cancel');
     }
@@ -287,15 +378,23 @@ try {
     await button('Edit Class');await until("document.querySelector('#class-className')",'editor');await until("document.querySelector('#class-subjectId')?.options.length>1",'catalogues');assert.equal(await evaluate("!!document.querySelector('select#class-status')"),false);assert.equal(await evaluate("Array.from(document.querySelector('#class-subjectId').options).some(o=>o.value==='2')||Array.from(document.querySelector('#class-gradeId').options).some(o=>o.value==='9')"),false);await shot(role+'-edit-active-references');await button('Cancel');
     protectedReferences=true;await button('Edit Class');await until("document.querySelector('#class-subjectId[aria-readonly=true]')",'protected references');await shot(role+'-protected-references');assert.equal(await evaluate("document.querySelector('#class-subjectId').getAttribute('title')"),'Locked because this class has existing records.');assert.equal(await evaluate("document.querySelector('#class-reference-lock-hint').classList.contains('visually-hidden')"),true);await button('Cancel');protectedReferences=false;
     for(const status of ['upcoming','active','inactive','completed']){classStatus=status;await visit('/'+role+'/classes/41','data');if(status!=='completed')await evaluate("document.querySelector('.cd-lifecycle > button').click()");else assert.equal(await evaluate("!!document.querySelector('.cd-lifecycle')"),false);await shot(role+'-'+status+'-actions');}
-    classStatus='upcoming';await visit('/'+role+'/classes/41','empty');await evaluate("document.querySelector('.cd-lifecycle > button').click()");await button('Activate Class');await shot(role+'-lifecycle-confirmation');const beforeWrites=writes.length;await evaluate("Array.from(document.querySelectorAll('.modal button')).find(b=>b.textContent==='Activate Class').click()");await until("!document.querySelector('.modal')&&document.querySelector('.cd-chips').innerText.toLowerCase().includes('active')",'lifecycle confirmed');assert.equal(writes.length,beforeWrites+1);
+    classStatus='upcoming';
+    for (const blockedMode of ['empty','no-teacher','no-schedule']) {
+      await visit('/'+role+'/classes/41',blockedMode);await button('Manage Status');
+      assert.equal(await evaluate("document.querySelector('[role=menuitem][aria-label=\"Activate Class\"]').disabled"),true,blockedMode+' blocks activation');
+      const beforeBlocked=writes.length;await button('Activate Class');
+      assert.equal(await evaluate("!!document.querySelector('.modal')"),false);
+      assert.equal(writes.length,beforeBlocked);
+    }
+    await visit('/'+role+'/classes/41','data');await evaluate("document.querySelector('.cd-lifecycle > button').click()");await button('Activate Class');await shot(role+'-lifecycle-confirmation');const beforeWrites=writes.length;await evaluate("Array.from(document.querySelectorAll('.modal button')).find(b=>b.textContent==='Activate Class').click()");await until("!document.querySelector('.modal')&&document.querySelector('.cd-chips').innerText.toLowerCase().includes('active')",'lifecycle confirmed');assert.equal(writes.length,beforeWrites+1);
     await visit('/'+role+'/classes/41','empty');await selectTab('Students');await shot(role+'-students-empty');await button('Enroll Students');await until("document.querySelector('.usp-row')",'candidate list');await shot(role+'-enroll-modal');assert.equal(await evaluate("document.querySelector('.modal').contains(document.activeElement)"),true,'modal owns focus');await evaluate("document.querySelector('.modal .btn-close').focus()");await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});assert.equal(await evaluate("document.querySelector('.modal').contains(document.activeElement)"),true,'Shift+Tab remains in modal');
     await input('.usp-search','Linh');assert.equal(await evaluate("document.querySelectorAll('.usp-row').length"),1);await input('.usp-search','ST801');assert.equal(await evaluate("document.querySelectorAll('.usp-row').length"),1);await input('.usp-search','zz-no-match');assert.match(await text(),/No matching users/);await input('.usp-search','');
     await evaluate("document.querySelector('[aria-label=\"Select An Nguyen\"]').click();document.querySelector('[aria-label=\"Select Bao Tran\"]').click()");await shot(role+'-multiple-selected');assert.match(await text(),/2 selected/);assert.equal(await evaluate("document.querySelector('[aria-label=\"Select Inactive Student\"]').disabled"),true);
     batchRejected=true;await button('Enroll Students');await until("document.body.innerText.includes('No students were enrolled')",'atomic rejection');await shot(role+'-enrollment-error');assert.equal(enrolled.length,0);await button('Check Saved Enrollments');await until("!document.body.innerText.includes('Check Saved Enrollments')",'reconciled rejection');batchRejected=false;
     const count=writes.length;await evaluate("(()=>{const b=Array.from(document.querySelectorAll('.modal button')).find(b=>b.textContent==='Enroll Students');b.click();b.click();})()");await until("!document.querySelector('.modal')",'enrollment confirmed');assert.equal(writes.length,count+1,'no concurrent duplicate submissions');await until("document.querySelectorAll('.cd-table tbody tr').length===2",'refreshed roster');await shot(role+'-enrollment-confirmed');assert.equal(await evaluate('location.pathname'),'/'+role+'/classes/41');
-    await selectTab('Overview');assert.equal(await evaluate("document.querySelector('.cd-stat strong').textContent"),'2');assert.equal(await evaluate("Array.from(document.querySelectorAll('.cd-tab-content button')).some(b=>b.textContent.includes('Enroll Students'))"),false);await selectTab('Students');await button('Enroll Students');await until("document.querySelector('.usp-row')",'modal from Students tab');await evaluate("document.querySelector('[aria-label=\"Select Linh Pham\"]').click()");lostResponse=true;await button('Enroll Students');await until("document.body.innerText.includes('Check Saved Enrollments')",'uncertain outcome');await button('Check Saved Enrollments');await until("!document.querySelector('.modal')",'lost response reconciled');
+    await selectTab('Overview');assert.equal(await evaluate("document.querySelector('#class-tab-Students .cd-tab-count').textContent"),'2');assert.equal(await evaluate("Array.from(document.querySelectorAll('.cd-tab-content button')).some(b=>b.textContent.includes('Enroll Students'))"),false);await selectTab('Students');await button('Enroll Students');await until("document.querySelector('.usp-row')",'modal from Students tab');await evaluate("document.querySelector('[aria-label=\"Select Linh Pham\"]').click()");lostResponse=true;await button('Enroll Students');await until("document.body.innerText.includes('Check Saved Enrollments')",'uncertain outcome');await button('Check Saved Enrollments');await until("!document.querySelector('.modal')",'lost response reconciled');
     await selectTab('Schedule');assert.equal(await evaluate("!!document.querySelector('.cd-panel-heading a[href$=\"/schedule?classId=41\"]')"),true);assert.equal(await evaluate("Array.from(document.querySelectorAll('.cd-tab-content button')).some(b=>/Create Sessions|Set Weekly/.test(b.textContent))"),false);
-    await visit('/'+role+'/schedule?classId=41','data');await until("document.body.innerText.includes('Back to Class Details')",'preselected schedule');await shot(role+'-schedule-preselected');await button('Manage Recurring Schedule & Generate Monthly Schedule');await until("document.querySelector('.modal')",'central recurring dialog');await until("document.body.innerText.includes('Weekly Recurring Sessions')",'central recurring forms loaded');assert.match(await text(),/Weekly Recurring Sessions/);await button('2. Auto-Generate Monthly Schedule');assert.match(await text(),/Check & Preview Monthly Schedule/);await button('Close');await button('Add Session / Makeup Session');await until("document.body.innerText.includes('Add New Session / Makeup Session')",'central direct create');await evaluate("document.querySelector('.modal .btn-close').click()");assert.equal(await evaluate("document.querySelector('a[href$=\"/classes/41\"]').textContent"),'Back to Class Details');assert.match(await text(),/Manage Recurring Schedule|Generate Monthly/);await button('Back to Class List');await until("document.querySelector('[aria-label=\"Select class to view schedule\"]')",'normal class list');await evaluate('history.back()');await until("document.body.innerText.includes('Back to Class Details')",'history selected class');
+    mode='data';await evaluate("document.querySelector('.cd-panel-heading a').click()");await until("document.body.innerText.includes('Back to Class Details')",'preselected schedule');await shot(role+'-schedule-preselected');await verifyManageSessions(role);assert.equal(await evaluate("document.querySelector('a[href$=\"/classes/41\"]').textContent"),'Back to Class Details');await evaluate("document.querySelector('a[href$=\"/classes/41\"]').click()");await until("location.pathname === "+JSON.stringify('/'+role+'/classes/41'),'return to Class Details');await visit('/'+role+'/schedule?classId=41','data');await until("document.body.innerText.includes('Back to Class List')",'direct schedule class list link');await button('Back to Class List');await until("document.querySelector('[aria-label=\"Select class to view schedule\"]')",'normal class list');await evaluate('history.back()');await until("document.body.innerText.includes('Back to Class List')",'history selected class');
     await visit('/'+role+'/schedule?classId=bad','data');assert.match(await text(),/invalid, unavailable or ineligible/);await shot(role+'-invalid-class-query');await button('Choose Class');
     failures=new Set(['/api/schedule/management/capabilities']);await visit('/'+role+'/schedule?classId=41','data');assert.equal(await evaluate("document.querySelectorAll('.et-state-page').length"),1);failures.clear();
 
@@ -309,12 +408,12 @@ try {
   }
   await setActor('center-manager',1001);classStatus='active';enrolled=[];
   for(const width of [1920,1440,1280,768,390,360]){
-    await send('Emulation.setDeviceMetricsOverride',{width,height:width<=390?844:1000,deviceScaleFactor:1,mobile:false});await visit('/center-manager/classes/41','data');for(const tab of ['Overview','People','Students','Schedule']){await selectTab(tab);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,tab+' '+width);}
+    await send('Emulation.setDeviceMetricsOverride',{width,height:width<=390?844:1000,deviceScaleFactor:1,mobile:false});await visit('/center-manager/classes/41','data');for(const tab of ['Overview','Teaching Staff','Students','Schedule']){await selectTab(tab);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,tab+' '+width);}
     await button('Manage Status');await until("document.querySelector('[role=menu]')",'responsive status menu');assert.equal(await evaluate("(()=>{const m=document.querySelector('[role=menu]'),r=m.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&m.contains(document.elementFromPoint(r.left+20,r.bottom-12));})()"),true,'menu stays visible and unclipped');await shot('manage-status-'+width);await button('Manage Status');
-    await selectTab('People');for(const title of ['Assign Teacher','Assign Teaching Assistant']){await button(title);await until("document.querySelector('.usp-row input')",'responsive staff');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);assert.equal(await evaluate("document.querySelector('.modal-footer').getBoundingClientRect().bottom <= innerHeight"),true);await shot(title.toLowerCase().replaceAll(' ','-')+'-'+width);await button('Cancel');}
-    await selectTab('Students');await button('Enroll Students');await until("document.querySelector('.usp-row')",'mobile enrollment');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);await shot('enrollment-'+width);await button('Cancel');await visit('/center-manager/schedule?classId=41','data');await until("document.body.innerText.includes('Back to Class Details')",'responsive selected schedule');await shot('schedule-'+width);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'selected schedule '+width+' overflow');results.push('responsive tabs, enrollment and selected schedule '+width);
+    await selectTab('Teaching Staff');for(const title of ['Assign Teacher','Assign Teaching Assistant']){await button(title);await until("document.querySelector('.usp-row input')",'responsive staff');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);assert.equal(await evaluate("document.querySelector('.modal-footer').getBoundingClientRect().bottom <= innerHeight"),true);await shot(title.toLowerCase().replaceAll(' ','-')+'-'+width);await button('Cancel');}
+    await selectTab('Students');await button('Enroll Students');await until("document.querySelector('.usp-row')",'mobile enrollment');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);await shot('enrollment-'+width);await button('Cancel');await visit('/center-manager/schedule?classId=41','data');await until("document.body.innerText.includes('Back to Class List')",'responsive selected schedule');await shot('schedule-'+width);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'selected schedule '+width+' overflow');results.push('responsive tabs, enrollment and selected schedule '+width);
   }
-  failures=new Set(['/api/studentclasses']);await visit('/center-manager/classes/41','data');assert.equal(await evaluate("document.querySelector('.cd-stat strong').textContent"),'—');failures.clear();
+  failures=new Set(['/api/studentclasses']);await visit('/center-manager/classes/41','data');assert.equal(await evaluate("document.querySelector('#class-tab-Students .cd-tab-count')"),null);failures.clear();
   failures=new Set(['/api/classes/41']);await visit('/center-manager/classes/41','data');assert.equal(await evaluate("document.querySelectorAll('.et-state-page').length"),1);failures.clear();
   assert.deepEqual(exceptions,[]);assert.deepEqual(interceptionErrors,[]);
   fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({results,reads,writes,exceptions,interceptionErrors,consoleErrors},null,2));console.log('PASS functional browser '+results.length+' groups');

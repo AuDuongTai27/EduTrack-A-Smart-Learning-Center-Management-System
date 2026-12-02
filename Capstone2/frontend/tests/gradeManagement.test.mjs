@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {before, after, test} from "node:test";
+import {before, after, test, mock} from "node:test";
 import {createServer} from "vite";
 import {normalizeGradeName, gradeNameError, filterGrades} from "../src/BLL/services/gradeManagementService.ts";
 import {validateClassForm, emptyClassForm} from "../src/BLL/services/classManagementService.ts";
@@ -7,10 +7,11 @@ import {validateClassForm, emptyClassForm} from "../src/BLL/services/classManage
 let server, api;
 const originalFetch = globalThis.fetch;
 before(async () => {
+  mock.timers.enable({apis: ['Date'], now: new Date('2026-11-05T17:00:00Z')});
   server = await createServer({configFile: false, server: {middlewareMode: true, watch: null, ws: false}, appType: "custom"});
   ({gradeManagementApi: api} = await server.ssrLoadModule("/src/api/gradeManagementApi.ts"));
 });
-after(async () => {globalThis.fetch = originalFetch; await server?.close();});
+after(async () => {globalThis.fetch = originalFetch; await server?.close(); mock.timers.reset();});
 
 test("grade names normalize Unicode/spacing and reject blank, control characters and excessive length", () => {
   assert.equal(normalizeGradeName("  Ｋhối\t  13  "), "Khối 13");

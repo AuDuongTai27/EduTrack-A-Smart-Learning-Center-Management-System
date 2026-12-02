@@ -31,6 +31,13 @@ test('malformed dates, duplicate IDs, wrong unread count and deleted Inbox fail 
     assert.throws(() => policy.validateSnapshot(bad));
   assert.equal(policy.validateSnapshot(snapshot([row(1)])).unreadCount, 1);
 });
+
+test('notification times preserve Vietnam dates and 24-hour formatting for UTC, offsets and legacy timestamps', () => {
+  for (const timestamp of ['2026-11-09T03:02:00Z', '2026-11-09T03:02:00', '2026-11-09T10:02:00+07:00'])
+    assert.equal(policy.notificationTime(timestamp), '09/11/2026, 10:02');
+  assert.equal(policy.notificationTime('2026-11-09T17:00:00Z'), '10/11/2026, 00:00');
+  assert.equal(policy.notificationTime('2026-11-09T16:59:00Z'), '09/11/2026, 23:59');
+});
 function globals() {
   globalThis.window = new EventTarget(); globalThis.document = new EventTarget(); document.visibilityState = 'visible';
   globalThis.localStorage = { setItem() {} };

@@ -30,11 +30,19 @@ namespace EduTrack.API.Controllers.Queries
         /// </summary>
         [HttpGet]
         [AllowAnonymous]
-        public async Task<ActionResult<IEnumerable<CenterSettingDto>>> GetAll()
+        public async Task<ActionResult<IEnumerable<PublicCenterSettingDto>>> GetAll()
         {
             var list = await _service.GetAllCenterSettingsAsync();
-            return Ok(list);
+            return Ok(list.Where(x => x.SettingKey == "center_name").Select(Public));
         }
+
+        [HttpGet("management")]
+        [Authorize(Roles = JwtAuthHelper.RoleCenterManager)]
+        public async Task<ActionResult<IEnumerable<CenterSettingDto>>> GetManagement() =>
+            Ok(await _service.GetAllCenterSettingsAsync());
+
+        private static PublicCenterSettingDto Public(CenterSettingDto item) => new()
+        { SettingId = item.SettingId, SettingKey = item.SettingKey, SettingValue = item.SettingValue };
 
         /// <summary>
         /// Lấy chi tiết CenterSetting theo ID
@@ -42,7 +50,7 @@ namespace EduTrack.API.Controllers.Queries
         /// </summary>
         [HttpGet("{id:int}")]
         [AllowAnonymous]
-        public async Task<ActionResult<CenterSettingDto>> GetById(int id)
+        public async Task<ActionResult<PublicCenterSettingDto>> GetById(int id)
         {
             var item = await _service.GetCenterSettingByIdAsync(id);
             if (item == null)
@@ -50,23 +58,29 @@ namespace EduTrack.API.Controllers.Queries
                 return NotFound(new { message = "Không tìm thấy dữ liệu có ID = " + id });
             }
 
-            return Ok(item);
+            return Ok(Public(item));
         }
 
         // PUT /api/centersettings/bulk
         [HttpPut("bulk")]
-        [Authorize(Roles = JwtAuthHelper.RolesManagement)]
+        [Authorize(Roles = JwtAuthHelper.RoleCenterManager)]
         public async Task<ActionResult<IReadOnlyList<CenterSettingDto>>> UpdateBulk(
             [FromBody] CenterSettingsBulkUpdateDto request)
         {
             try
             {
-                var saved = await _service.SaveSettingsAsync(request.Settings);
+                var updaterId = JwtAuthHelper.GetAuthenticatedUserId(User);
+                if (updaterId == null) return Unauthorized(new {message = "Authenticated Center Manager identity is required."});
+                var saved = await _service.SaveSettingsAsync(request.Settings, updaterId.Value);
                 return Ok(saved);
             }
             catch (ArgumentException ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (DbUpdateException)
             {
