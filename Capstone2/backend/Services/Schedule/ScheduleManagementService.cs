@@ -477,14 +477,6 @@ public sealed class ScheduleManagementService(EduTrackDbContext db, TimeProvider
             var startTime = session.StartTime;
             var endTime = session.EndTime;
 
-            var details = await db.ScheduleChangeRequestDetails.Include(d => d.Request).Where(d => d.SessionId == sessionId).ToListAsync(ct);
-            if (details.Count > 0)
-            {
-                var headers = details.Select(d => d.Request).ToList();
-                db.ScheduleChangeRequestDetails.RemoveRange(details);
-                db.ApprovalRequests.RemoveRange(headers);
-            }
-
             db.ClassSessions.Remove(session);
             await db.SaveChangesAsync(ct);
 
