@@ -17,9 +17,11 @@ namespace EduTrack.API.Models.EF
                 {
                     await context.Database.ExecuteSqlRawAsync(@"
                         CREATE TABLE IF NOT EXISTS `user_subjects` (
+                            `user_subject_id` int NOT NULL AUTO_INCREMENT,
                             `user_id` int NOT NULL,
                             `subject_id` int NOT NULL,
-                            PRIMARY KEY (`user_id`, `subject_id`),
+                            PRIMARY KEY (`user_subject_id`),
+                            UNIQUE KEY `IX_user_subjects_user_id_subject_id` (`user_id`, `subject_id`),
                             KEY `IX_user_subjects_subject_id` (`subject_id`),
                             CONSTRAINT `FK_user_subjects_users_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
                             CONSTRAINT `FK_user_subjects_subjects_subject_id` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE
@@ -27,9 +29,11 @@ namespace EduTrack.API.Models.EF
 
                     await context.Database.ExecuteSqlRawAsync(@"
                         CREATE TABLE IF NOT EXISTS `user_grades` (
+                            `user_grade_id` int NOT NULL AUTO_INCREMENT,
                             `user_id` int NOT NULL,
                             `grade_id` int NOT NULL,
-                            PRIMARY KEY (`user_id`, `grade_id`),
+                            PRIMARY KEY (`user_grade_id`),
+                            UNIQUE KEY `IX_user_grades_user_id_grade_id` (`user_id`, `grade_id`),
                             KEY `IX_user_grades_grade_id` (`grade_id`),
                             CONSTRAINT `FK_user_grades_users_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
                             CONSTRAINT `FK_user_grades_grades_grade_id` FOREIGN KEY (`grade_id`) REFERENCES `grades` (`grade_id`) ON DELETE CASCADE
@@ -37,10 +41,12 @@ namespace EduTrack.API.Models.EF
 
                     await context.Database.ExecuteSqlRawAsync(@"
                         CREATE TABLE IF NOT EXISTS `user_subject_grades` (
+                            `user_subject_grade_id` int NOT NULL AUTO_INCREMENT,
                             `user_id` int NOT NULL,
                             `subject_id` int NOT NULL,
                             `grade_id` int NOT NULL,
-                            PRIMARY KEY (`user_id`, `subject_id`, `grade_id`),
+                            PRIMARY KEY (`user_subject_grade_id`),
+                            UNIQUE KEY `IX_user_subject_grades_user_id_subject_id_grade_id` (`user_id`, `subject_id`, `grade_id`),
                             KEY `IX_user_subject_grades_subject_id` (`subject_id`),
                             KEY `IX_user_subject_grades_grade_id` (`grade_id`),
                             CONSTRAINT `FK_user_subject_grades_users_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,

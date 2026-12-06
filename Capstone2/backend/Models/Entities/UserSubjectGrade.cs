@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace EduTrack.API.Models.Entities
@@ -5,6 +6,10 @@ namespace EduTrack.API.Models.Entities
     [Table("user_subject_grades")]
     public class UserSubjectGrade
     {
+        [Key]
+        [Column("user_subject_grade_id")]
+        public int UserSubjectGradeId { get; set; }
+
         [Column("user_id")]
         public int UserId { get; set; }
 
