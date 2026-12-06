@@ -142,10 +142,11 @@ namespace EduTrack.API.Models.EF
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // 2b. UserSubject & UserGrade composite primary keys (Multi-specialty & Multi-grade for staff)
+            // 2b. UserSubject, UserGrade & UserSubjectGrade surrogate PKs with unique FK constraints
             modelBuilder.Entity<UserSubject>(entity =>
             {
-                entity.HasKey(us => new { us.UserId, us.SubjectId });
+                entity.HasKey(us => us.UserSubjectId);
+                entity.HasIndex(us => new { us.UserId, us.SubjectId }).IsUnique();
 
                 entity.HasOne(us => us.User)
                     .WithMany(u => u.UserSubjects)
@@ -160,7 +161,8 @@ namespace EduTrack.API.Models.EF
 
             modelBuilder.Entity<UserGrade>(entity =>
             {
-                entity.HasKey(ug => new { ug.UserId, ug.GradeId });
+                entity.HasKey(ug => ug.UserGradeId);
+                entity.HasIndex(ug => new { ug.UserId, ug.GradeId }).IsUnique();
 
                 entity.HasOne(ug => ug.User)
                     .WithMany(u => u.UserGrades)
@@ -175,7 +177,8 @@ namespace EduTrack.API.Models.EF
 
             modelBuilder.Entity<UserSubjectGrade>(entity =>
             {
-                entity.HasKey(usg => new { usg.UserId, usg.SubjectId, usg.GradeId });
+                entity.HasKey(usg => usg.UserSubjectGradeId);
+                entity.HasIndex(usg => new { usg.UserId, usg.SubjectId, usg.GradeId }).IsUnique();
 
                 entity.HasOne(usg => usg.User)
                     .WithMany(u => u.UserSubjectGrades)

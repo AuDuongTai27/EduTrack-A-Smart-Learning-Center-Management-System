@@ -1336,17 +1336,27 @@ namespace EduTrack.API.Migrations
 
             modelBuilder.Entity("EduTrack.API.Models.Entities.UserGrade", b =>
                 {
-                    b.Property<int>("UserId")
+                    b.Property<int>("UserGradeId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("user_id");
+                        .HasColumnName("user_grade_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("UserGradeId"));
 
                     b.Property<int>("GradeId")
                         .HasColumnType("int")
                         .HasColumnName("grade_id");
 
-                    b.HasKey("UserId", "GradeId");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserGradeId");
 
                     b.HasIndex("GradeId");
+
+                    b.HasIndex("UserId", "GradeId")
+                        .IsUnique();
 
                     b.ToTable("user_grades");
                 });
@@ -1430,40 +1440,60 @@ namespace EduTrack.API.Migrations
 
             modelBuilder.Entity("EduTrack.API.Models.Entities.UserSubject", b =>
                 {
-                    b.Property<int>("UserId")
+                    b.Property<int>("UserSubjectId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("user_id");
+                        .HasColumnName("user_subject_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("UserSubjectId"));
 
                     b.Property<int>("SubjectId")
                         .HasColumnType("int")
                         .HasColumnName("subject_id");
 
-                    b.HasKey("UserId", "SubjectId");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserSubjectId");
 
                     b.HasIndex("SubjectId");
+
+                    b.HasIndex("UserId", "SubjectId")
+                        .IsUnique();
 
                     b.ToTable("user_subjects");
                 });
 
             modelBuilder.Entity("EduTrack.API.Models.Entities.UserSubjectGrade", b =>
                 {
-                    b.Property<int>("UserId")
+                    b.Property<int>("UserSubjectGradeId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("user_id");
+                        .HasColumnName("user_subject_grade_id");
 
-                    b.Property<int>("SubjectId")
-                        .HasColumnType("int")
-                        .HasColumnName("subject_id");
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("UserSubjectGradeId"));
 
                     b.Property<int>("GradeId")
                         .HasColumnType("int")
                         .HasColumnName("grade_id");
 
-                    b.HasKey("UserId", "SubjectId", "GradeId");
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int")
+                        .HasColumnName("subject_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserSubjectGradeId");
 
                     b.HasIndex("GradeId");
 
                     b.HasIndex("SubjectId");
+
+                    b.HasIndex("UserId", "SubjectId", "GradeId")
+                        .IsUnique();
 
                     b.ToTable("user_subject_grades");
                 });
