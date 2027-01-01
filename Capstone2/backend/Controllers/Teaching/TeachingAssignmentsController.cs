@@ -8,6 +8,8 @@ using EduTrack.API.Helpers.Auth;
 using EduTrack.API.Models.DTOs;
 using EduTrack.API.Models.DTOs.Teaching;
 using EduTrack.API.Services.Interfaces;
+using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Services.Teaching.AiGrading;
 using EduTrack.API.Services.Teaching.Interfaces;
 
 namespace EduTrack.API.Controllers.Teaching
@@ -23,13 +25,57 @@ namespace EduTrack.API.Controllers.Teaching
     {
         private readonly ITeachingAssignmentService? _assignmentService;
         private readonly IAssignmentService? _queryService;
+        private readonly IAiSettingsService? _aiSettingsService;
+        private readonly AiProviderFactory? _aiProviderFactory;
 
         public TeachingAssignmentsController(
             ITeachingAssignmentService? assignmentService = null,
-            IAssignmentService? queryService = null)
+            IAssignmentService? queryService = null,
+            IAiSettingsService? aiSettingsService = null,
+            AiProviderFactory? aiProviderFactory = null)
         {
             _assignmentService = assignmentService;
             _queryService = queryService;
+            _aiSettingsService = aiSettingsService;
+            _aiProviderFactory = aiProviderFactory;
+        }
+
+        /// <summary>
+        /// Kiểm tra trạng thái bật/tắt AI Grading của trung tâm (không bao giờ trả API Key)
+        /// GET /api/teaching/assignments/ai-status
+        /// </summary>
+        [HttpGet("ai-status")]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
+        public async Task<IActionResult> GetAiGradingStatus()
+        {
+            if (_aiSettingsService == null)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    data = new AiGradingStatusDto { Enabled = false, Configured = false }
+                });
+            }
+
+            var cfg = await _aiSettingsService.GetResolvedConfigAsync();
+            var configured = !string.IsNullOrWhiteSpace(cfg.ApiKey) && !string.IsNullOrWhiteSpace(cfg.Model);
+            var (supportsVision, supportsNativePdf) = _aiProviderFactory != null
+                ? _aiProviderFactory.GetCapabilities(cfg.Provider)
+                : (false, false);
+
+            return Ok(new
+            {
+                success = true,
+                data = new AiGradingStatusDto
+                {
+                    Enabled = cfg.Enabled,
+                    Configured = configured,
+                    Provider = cfg.Provider,
+                    Model = cfg.Model,
+                    SupportsVision = supportsVision,
+                    SupportsNativePdf = supportsNativePdf
+                }
+            });
         }
 
         // =====================================================================

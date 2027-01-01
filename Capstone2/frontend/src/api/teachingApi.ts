@@ -31,6 +31,15 @@ import type {
 
 export * from '../BLL/models/teaching';
 
+export interface TeachingAiStatusDto {
+  enabled: boolean;
+  configured: boolean;
+  provider: string;
+  model: string;
+  supportsVision: boolean;
+  supportsNativePdf: boolean;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 function resolveTeachingUser(userId: number): number {
@@ -793,6 +802,27 @@ export const teachingApi = {
         err.message ||
           'Dịch vụ AI tạm thời không khả dụng hoặc đã hết hạn mức. Vui lòng thử lại sau hoặc chấm điểm thủ công.'
       );
+    }
+
+    const json = await res.json();
+    return json?.data ?? json;
+  },
+
+  /**
+   * GET /api/teaching/assignments/ai-status
+   * Kiểm tra trạng thái cấu hình AI Grading của trung tâm (không trả API key)
+   */
+  async getAiGradingStatus(): Promise<TeachingAiStatusDto> {
+    const res = await fetch(`${API_BASE_URL}/teaching/assignments/ai-status`, {
+      method: 'GET',
+      headers: {
+        ...getAuthHeaders(),
+      },
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      throw new Error('Unable to check AI grading status.');
     }
 
     const json = await res.json();

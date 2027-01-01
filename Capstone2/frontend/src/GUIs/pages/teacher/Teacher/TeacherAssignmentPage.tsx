@@ -6,7 +6,7 @@ import {
   StudentSubmissionsTable,
   AssignmentOverviewCard,
 } from "../../../components/teacher/Teacher/assignment";
-import teachingDAL, { type TeachingClassItemDto } from "../../../../DAL/teachingDAL";
+import teachingDAL, { type TeachingAiStatusDto, type TeachingClassItemDto } from "../../../../DAL/teachingDAL";
 import type { TeachingAssignmentItemDto, TeachingSubmissionItemDto } from "../../../../BLL/models/teaching/TeachingAssignmentDto";
 
 export default function TeacherAssignmentPage() {
@@ -23,6 +23,7 @@ export default function TeacherAssignmentPage() {
   const [assignment, setAssignment] = useState<TeachingAssignmentItemDto | any | null>(null);
   const [classInfo, setClassInfo] = useState<TeachingClassItemDto | null>(null);
   const [submissions, setSubmissions] = useState<TeachingSubmissionItemDto[] | any[]>([]);
+  const [aiStatus, setAiStatus] = useState<TeachingAiStatusDto | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -42,10 +43,21 @@ export default function TeacherAssignmentPage() {
         // 3. Fetch real submissions for this assignment
         const subs = await teachingDAL.getAssignmentSubmissions(numAssignmentId);
 
+        // 4. Check center AI grading availability when user is main Teacher
+        let status: TeachingAiStatusDto | null = null;
+        if (cls.myRoleInClass === "teacher") {
+          try {
+            status = await teachingDAL.getAiGradingStatus();
+          } catch {
+            status = null;
+          }
+        }
+
         if (isMounted) {
           setAssignment(asg);
           setClassInfo(cls);
           setSubmissions(subs);
+          setAiStatus(status);
         }
       } catch (err) {
         if (isMounted) setLoadError(dataError(err));
@@ -130,6 +142,7 @@ export default function TeacherAssignmentPage() {
                 : undefined
             }
             readOnly={classInfo?.myRoleInClass !== "teacher"}
+            aiStatus={aiStatus}
             onSubmissionGraded={handleSubmissionGraded}
             onAiEvaluated={(subId, aiScore, aiFeedback) => {
               setSubmissions((prev) =>

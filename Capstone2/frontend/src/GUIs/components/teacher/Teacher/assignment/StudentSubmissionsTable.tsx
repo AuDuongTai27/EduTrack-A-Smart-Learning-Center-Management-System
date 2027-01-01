@@ -4,7 +4,7 @@ import UserAvatar from '../../../Common/UserAvatar';
 import { useRef, useState } from "react";
 import type { SubmissionDto } from "../../../../../BLL/models/SubmissionDto";
 import type { TeachingSubmissionItemDto } from "../../../../../BLL/models/teaching/TeachingAssignmentDto";
-import teachingDAL, { DEFAULT_TEACHER_ID } from "../../../../../DAL/teachingDAL";
+import teachingDAL, { DEFAULT_TEACHER_ID, type TeachingAiStatusDto } from "../../../../../DAL/teachingDAL";
 
 export interface StudentSubmissionsTableProps {
   assignmentId?: number;
@@ -12,6 +12,7 @@ export interface StudentSubmissionsTableProps {
   hasRubric?: boolean;
   rubricFileName?: string;
   readOnly?: boolean;
+  aiStatus?: TeachingAiStatusDto | null;
   onSubmissionGraded?: (updated: TeachingSubmissionItemDto) => void;
   onAiEvaluated?: (submissionId: number, aiScore: number, aiFeedback: string) => void;
 }
@@ -22,6 +23,7 @@ function StudentSubmissionsTable({
   hasRubric = false,
   rubricFileName,
   readOnly = false,
+  aiStatus = null,
   onSubmissionGraded,
   onAiEvaluated,
 }: StudentSubmissionsTableProps) {
@@ -78,8 +80,17 @@ function StudentSubmissionsTable({
     }
   };
 
+  const aiUnavailable = aiStatus !== null && (!aiStatus.enabled || !aiStatus.configured);
+  const aiStatusMessage = aiStatus === null
+    ? null
+    : !aiStatus.enabled
+      ? "AI Grading is currently disabled in Center Settings. You can grade manually below."
+      : !aiStatus.configured
+        ? "AI API Key is not configured in Center Settings. Ask your Center Manager to set it up, or grade manually below."
+        : null;
+
   const handleRunAiGrading = async () => {
-    if (!selectedSub || !selectedSub.submissionId || readOnly || !hasRubric) return;
+    if (!selectedSub || !selectedSub.submissionId || readOnly || !hasRubric || aiUnavailable) return;
     try {
       setAiLoading(true);
       setAiError(null);
@@ -375,20 +386,27 @@ function StudentSubmissionsTable({
                     <div className="p-3 rounded-3 border mb-3" style={{ backgroundColor: "#F8FAFC", borderColor: "#CBD5E1" }}>
                       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div>
-                          <div className="fw-bold text-dark small d-flex align-items-center gap-1">
+                          <div className="fw-bold text-dark small d-flex align-items-center gap-1 flex-wrap">
                             <i className="bi bi-stars text-primary" />
                             <span>AI Grading Assistant (Human-in-the-Loop)</span>
+                            {aiStatus?.enabled && aiStatus?.configured && (
+                              <span className="badge bg-light text-secondary border fw-normal ms-1" style={{ fontSize: "10.5px" }}>
+                                {aiStatus.provider} &middot; {aiStatus.model}
+                              </span>
+                            )}
                           </div>
                           <small className="text-muted d-block">
-                            {hasRubric
-                              ? `Evaluates submission against Rubric (${rubricFileName || "Answer Key"})`
-                              : "Add a Rubric (PDF/Word/Image) to this assignment first to unlock AI grading"}
+                            {aiStatusMessage
+                              ? aiStatusMessage
+                              : hasRubric
+                                ? `Evaluates submission against Rubric (${rubricFileName || "Answer Key"})`
+                                : "Add a Rubric (PDF/Word/Image) to this assignment first to unlock AI grading"}
                           </small>
                         </div>
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 shadow-xs"
-                          disabled={!hasRubric || aiLoading || submittingGrade}
+                          disabled={!hasRubric || aiUnavailable || aiLoading || submittingGrade}
                           onClick={handleRunAiGrading}
                         >
                           {aiLoading ? (
