@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using EduTrack.API.Helpers.Auth;
@@ -32,6 +33,7 @@ builder.Services
     .AddScheme<AuthenticationSchemeOptions, JwtAuthenticationHandler>("Bearer", null);
 
 builder.Services.AddAuthorization();
+builder.Services.AddDataProtection().SetApplicationName("EduTrack.API");
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
