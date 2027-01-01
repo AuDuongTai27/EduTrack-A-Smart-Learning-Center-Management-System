@@ -340,6 +340,26 @@ namespace EduTrack.API.Services.Management.Implementation
 
             try
             {
+                // Hugging Face's GET /v1/models is a public catalog and ignores auth headers.
+                // Validate the token first via whoami-v2 so invalid/wrong-provider keys fail immediately.
+                if (provider == "huggingface")
+                {
+                    using var whoAmIRequest = new HttpRequestMessage(HttpMethod.Get, "https://huggingface.co/api/whoami-v2");
+                    whoAmIRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                    using var whoAmIResponse = await PingHttpClient.SendAsync(whoAmIRequest);
+                    if (!whoAmIResponse.IsSuccessStatusCode)
+                    {
+                        var whoAmIBody = await whoAmIResponse.Content.ReadAsStringAsync();
+                        return new FetchAiModelsResponseDto
+                        {
+                            Success = false,
+                            Provider = provider,
+                            Models = new List<AiModelOptionDto>(),
+                            Message = MapTestErrorMessage(provider, whoAmIResponse.StatusCode, whoAmIBody)
+                        };
+                    }
+                }
+
                 var url = $"{baseUrl.TrimEnd('/')}/models";
                 using var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
                 if (provider == "gemini")
