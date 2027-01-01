@@ -6,6 +6,7 @@ import centerSettingDAL from '../../../../DAL/centerSettingDAL';
 import type { CenterSettingDto } from '../../../../BLL/models/CenterSettingDto';
 import { CENTER_INFORMATION_KEYS, TUITION_SETTING_KEYS, settingsChanges, settingsDirty, settingsDraft, settingsErrors } from '../../../../BLL/services/centerSettingsService';
 import { CENTER_SETTINGS_UPDATED_EVENT } from '../../../../contexts/CenterSettingsContext';
+import AiGradingSettingsSection from './AiGradingSettingsSection';
 import './center-manager-settings.css';
 
 function SettingsSection({kind, settings}: {kind: 'information' | 'tuition'; settings: CenterSettingDto[]}) {
@@ -79,5 +80,5 @@ export default function CenterManagerSettingPage() {
   const header = <PageHeader title="Settings" breadcrumbItems={[{label:'Center Manager',path:'/center-manager'},{label:'Settings'}]} />;
   return <>{header}{query.error ? <DataState context="settings" size="page" error message={query.error} onRetry={query.reload} retrying={query.loading} />
     : query.loading || query.data === null ? <div className="py-4 text-muted" role="status"><span className="spinner-border spinner-border-sm me-2" />Loading settings...</div>
-    : <div className="et-settings"><SettingsSection kind="information" settings={query.data} /><SettingsSection kind="tuition" settings={query.data} /></div>}</>;
+    : <div className="et-settings"><SettingsSection kind="information" settings={query.data} /><SettingsSection kind="tuition" settings={query.data} /><AiGradingSettingsSection /></div>}</>;
 }

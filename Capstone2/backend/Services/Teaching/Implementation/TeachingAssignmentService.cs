@@ -9,6 +9,8 @@ using Microsoft.Extensions.Configuration;
 using EduTrack.API.Models.DTOs.Teaching;
 using EduTrack.API.Models.EF;
 using EduTrack.API.Models.Entities;
+using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Services.Teaching.AiGrading;
 using EduTrack.API.Services.Teaching.Interfaces;
 
 namespace EduTrack.API.Services.Teaching.Implementation
@@ -18,15 +20,24 @@ namespace EduTrack.API.Services.Teaching.Implementation
         private readonly EduTrackDbContext _context;
         private readonly IConfiguration? _configuration;
         private readonly IWebHostEnvironment? _env;
+        private readonly IAiSettingsService? _aiSettingsService;
+        private readonly AiDocumentPreprocessor? _documentPreprocessor;
+        private readonly AiProviderFactory? _aiProviderFactory;
 
         public TeachingAssignmentService(
             EduTrackDbContext context,
             IConfiguration? configuration = null,
-            IWebHostEnvironment? env = null)
+            IWebHostEnvironment? env = null,
+            IAiSettingsService? aiSettingsService = null,
+            AiDocumentPreprocessor? documentPreprocessor = null,
+            AiProviderFactory? aiProviderFactory = null)
         {
             _context = context;
             _configuration = configuration;
             _env = env;
+            _aiSettingsService = aiSettingsService;
+            _documentPreprocessor = documentPreprocessor;
+            _aiProviderFactory = aiProviderFactory;
         }
 
         public async Task<TeachingAssignmentItemDto> CreateAssignmentAsync(CreateTeachingAssignmentRequestDto request)
@@ -412,9 +423,6 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .Where(r => !string.IsNullOrWhiteSpace(r))
                 .ToHashSet();
 
-            bool isManager = roles.Contains("center_manager") || roles.Contains("admin_staff");
-            if (isManager) return;
-
             bool hasTeacherRole = roles.Contains("teacher");
             if (!hasTeacherRole)
             {
@@ -426,14 +434,20 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .AsNoTracking()
                 .AnyAsync(tc => tc.ClassId == classId && tc.TeacherId == userId && tc.Status == "active");
 
-            bool isAssignedTaInClass = await _context.TaClasses
-                .AsNoTracking()
-                .AnyAsync(tac => tac.ClassId == classId && tac.TaId == userId && tac.Status == "active");
-
-            if (isAssignedTaInClass && !isAssignedTeacherInClass)
+            if (!isAssignedTeacherInClass)
             {
+                bool isAssignedTaInClass = await _context.TaClasses
+                    .AsNoTracking()
+                    .AnyAsync(tac => tac.ClassId == classId && tac.TaId == userId && tac.Status == "active");
+
+                if (isAssignedTaInClass)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Trong lớp học này bạn đang giữ vai trò Trợ giảng (TA) nên không được sử dụng AI chấm điểm hay sửa Rubric. Bạn vẫn có thể chấm bài và sửa điểm thủ công.");
+                }
+
                 throw new UnauthorizedAccessException(
-                    "Trong lớp học này bạn đang giữ vai trò Trợ giảng (TA) nên không được sử dụng AI chấm điểm hay sửa Rubric. Bạn vẫn có thể chấm bài và sửa điểm thủ công.");
+                    "Bạn không được phân công làm Giáo viên chính (Teacher) của lớp học này nên không có quyền gắn Rubric hoặc sử dụng AI chấm điểm.");
             }
         }
 
@@ -498,15 +512,27 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 throw new InvalidOperationException("Học sinh này chưa nộp file bài làm nên không thể dùng AI chấm điểm.");
             }
 
-            if (_configuration == null)
+            if (_aiSettingsService == null || _documentPreprocessor == null || _aiProviderFactory == null)
             {
-                throw new InvalidOperationException("Chưa tải được cấu hình hệ thống cho dịch vụ AI.");
+                throw new InvalidOperationException("Dịch vụ AI Multi-Provider chưa được đăng ký đầy đủ trên máy chủ.");
+            }
+
+            var aiConfig = await _aiSettingsService.GetResolvedConfigAsync();
+            if (!aiConfig.Enabled)
+            {
+                throw new InvalidOperationException(
+                    "Tính năng chấm bài AI hiện đang được tắt bởi Quản lý trung tâm (Center Settings). Vui lòng chấm điểm thủ công.");
+            }
+
+            if (string.IsNullOrWhiteSpace(aiConfig.ApiKey))
+            {
+                throw new InvalidOperationException(
+                    "Trung tâm chưa cấu hình API Key cho dịch vụ AI trong Center Settings. Vui lòng liên hệ Center Manager hoặc chấm điểm thủ công.");
             }
 
             var studentName = submission.Student?.FullName ?? $"Student #{submission.StudentId}";
 
-            var (aiScore, aiFeedback, rawJson) = await TeachingAiGradingHelper.CallOpenAiGradingAsync(
-                _configuration,
+            var input = _documentPreprocessor.BuildInput(
                 _env,
                 assignment.Title,
                 assignment.Description,
@@ -517,12 +543,20 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 studentName,
                 submission.FileUrl);
 
+            var provider = _aiProviderFactory.GetProvider(aiConfig.Provider);
+            var aiResult = await provider.GradeAsync(input, aiConfig);
+            var aiScore = aiResult.Score;
+            var aiFeedback = aiResult.Feedback;
+            var rawJson = aiResult.RawJson;
+
             // Human-in-the-loop: Chỉ cập nhật ai_score và ai_feedback_json (bản nháp của AI), KHÔNG ghi vào score chính thức cho đến khi Teacher bấm Confirm!
             submission.AiScore = aiScore;
             submission.AiFeedbackJson = JsonSerializer.Serialize(new
             {
                 aiScore,
                 aiFeedback,
+                provider = aiResult.Provider,
+                model = aiResult.Model,
                 evaluatedAt = DateTime.UtcNow.ToString("o")
             });
 

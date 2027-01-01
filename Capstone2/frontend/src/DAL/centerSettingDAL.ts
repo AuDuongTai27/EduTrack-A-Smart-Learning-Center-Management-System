@@ -1,4 +1,13 @@
-import { centerSettingApi, type CenterSettingChange } from '../api/centerSettingApi';
+import {
+  centerSettingApi,
+  type AiGradingSettingsDto,
+  type CenterSettingChange,
+  type FetchAiModelsPayload,
+  type FetchAiModelsResult,
+  type TestAiConnectionPayload,
+  type TestAiConnectionResult,
+  type UpdateAiGradingSettingsPayload,
+} from '../api/centerSettingApi';
 import type { CenterSettingDto } from '../BLL/models/CenterSettingDto';
 
 export interface CenterSettingsFetchResult {
@@ -28,6 +37,22 @@ export const centerSettingDAL = {
 
   async saveSettings(settings: CenterSettingChange[]): Promise<CenterSettingDto[]> {
     return centerSettingApi.updateBulk(settings);
+  },
+
+  async getAiSettings(): Promise<AiGradingSettingsDto> {
+    return centerSettingApi.getAiSettings();
+  },
+
+  async saveAiSettings(payload: UpdateAiGradingSettingsPayload): Promise<AiGradingSettingsDto> {
+    return centerSettingApi.saveAiSettings(payload);
+  },
+
+  async testAiConnection(payload: TestAiConnectionPayload): Promise<TestAiConnectionResult> {
+    return centerSettingApi.testAiConnection(payload);
+  },
+
+  async fetchAiModels(payload: FetchAiModelsPayload): Promise<FetchAiModelsResult> {
+    return centerSettingApi.fetchAiModels(payload);
   },
 
   getSettingValue(settings: CenterSettingDto[], key: string, defaultValue = ''): string {

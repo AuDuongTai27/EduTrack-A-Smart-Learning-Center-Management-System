@@ -8,6 +8,8 @@ using EduTrack.API.Helpers.Auth;
 using EduTrack.API.Models.DTOs;
 using EduTrack.API.Models.DTOs.Teaching;
 using EduTrack.API.Services.Interfaces;
+using EduTrack.API.Services.Management.Interfaces;
+using EduTrack.API.Services.Teaching.AiGrading;
 using EduTrack.API.Services.Teaching.Interfaces;
 
 namespace EduTrack.API.Controllers.Teaching
@@ -23,13 +25,57 @@ namespace EduTrack.API.Controllers.Teaching
     {
         private readonly ITeachingAssignmentService? _assignmentService;
         private readonly IAssignmentService? _queryService;
+        private readonly IAiSettingsService? _aiSettingsService;
+        private readonly AiProviderFactory? _aiProviderFactory;
 
         public TeachingAssignmentsController(
             ITeachingAssignmentService? assignmentService = null,
-            IAssignmentService? queryService = null)
+            IAssignmentService? queryService = null,
+            IAiSettingsService? aiSettingsService = null,
+            AiProviderFactory? aiProviderFactory = null)
         {
             _assignmentService = assignmentService;
             _queryService = queryService;
+            _aiSettingsService = aiSettingsService;
+            _aiProviderFactory = aiProviderFactory;
+        }
+
+        /// <summary>
+        /// Kiểm tra trạng thái bật/tắt AI Grading của trung tâm (không bao giờ trả API Key)
+        /// GET /api/teaching/assignments/ai-status
+        /// </summary>
+        [HttpGet("ai-status")]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
+        public async Task<IActionResult> GetAiGradingStatus()
+        {
+            if (_aiSettingsService == null)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    data = new AiGradingStatusDto { Enabled = false, Configured = false }
+                });
+            }
+
+            var cfg = await _aiSettingsService.GetResolvedConfigAsync();
+            var configured = !string.IsNullOrWhiteSpace(cfg.ApiKey) && !string.IsNullOrWhiteSpace(cfg.Model);
+            var (supportsVision, supportsNativePdf) = _aiProviderFactory != null
+                ? _aiProviderFactory.GetCapabilities(cfg.Provider)
+                : (false, false);
+
+            return Ok(new
+            {
+                success = true,
+                data = new AiGradingStatusDto
+                {
+                    Enabled = cfg.Enabled,
+                    Configured = configured,
+                    Provider = cfg.Provider,
+                    Model = cfg.Model,
+                    SupportsVision = supportsVision,
+                    SupportsNativePdf = supportsNativePdf
+                }
+            });
         }
 
         // =====================================================================
@@ -320,7 +366,7 @@ namespace EduTrack.API.Controllers.Teaching
         /// PUT /api/teaching/assignments/{id}/rubric
         /// </summary>
         [HttpPut("{id:int}/rubric")]
-        [Authorize(Roles = JwtAuthHelper.RolesTeaching)]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
         public async Task<IActionResult> UpdateAssignmentRubric(int id, [FromBody] UpdateAssignmentRubricRequestDto request)
         {
             if (id <= 0 || request == null || string.IsNullOrWhiteSpace(request.AnswerKeyFileUrl))
@@ -328,11 +374,7 @@ namespace EduTrack.API.Controllers.Teaching
                 return BadRequest(new { success = false, message = "Vui lòng chọn file Rubric / Đáp án (PDF hoặc Word) hợp lệ." });
             }
 
-            request.RequestedBy = JwtAuthHelper.ResolveEffectiveUserId(
-                User,
-                request.RequestedBy > 0 ? request.RequestedBy : 3,
-                JwtAuthHelper.RoleTeacher,
-                JwtAuthHelper.RoleTeachingAssistant);
+            request.RequestedBy = JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0;
 
             try
             {
@@ -363,7 +405,7 @@ namespace EduTrack.API.Controllers.Teaching
         /// POST /api/teaching/assignments/{id}/submissions/{submissionId}/ai-grade
         /// </summary>
         [HttpPost("{id:int}/submissions/{submissionId:int}/ai-grade")]
-        [Authorize(Roles = JwtAuthHelper.RolesTeaching)]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
         public async Task<IActionResult> AiEvaluateSubmission(int id, int submissionId, [FromBody] AiGradeSubmissionRequestDto? request)
         {
             if (id <= 0 || submissionId <= 0)
@@ -371,11 +413,7 @@ namespace EduTrack.API.Controllers.Teaching
                 return BadRequest(new { success = false, message = "Mã bài tập hoặc mã bài nộp không hợp lệ." });
             }
 
-            var requestedBy = JwtAuthHelper.ResolveEffectiveUserId(
-                User,
-                request != null && request.RequestedBy > 0 ? request.RequestedBy : 3,
-                JwtAuthHelper.RoleTeacher,
-                JwtAuthHelper.RoleTeachingAssistant);
+            var requestedBy = JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0;
 
             try
             {

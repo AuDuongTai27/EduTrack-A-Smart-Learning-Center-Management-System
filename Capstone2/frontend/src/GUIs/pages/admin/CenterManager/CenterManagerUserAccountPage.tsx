@@ -800,7 +800,7 @@ export default function CenterManagerUserAccountPage() {
                               key={opt.value}
                               type="button"
                               className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
-                                checked ? "btn-primary shadow-sm" : "btn-outline-secondary bg-white"
+                                checked ? "btn-primary shadow-sm" : "btn-outline-secondary"
                               }`}
                               onClick={() => {
                                 const nextRoles = toggleRoleSelection(addForm.roles, opt.value);
@@ -873,7 +873,7 @@ export default function CenterManagerUserAccountPage() {
                                     key={subj.subjectId}
                                     type="button"
                                     className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
-                                      checked ? "btn-primary shadow-sm" : "btn-outline-secondary bg-white"
+                                      checked ? "btn-primary shadow-sm" : "btn-outline-secondary"
                                     }`}
                                     onClick={() =>
                                       setAddForm({
@@ -965,7 +965,7 @@ export default function CenterManagerUserAccountPage() {
                                               className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
                                                 checked
                                                   ? "btn-info text-white shadow-sm"
-                                                  : "btn-outline-secondary bg-white"
+                                                  : "btn-outline-secondary"
                                               }`}
                                               onClick={() =>
                                                 setAddForm({
@@ -1092,7 +1092,7 @@ export default function CenterManagerUserAccountPage() {
                               key={opt.value}
                               type="button"
                               className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
-                                checked ? "btn-primary shadow-sm" : "btn-outline-secondary bg-white"
+                                checked ? "btn-primary shadow-sm" : "btn-outline-secondary"
                               }`}
                               onClick={() => {
                                 const nextRoles = toggleRoleSelection(editForm.roles, opt.value);
@@ -1152,7 +1152,7 @@ export default function CenterManagerUserAccountPage() {
                                     key={subj.subjectId}
                                     type="button"
                                     className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
-                                      checked ? "btn-primary shadow-sm" : "btn-outline-secondary bg-white"
+                                      checked ? "btn-primary shadow-sm" : "btn-outline-secondary"
                                     }`}
                                     onClick={() =>
                                       setEditForm({
@@ -1243,7 +1243,7 @@ export default function CenterManagerUserAccountPage() {
                                               className={`btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold ${
                                                 checked
                                                   ? "btn-info text-white shadow-sm"
-                                                  : "btn-outline-secondary bg-white"
+                                                  : "btn-outline-secondary"
                                               }`}
                                               onClick={() =>
                                                 setEditForm({

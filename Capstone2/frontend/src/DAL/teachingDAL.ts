@@ -22,6 +22,7 @@ import {
   type TeachingAssignmentItemDto,
   type TeachingSubmissionItemDto,
   type GradeTeachingSubmissionRequest,
+  type TeachingAiStatusDto,
 } from '../api/teachingApi';
 import type { ApprovalRequestDto } from '../BLL/models/ApprovalRequestDto';
 import type { TeachingDashboardDto } from '../BLL/models/teaching/TeachingDashboardDto';
@@ -49,6 +50,7 @@ export type {
   TeachingAssignmentItemDto,
   TeachingSubmissionItemDto,
   GradeTeachingSubmissionRequest,
+  TeachingAiStatusDto,
   TeachingClassStudentItemDto,
   TeachingStudentProgressDetailDto,
   TeachingStudentEvaluationItemDto,
@@ -459,6 +461,10 @@ export const teachingDAL = {
       submissionId,
       resolveTeachingUserId(requestedBy)
     );
+  },
+
+  async getAiGradingStatus(): Promise<TeachingAiStatusDto> {
+    return await teachingApi.getAiGradingStatus();
   },
 
   /**

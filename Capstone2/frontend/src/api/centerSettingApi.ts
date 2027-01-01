@@ -8,6 +8,60 @@ export interface CenterSettingChange {
   settingValue: string | null;
 }
 
+export type AiProviderKey = 'gemini' | 'huggingface' | 'openai' | 'custom';
+
+export interface AiGradingSettingsDto {
+  enabled: boolean;
+  provider: AiProviderKey;
+  model: string;
+  baseUrl: string | null;
+  hasApiKey: boolean;
+  maskedApiKey: string | null;
+  updatedByName: string | null;
+}
+
+export interface UpdateAiGradingSettingsPayload {
+  enabled: boolean;
+  provider: AiProviderKey;
+  model: string;
+  baseUrl: string | null;
+  apiKey?: string | null;
+  clearApiKey?: boolean;
+}
+
+export interface TestAiConnectionPayload {
+  provider: AiProviderKey;
+  model: string;
+  baseUrl: string | null;
+  apiKey?: string | null;
+}
+
+export interface TestAiConnectionResult {
+  success: boolean;
+  provider: string;
+  model: string;
+  latencyMs: number;
+  message: string;
+}
+
+export interface AiModelOption {
+  id: string;
+  displayName: string;
+}
+
+export interface FetchAiModelsPayload {
+  provider: AiProviderKey;
+  baseUrl: string | null;
+  apiKey?: string | null;
+}
+
+export interface FetchAiModelsResult {
+  success: boolean;
+  provider: string;
+  models: AiModelOption[];
+  message: string;
+}
+
 async function responseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => null);
@@ -49,6 +103,42 @@ export const centerSettingApi = {
     if (saved.length !== settings.length || !settings.every(s => saved.some(row => row.settingKey === s.settingKey)))
       throw new Error('The server did not confirm all requested settings. Reload to check saved values before retrying.');
     return saved;
+  },
+
+  async getAiSettings(): Promise<AiGradingSettingsDto> {
+    const res = await fetch(`${API_BASE_URL}/centersettings/ai`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() },
+      cache: 'no-store',
+    });
+    return responseJson<AiGradingSettingsDto>(res);
+  },
+
+  async saveAiSettings(payload: UpdateAiGradingSettingsPayload): Promise<AiGradingSettingsDto> {
+    const res = await fetch(`${API_BASE_URL}/centersettings/ai`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    return responseJson<AiGradingSettingsDto>(res);
+  },
+
+  async testAiConnection(payload: TestAiConnectionPayload): Promise<TestAiConnectionResult> {
+    const res = await fetch(`${API_BASE_URL}/centersettings/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    return responseJson<TestAiConnectionResult>(res);
+  },
+
+  async fetchAiModels(payload: FetchAiModelsPayload): Promise<FetchAiModelsResult> {
+    const res = await fetch(`${API_BASE_URL}/centersettings/ai/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    return responseJson<FetchAiModelsResult>(res);
   },
 };
 

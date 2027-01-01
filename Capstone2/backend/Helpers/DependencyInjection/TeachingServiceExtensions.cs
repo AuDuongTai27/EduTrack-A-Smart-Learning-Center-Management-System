@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using EduTrack.API.Services.Teaching.AiGrading;
 using EduTrack.API.Services.Teaching.Interfaces;
 using EduTrack.API.Services.Teaching.Implementation;
 
@@ -20,6 +21,10 @@ namespace EduTrack.API.Helpers.DependencyInjection
             services.AddScoped<ITeachingNotificationService, TeachingNotificationService>();
             services.AddScoped<ITeachingProfileService, TeachingProfileService>();
             services.AddScoped<ITeachingAttendanceService, TeachingAttendanceService>();
+            services.AddSingleton<AiDocumentPreprocessor>();
+            services.AddSingleton<GeminiGradingProvider>();
+            services.AddSingleton<OpenAiCompatibleProvider>();
+            services.AddSingleton<AiProviderFactory>();
             services.AddScoped<ITeachingAssignmentService, TeachingAssignmentService>();
             return services;
         }

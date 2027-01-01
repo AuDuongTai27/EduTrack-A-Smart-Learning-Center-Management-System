@@ -302,12 +302,6 @@ function StudentSubmissionsTable({
                         {selectedSub.fileUrl ? selectedSub.fileUrl.split("/").pop() : "View/Download File"}
                       </a>
                     </div>
-                    {selectedSub.aiScore !== null && selectedSub.aiScore !== undefined && (
-                      <div className="d-flex justify-content-between align-items-center mt-2">
-                        <span className="text-muted small">AI Suggested Score:</span>
-                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1">{selectedSub.aiScore} / 10</span>
-                      </div>
-                    )}
                   </div>
 
                   <div className="mb-3">

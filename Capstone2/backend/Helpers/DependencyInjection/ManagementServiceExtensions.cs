@@ -23,6 +23,7 @@ namespace EduTrack.API.Helpers.DependencyInjection
             services.AddScoped<IManagementTuitionService, ManagementTuitionService>();
             services.AddScoped<IManagementApprovalRequestService, ManagementApprovalRequestService>();
             services.AddScoped<IManagementNotificationService, ManagementNotificationService>();
+            services.AddScoped<IAiSettingsService, AiSettingsService>();
             services.AddScoped<IReportExportService, ReportExportService>();
             services.AddSingleton<TimeProvider>(TimeProvider.System);
             services.AddScoped<ReportReadService>();
