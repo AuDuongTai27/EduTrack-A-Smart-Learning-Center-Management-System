@@ -3,6 +3,7 @@ import { DataState } from '../../../components/Common/DataState';
 import centerSettingDAL from '../../../../DAL/centerSettingDAL';
 import type {
   AiGradingSettingsDto,
+  AiModelOption,
   AiProviderKey,
   TestAiConnectionResult,
 } from '../../../../api/centerSettingApi';
@@ -66,6 +67,9 @@ export default function AiGradingSettingsSection() {
 
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [fetchedModels, setFetchedModels] = useState<AiModelOption[]>([]);
+  const [fetchModelsMsg, setFetchModelsMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [testResult, setTestResult] = useState<TestAiConnectionResult | null>(null);
@@ -108,6 +112,8 @@ export default function AiGradingSettingsSection() {
     setErrorMsg(null);
     setSaveSuccess(false);
     setTestResult(null);
+    setFetchedModels([]);
+    setFetchModelsMsg(null);
   };
 
   const preset = PROVIDER_PRESETS[provider];
@@ -122,6 +128,35 @@ export default function AiGradingSettingsSection() {
     apiKeyInput.trim().length > 0 ||
     clearApiKey
   );
+
+  const handleFetchModels = async () => {
+    if (fetchingModels || testing || saving) return;
+    setFetchingModels(true);
+    setFetchModelsMsg(null);
+    setErrorMsg(null);
+    try {
+      const result = await centerSettingDAL.fetchAiModels({
+        provider,
+        baseUrl: isCustom ? baseUrl.trim() : preset.defaultBaseUrl,
+        apiKey: apiKeyInput.trim() || undefined,
+      });
+      if (result.success) {
+        setFetchedModels(result.models);
+        setFetchModelsMsg({ ok: result.models.length > 0, text: result.message });
+      } else {
+        setFetchedModels([]);
+        setFetchModelsMsg({ ok: false, text: result.message });
+      }
+    } catch (err) {
+      setFetchedModels([]);
+      setFetchModelsMsg({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Unable to fetch models from provider.',
+      });
+    } finally {
+      setFetchingModels(false);
+    }
+  };
 
   const handleTestConnection = async () => {
     if (testing || saving) return;
@@ -283,22 +318,74 @@ export default function AiGradingSettingsSection() {
 
               <div className="col-md-6">
                 <label className="form-label" htmlFor="ai_model">Model Name</label>
-                <input
-                  id="ai_model"
-                  type="text"
-                  list={`ai-model-options-${provider}`}
-                  className="form-control"
-                  value={model}
-                  maxLength={200}
-                  placeholder={preset.defaultModel || 'Enter model identifier'}
-                  disabled={saving || testing}
-                  onChange={(e) => {
-                    setModel(e.target.value);
-                    setErrorMsg(null);
-                    setSaveSuccess(false);
-                    setTestResult(null);
-                  }}
-                />
+                <div className="input-group">
+                  <input
+                    id="ai_model"
+                    type="text"
+                    list={`ai-model-options-${provider}`}
+                    className="form-control"
+                    value={model}
+                    maxLength={200}
+                    placeholder={preset.defaultModel || 'Enter model identifier'}
+                    disabled={saving || testing}
+                    onChange={(e) => {
+                      setModel(e.target.value);
+                      setErrorMsg(null);
+                      setSaveSuccess(false);
+                      setTestResult(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap"
+                    disabled={fetchingModels || testing || saving || !hasEffectiveKey || (isCustom && !baseUrl.trim())}
+                    title="Fetch live available models using your API key"
+                    onClick={() => void handleFetchModels()}
+                  >
+                    {fetchingModels ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                        <span>Fetching...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-arrow-clockwise" aria-hidden="true" />
+                        <span>Fetch Models</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {fetchModelsMsg && (
+                  <small className={`d-block mt-1 ${fetchModelsMsg.ok ? 'text-success' : 'text-danger'}`}>
+                    <i className={`bi ${fetchModelsMsg.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'} me-1`} aria-hidden="true" />
+                    {fetchModelsMsg.text}
+                  </small>
+                )}
+
+                {fetchedModels.length > 0 && (
+                  <select
+                    aria-label="Select a fetched model"
+                    className="form-select form-select-sm mt-2"
+                    value={fetchedModels.some((m) => m.id === model) ? model : ''}
+                    disabled={saving || testing}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setModel(e.target.value);
+                      setErrorMsg(null);
+                      setSaveSuccess(false);
+                      setTestResult(null);
+                    }}
+                  >
+                    <option value="">Select from {fetchedModels.length} fetched models...</option>
+                    {fetchedModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.displayName && m.displayName !== m.id ? `${m.id} (${m.displayName})` : m.id}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 {preset.suggestedModels.length > 0 && (
                   <>
                     <datalist id={`ai-model-options-${provider}`}>
@@ -306,7 +393,7 @@ export default function AiGradingSettingsSection() {
                         <option key={m} value={m} />
                       ))}
                     </datalist>
-                    <div className="d-flex flex-wrap gap-1 mt-1">
+                    <div className="d-flex flex-wrap gap-1 mt-2">
                       {preset.suggestedModels.map((m) => (
                         <button
                           key={m}
@@ -348,6 +435,8 @@ export default function AiGradingSettingsSection() {
                     setErrorMsg(null);
                     setSaveSuccess(false);
                     setTestResult(null);
+                    setFetchedModels([]);
+                    setFetchModelsMsg(null);
                   }}
                 />
                 {!isCustom && (

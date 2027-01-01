@@ -161,5 +161,27 @@ namespace EduTrack.API.Controllers.Queries
                 return BadRequest(new { message = ex.Message });
             }
         }
+
+        // POST /api/centersettings/ai/models
+        [HttpPost("ai/models")]
+        [Authorize(Roles = JwtAuthHelper.RoleCenterManager)]
+        public async Task<ActionResult<FetchAiModelsResponseDto>> FetchAiModels(
+            [FromBody] FetchAiModelsRequestDto request)
+        {
+            if (_aiSettingsService == null)
+            {
+                return StatusCode(500, new { message = "AI settings service is not registered." });
+            }
+
+            try
+            {
+                var result = await _aiSettingsService.FetchModelsAsync(request);
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 }

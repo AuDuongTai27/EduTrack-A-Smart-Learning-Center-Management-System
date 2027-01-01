@@ -38,6 +38,27 @@ namespace EduTrack.API.Models.DTOs.Management
         public string Message { get; set; } = string.Empty;
     }
 
+    public class FetchAiModelsRequestDto
+    {
+        public string Provider { get; set; } = "gemini";
+        public string? BaseUrl { get; set; }
+        public string? ApiKey { get; set; }
+    }
+
+    public class AiModelOptionDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+    }
+
+    public class FetchAiModelsResponseDto
+    {
+        public bool Success { get; set; }
+        public string Provider { get; set; } = string.Empty;
+        public List<AiModelOptionDto> Models { get; set; } = new();
+        public string Message { get; set; } = string.Empty;
+    }
+
     /// <summary>
     /// Internal runtime configuration resolved (with decrypted API key) for AI grading providers.
     /// Never serialize or return this DTO directly from API controllers.

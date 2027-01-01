@@ -8,6 +8,7 @@ namespace EduTrack.API.Services.Management.Interfaces
         Task<AiGradingSettingsDto> GetSettingsAsync();
         Task<AiGradingSettingsDto> SaveSettingsAsync(UpdateAiGradingSettingsRequestDto request, int updaterId);
         Task<TestAiConnectionResponseDto> TestConnectionAsync(TestAiConnectionRequestDto request);
+        Task<FetchAiModelsResponseDto> FetchModelsAsync(FetchAiModelsRequestDto request);
         Task<ResolvedAiProviderConfig> GetResolvedConfigAsync();
     }
 }

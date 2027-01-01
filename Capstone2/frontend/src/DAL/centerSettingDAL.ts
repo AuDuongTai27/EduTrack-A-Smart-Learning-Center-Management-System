@@ -2,6 +2,8 @@ import {
   centerSettingApi,
   type AiGradingSettingsDto,
   type CenterSettingChange,
+  type FetchAiModelsPayload,
+  type FetchAiModelsResult,
   type TestAiConnectionPayload,
   type TestAiConnectionResult,
   type UpdateAiGradingSettingsPayload,
@@ -47,6 +49,10 @@ export const centerSettingDAL = {
 
   async testAiConnection(payload: TestAiConnectionPayload): Promise<TestAiConnectionResult> {
     return centerSettingApi.testAiConnection(payload);
+  },
+
+  async fetchAiModels(payload: FetchAiModelsPayload): Promise<FetchAiModelsResult> {
+    return centerSettingApi.fetchAiModels(payload);
   },
 
   getSettingValue(settings: CenterSettingDto[], key: string, defaultValue = ''): string {

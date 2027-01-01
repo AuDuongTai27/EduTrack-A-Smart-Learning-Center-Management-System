@@ -294,6 +294,279 @@ namespace EduTrack.API.Services.Management.Implementation
             }
         }
 
+        private static readonly string[] GeminiExcludedKeywords =
+        [
+            "tts", "lyria", "transcribe", "embedding", "aqa", "robotics", "computer-use", "image", "nano-banana"
+        ];
+
+        private static readonly string[] OpenAiExcludedKeywords =
+        [
+            "whisper", "tts", "dall-e", "embedding", "moderation", "babbage", "davinci",
+            "audio", "realtime", "sora", "transcribe", "omni-moderation"
+        ];
+
+        public async Task<FetchAiModelsResponseDto> FetchModelsAsync(FetchAiModelsRequestDto request)
+        {
+            if (request == null)
+            {
+                throw new ArgumentException("Invalid fetch models payload.");
+            }
+
+            var (provider, baseUrl) = ValidateProviderAndBaseUrl(request.Provider, request.BaseUrl);
+
+            string apiKey;
+            if (!string.IsNullOrWhiteSpace(request.ApiKey))
+            {
+                apiKey = request.ApiKey.Trim();
+            }
+            else
+            {
+                var stored = await _context.CenterSettings
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.SettingKey == KeyApiKeyEncrypted);
+                apiKey = TryDecryptKey(stored?.SettingValue);
+            }
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new FetchAiModelsResponseDto
+                {
+                    Success = false,
+                    Provider = provider,
+                    Models = new List<AiModelOptionDto>(),
+                    Message = "Please enter an API key (or save one first) before fetching models."
+                };
+            }
+
+            try
+            {
+                var url = $"{baseUrl.TrimEnd('/')}/models";
+                using var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
+                if (provider == "gemini")
+                {
+                    httpRequest.Headers.Add("x-goog-api-key", apiKey);
+                }
+                else
+                {
+                    httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                }
+
+                using var response = await PingHttpClient.SendAsync(httpRequest);
+                var body = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return new FetchAiModelsResponseDto
+                    {
+                        Success = false,
+                        Provider = provider,
+                        Models = new List<AiModelOptionDto>(),
+                        Message = MapTestErrorMessage(provider, response.StatusCode, body)
+                    };
+                }
+
+                var models = provider == "gemini"
+                    ? ParseGeminiModels(body)
+                    : ParseOpenAiCompatibleModels(body, provider);
+
+                return new FetchAiModelsResponseDto
+                {
+                    Success = true,
+                    Provider = provider,
+                    Models = models,
+                    Message = models.Count > 0
+                        ? $"Loaded {models.Count} available model(s)."
+                        : "Connected successfully, but no compatible models were returned."
+                };
+            }
+            catch (TaskCanceledException)
+            {
+                return new FetchAiModelsResponseDto
+                {
+                    Success = false,
+                    Provider = provider,
+                    Models = new List<AiModelOptionDto>(),
+                    Message = "Request timed out after 35 seconds while fetching models."
+                };
+            }
+            catch (HttpRequestException ex)
+            {
+                return new FetchAiModelsResponseDto
+                {
+                    Success = false,
+                    Provider = provider,
+                    Models = new List<AiModelOptionDto>(),
+                    Message = $"Network error while fetching models: {ex.Message}"
+                };
+            }
+            catch (Exception)
+            {
+                return new FetchAiModelsResponseDto
+                {
+                    Success = false,
+                    Provider = provider,
+                    Models = new List<AiModelOptionDto>(),
+                    Message = "Unable to parse the model list returned by the provider."
+                };
+            }
+        }
+
+        private static (string Provider, string BaseUrl) ValidateProviderAndBaseUrl(string? rawProvider, string? rawBaseUrl)
+        {
+            var provider = (rawProvider ?? string.Empty).Trim().ToLowerInvariant();
+            if (provider != "gemini" && provider != "huggingface" && provider != "openai" && provider != "custom")
+            {
+                throw new ArgumentException($"Unsupported AI provider: '{rawProvider}'. Choose gemini, huggingface, openai, or custom.");
+            }
+
+            var baseUrl = rawBaseUrl?.Trim().TrimEnd('/') ?? string.Empty;
+            if (provider == "custom")
+            {
+                if (string.IsNullOrWhiteSpace(baseUrl) ||
+                    !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ||
+                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                {
+                    throw new ArgumentException("A valid http:// or https:// Base URL is required for the Custom provider.");
+                }
+            }
+            else
+            {
+                var preset = ProviderPresets[provider];
+                if (string.IsNullOrWhiteSpace(baseUrl))
+                {
+                    baseUrl = preset.BaseUrl;
+                }
+                else if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ||
+                         (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                {
+                    throw new ArgumentException("Base URL must start with http:// or https://.");
+                }
+            }
+
+            if (baseUrl.Length > 500)
+            {
+                throw new ArgumentException("Base URL must be at most 500 characters.");
+            }
+
+            return (provider, baseUrl);
+        }
+
+        private static List<AiModelOptionDto> ParseGeminiModels(string rawJson)
+        {
+            var list = new List<AiModelOptionDto>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            using var doc = JsonDocument.Parse(rawJson);
+            if (!doc.RootElement.TryGetProperty("models", out var modelsEl) || modelsEl.ValueKind != JsonValueKind.Array)
+            {
+                return list;
+            }
+
+            foreach (var item in modelsEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+
+                // Require generateContent support
+                bool supportsGenerate = false;
+                if (item.TryGetProperty("supportedGenerationMethods", out var methodsEl) && methodsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var m in methodsEl.EnumerateArray())
+                    {
+                        if (m.ValueKind == JsonValueKind.String &&
+                            string.Equals(m.GetString(), "generateContent", StringComparison.OrdinalIgnoreCase))
+                        {
+                            supportsGenerate = true;
+                            break;
+                        }
+                    }
+                }
+                if (!supportsGenerate) continue;
+
+                var name = item.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                    ? nameEl.GetString()?.Trim()
+                    : null;
+                if (string.IsNullOrWhiteSpace(name)) continue;
+
+                var id = name.StartsWith("models/", StringComparison.OrdinalIgnoreCase)
+                    ? name["models/".Length..].Trim()
+                    : name;
+                if (string.IsNullOrWhiteSpace(id)) continue;
+
+                var lowerId = id.ToLowerInvariant();
+                if (GeminiExcludedKeywords.Any(kw => lowerId.Contains(kw, StringComparison.Ordinal))) continue;
+                if (!seen.Add(id)) continue;
+
+                var displayName = item.TryGetProperty("displayName", out var dispEl) && dispEl.ValueKind == JsonValueKind.String
+                    ? dispEl.GetString()?.Trim()
+                    : null;
+
+                list.Add(new AiModelOptionDto
+                {
+                    Id = id,
+                    DisplayName = string.IsNullOrWhiteSpace(displayName) ? id : displayName
+                });
+            }
+
+            return list
+                .OrderBy(m => m.Id.StartsWith("gemini-3.5-", StringComparison.OrdinalIgnoreCase) ? 0
+                    : m.Id.EndsWith("-latest", StringComparison.OrdinalIgnoreCase) ? 1
+                    : m.Id.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase) ? 2
+                    : 3)
+                .ThenBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+        }
+
+        private static List<AiModelOptionDto> ParseOpenAiCompatibleModels(string rawJson, string provider)
+        {
+            var list = new List<AiModelOptionDto>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            using var doc = JsonDocument.Parse(rawJson);
+            if (!doc.RootElement.TryGetProperty("data", out var dataEl) || dataEl.ValueKind != JsonValueKind.Array)
+            {
+                return list;
+            }
+
+            foreach (var item in dataEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var id = item.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                    ? idEl.GetString()?.Trim()
+                    : null;
+                if (string.IsNullOrWhiteSpace(id)) continue;
+
+                if (provider == "openai")
+                {
+                    var lowerId = id.ToLowerInvariant();
+                    if (OpenAiExcludedKeywords.Any(kw => lowerId.Contains(kw, StringComparison.Ordinal))) continue;
+                }
+
+                if (!seen.Add(id)) continue;
+
+                string? display = null;
+                if (item.TryGetProperty("display_name", out var d1) && d1.ValueKind == JsonValueKind.String)
+                {
+                    display = d1.GetString()?.Trim();
+                }
+                else if (item.TryGetProperty("name", out var d2) && d2.ValueKind == JsonValueKind.String)
+                {
+                    display = d2.GetString()?.Trim();
+                }
+
+                list.Add(new AiModelOptionDto
+                {
+                    Id = id,
+                    DisplayName = string.IsNullOrWhiteSpace(display) ? id : display
+                });
+            }
+
+            return list
+                .OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+        }
+
         public async Task<ResolvedAiProviderConfig> GetResolvedConfigAsync()
         {
             var rows = await _context.CenterSettings

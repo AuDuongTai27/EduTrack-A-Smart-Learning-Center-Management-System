@@ -44,6 +44,24 @@ export interface TestAiConnectionResult {
   message: string;
 }
 
+export interface AiModelOption {
+  id: string;
+  displayName: string;
+}
+
+export interface FetchAiModelsPayload {
+  provider: AiProviderKey;
+  baseUrl: string | null;
+  apiKey?: string | null;
+}
+
+export interface FetchAiModelsResult {
+  success: boolean;
+  provider: string;
+  models: AiModelOption[];
+  message: string;
+}
+
 async function responseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => null);
@@ -112,6 +130,15 @@ export const centerSettingApi = {
       body: JSON.stringify(payload),
     });
     return responseJson<TestAiConnectionResult>(res);
+  },
+
+  async fetchAiModels(payload: FetchAiModelsPayload): Promise<FetchAiModelsResult> {
+    const res = await fetch(`${API_BASE_URL}/centersettings/ai/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    return responseJson<FetchAiModelsResult>(res);
   },
 };
 
