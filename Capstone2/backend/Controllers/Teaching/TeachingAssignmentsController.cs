@@ -320,7 +320,7 @@ namespace EduTrack.API.Controllers.Teaching
         /// PUT /api/teaching/assignments/{id}/rubric
         /// </summary>
         [HttpPut("{id:int}/rubric")]
-        [Authorize(Roles = JwtAuthHelper.RolesTeaching)]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
         public async Task<IActionResult> UpdateAssignmentRubric(int id, [FromBody] UpdateAssignmentRubricRequestDto request)
         {
             if (id <= 0 || request == null || string.IsNullOrWhiteSpace(request.AnswerKeyFileUrl))
@@ -328,11 +328,7 @@ namespace EduTrack.API.Controllers.Teaching
                 return BadRequest(new { success = false, message = "Vui lòng chọn file Rubric / Đáp án (PDF hoặc Word) hợp lệ." });
             }
 
-            request.RequestedBy = JwtAuthHelper.ResolveEffectiveUserId(
-                User,
-                request.RequestedBy > 0 ? request.RequestedBy : 3,
-                JwtAuthHelper.RoleTeacher,
-                JwtAuthHelper.RoleTeachingAssistant);
+            request.RequestedBy = JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0;
 
             try
             {
@@ -363,7 +359,7 @@ namespace EduTrack.API.Controllers.Teaching
         /// POST /api/teaching/assignments/{id}/submissions/{submissionId}/ai-grade
         /// </summary>
         [HttpPost("{id:int}/submissions/{submissionId:int}/ai-grade")]
-        [Authorize(Roles = JwtAuthHelper.RolesTeaching)]
+        [Authorize(Roles = JwtAuthHelper.RoleTeacher)]
         public async Task<IActionResult> AiEvaluateSubmission(int id, int submissionId, [FromBody] AiGradeSubmissionRequestDto? request)
         {
             if (id <= 0 || submissionId <= 0)
@@ -371,11 +367,7 @@ namespace EduTrack.API.Controllers.Teaching
                 return BadRequest(new { success = false, message = "Mã bài tập hoặc mã bài nộp không hợp lệ." });
             }
 
-            var requestedBy = JwtAuthHelper.ResolveEffectiveUserId(
-                User,
-                request != null && request.RequestedBy > 0 ? request.RequestedBy : 3,
-                JwtAuthHelper.RoleTeacher,
-                JwtAuthHelper.RoleTeachingAssistant);
+            var requestedBy = JwtAuthHelper.GetAuthenticatedUserId(User) ?? 0;
 
             try
             {

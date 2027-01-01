@@ -114,7 +114,7 @@ export default function TeacherAssignmentPage() {
           <AssignmentOverviewCard
             assignment={assignment}
             className={className}
-            readOnly={classInfo?.myRoleInClass === "teaching_assistant"}
+            readOnly={classInfo?.myRoleInClass !== "teacher"}
             onAssignmentUpdated={(updated) => setAssignment(updated)}
             onAssignmentDeleted={() => navigate(`/teacher/classes/${targetClassId}`)}
           />
@@ -129,7 +129,7 @@ export default function TeacherAssignmentPage() {
                 ? assignment.answerKeyFileUrl.split("/").pop()
                 : undefined
             }
-            readOnly={classInfo?.myRoleInClass === "teaching_assistant"}
+            readOnly={classInfo?.myRoleInClass !== "teacher"}
             onSubmissionGraded={handleSubmissionGraded}
             onAiEvaluated={(subId, aiScore, aiFeedback) => {
               setSubmissions((prev) =>

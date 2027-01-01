@@ -412,9 +412,6 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .Where(r => !string.IsNullOrWhiteSpace(r))
                 .ToHashSet();
 
-            bool isManager = roles.Contains("center_manager") || roles.Contains("admin_staff");
-            if (isManager) return;
-
             bool hasTeacherRole = roles.Contains("teacher");
             if (!hasTeacherRole)
             {
@@ -426,14 +423,20 @@ namespace EduTrack.API.Services.Teaching.Implementation
                 .AsNoTracking()
                 .AnyAsync(tc => tc.ClassId == classId && tc.TeacherId == userId && tc.Status == "active");
 
-            bool isAssignedTaInClass = await _context.TaClasses
-                .AsNoTracking()
-                .AnyAsync(tac => tac.ClassId == classId && tac.TaId == userId && tac.Status == "active");
-
-            if (isAssignedTaInClass && !isAssignedTeacherInClass)
+            if (!isAssignedTeacherInClass)
             {
+                bool isAssignedTaInClass = await _context.TaClasses
+                    .AsNoTracking()
+                    .AnyAsync(tac => tac.ClassId == classId && tac.TaId == userId && tac.Status == "active");
+
+                if (isAssignedTaInClass)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Trong lớp học này bạn đang giữ vai trò Trợ giảng (TA) nên không được sử dụng AI chấm điểm hay sửa Rubric. Bạn vẫn có thể chấm bài và sửa điểm thủ công.");
+                }
+
                 throw new UnauthorizedAccessException(
-                    "Trong lớp học này bạn đang giữ vai trò Trợ giảng (TA) nên không được sử dụng AI chấm điểm hay sửa Rubric. Bạn vẫn có thể chấm bài và sửa điểm thủ công.");
+                    "Bạn không được phân công làm Giáo viên chính (Teacher) của lớp học này nên không có quyền gắn Rubric hoặc sử dụng AI chấm điểm.");
             }
         }
 
